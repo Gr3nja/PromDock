@@ -121,7 +121,7 @@ if exist "promdock.ico" if exist "promdock.rc" (
 )
 
 echo Building PromDock ...
-cl /nologo /O2 /W3 /utf-8 /Fobuild\ /Febuild\PromDock.exe "%SRC%" launcher.c setting.c searchbar.c photoframe.c clock.c weather.c wallpaper.c sysmon.c notice.c %RES% /link /SUBSYSTEM:WINDOWS
+cl /nologo /O2 /W3 /utf-8 /Fobuild\ /Febuild\PromDock.exe "%SRC%" launcher.c setting.c searchbar.c photoframe.c clock.c weather.c wallpaper.c sysmon.c notice.c memo.c %RES% /link /SUBSYSTEM:WINDOWS
 if errorlevel 1 (
     echo.
     echo [ERROR] Build failed.

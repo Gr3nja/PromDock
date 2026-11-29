@@ -7,17 +7,20 @@
  *   - 「ブラウザ」と「検索エンジン」を選んで追加すると、デスクトップに半透明の検索バーが置かれる
  *       ブラウザ  : 既定のブラウザ / Chrome / Edge / Firefox / Brave / Opera / Vivaldi / Cốc Cốc
  *       エンジン  : Google / DuckDuckGo / Bing / Cốc Cốc / Yahoo! JAPAN / Brave Search / Ecosia
+ *   - デザインを 5 種類から選べる (設定 → 検索バー → デザイン。すべての検索バーに反映)
+ *       標準 (チャコール) / ホワイト (白っぽい) / ネオン / オーロラ / ノワール
+ *       ネオン・オーロラ・ノワールはドックと同じ配色
  *   - 入力欄が空のときは「Search」とだけ薄く表示
  *   - Enter か右端の虫眼鏡ボタンで、選んだブラウザで検索結果を開く (複数追加も可能・最大 SB_MAX 個)
  *   - アプリ設定の「移動」を押すと、解除するまで検索バーをドラッグで好きな場所に動かせる
  *     解除は、設定の「移動を解除」か、移動中の検索バーを右クリック。通常時の右クリックはメニュー。位置は自動保存
- *   - 枠線・グラデーション・影のない薄い長方形。濃いチャコールの半透明 + 金色のカーソルだけ
  *   - 最前面ではなく最奥 (壁紙のすぐ上=デスクトップの上) に置く。他のウィンドウは検索バーの上に重なる
  *   - フォントは SB_FONTS の先頭から、インストールされている最初のものを使う (ヒラギノ丸ゴシック等があれば優先)
  *   - 日本語 IME 入力、カーソル移動、範囲選択、コピー/切り取り/貼り付け (Ctrl+C/X/V/A) に対応
  *   - 設定は exe と同じフォルダの searchbar.ini に保存
  *       [SearchBar]
  *       count=1
+ *       design=0          (0:標準 1:ホワイト 2:ネオン 3:オーロラ 4:ノワール)
  *       bar0_engine=google
  *       bar0_browser=default
  *       bar0_x=800
@@ -28,6 +31,7 @@
  *     SearchBar_Add / _Remove / _Count / _Describe          ... 設定ウィンドウの一覧操作
  *     SearchBar_BrowserCount / _BrowserLabel / _EngineCount / _EngineName ... 選択肢の取得
  *     SearchBar_MoveMode / SearchBar_SetMoveMode            ... 移動モード
+ *     SearchBar_DesignCount / _DesignName / _GetDesign / _SetDesign ... デザイン
  *   ※ Settings_Init() は SearchBar_Init() より先に走る (初回設定) ので、
  *      追加・削除などは初期化前に呼ばれても安全に動くようにしてある。
  */
@@ -73,6 +77,10 @@ BOOL SearchBar_Add(int browser, int engine);
 void SearchBar_Remove(int index);
 BOOL SearchBar_MoveMode(void);
 void SearchBar_SetMoveMode(BOOL on);
+int SearchBar_DesignCount(void);
+const wchar_t *SearchBar_DesignName(int i);
+int SearchBar_GetDesign(void);
+void SearchBar_SetDesign(int d);
 
 #define SB_MAX 8
 /* 使うフォントの優先順 (最初に見つかったものを使用)。Windows 標準の「Yu Gothic UI」は Light(細字)で使う。
@@ -86,6 +94,50 @@ static const wchar_t *const SB_FONTS[] = {L"Hiragino Maru Gothic ProN", L"ヒラ
 #define MENU_MOVE 1
 #define MENU_DELETE 2
 #define MENU_SETTINGS 3
+
+/* ------------------------------------------------------------------ */
+/* デザイン (テーマ)                                                     */
+/*   新しいデザインは g_sbThemes に1行足して N_SBDESIGN を増やすだけ (発光は g_M の余白に収まる 12px まで)。 */
+/* ------------------------------------------------------------------ */
+typedef struct
+{
+    float r, g, b, a; /* r,g,b: 0..255 / a: 0..1 */
+} SCol;
+typedef struct
+{
+    const wchar_t *name;
+    SCol f0, f1;    /* 塗り (左→右のグラデーション)。a は通常時の濃さ */
+    float aFocus;   /* フォーカス中・移動中の塗りの濃さ (f0.a / f1.a に対する倍率) */
+    SCol b0, b1;    /* 枠線 (左→右のグラデーション)。bw=0 で枠線なし */
+    float bw;       /* 枠線の太さ (96DPI基準px) */
+    float shine;    /* 上半分の光沢の強さ */
+    SCol glow;      /* 外側の発光 / 影 */
+    float glowR;    /* その広がり (px, 12 まで) */
+    float rad;      /* 角丸 (96DPI基準px) */
+    SCol txt, hold; /* 入力文字 / 「Search」の薄い文字 (a が濃さ) */
+    SCol accent;    /* カーソル・選択範囲・移動ヒント */
+    SCol icon;      /* 虫眼鏡 */
+} SbTheme;
+
+#define N_SBDESIGN 5
+static const SbTheme g_sbThemes[N_SBDESIGN] = {
+    /* 0: 標準 (従来のチャコール半透明 + 金色のカーソル) */
+    {L"標準", {28, 28, 32, 0.76f}, {28, 28, 32, 0.76f}, 1.13f, {0, 0, 0, 0}, {0, 0, 0, 0}, 0.0f, 0.0f, {0, 0, 0, 0}, 0.0f, 1.5f, {238, 238, 240, 0.94f}, {255, 255, 255, 0.40f}, {214, 184, 132, 1.0f}, {238, 238, 240, 1.0f}},
+
+    /* 1: ホワイト (白っぽいすりガラス + 薄い縁とやわらかい影。文字は濃い紺、カーソルは青) */
+    {L"ホワイト", {252, 252, 255, 0.82f}, {240, 244, 252, 0.82f}, 1.12f, {0, 0, 0, 0.10f}, {0, 0, 0, 0.10f}, 1.0f, 0.0f, {20, 30, 60, 0.22f}, 9.0f, 8.0f, {30, 36, 52, 0.95f}, {30, 36, 52, 0.42f}, {64, 112, 230, 1.0f}, {70, 78, 100, 1.0f}},
+
+    /* 2: ネオン (ドックと同じ。濃い紺 + マゼンタ→シアンの発光する枠線) */
+    {L"ネオン", {12, 10, 26, 0.86f}, {12, 10, 26, 0.86f}, 1.07f, {255, 64, 200, 1.0f}, {64, 220, 255, 1.0f}, 1.6f, 0.05f, {150, 90, 255, 0.50f}, 11.0f, 10.0f, {220, 245, 255, 0.96f}, {150, 225, 255, 0.45f}, {90, 245, 255, 1.0f}, {90, 245, 255, 1.0f}},
+
+    /* 3: オーロラ (ドックと同じ。紫→ピンクのグラデーション + 光沢 + 白い縁) */
+    {L"オーロラ", {110, 90, 255, 0.64f}, {255, 110, 180, 0.64f}, 1.2f, {255, 255, 255, 0.40f}, {255, 255, 255, 0.40f}, 1.0f, 0.18f, {90, 50, 180, 0.42f}, 10.0f, 12.0f, {255, 255, 255, 0.98f}, {255, 255, 255, 0.58f}, {255, 255, 255, 1.0f}, {255, 255, 255, 1.0f}},
+
+    /* 4: ノワール (ドックと同じ。黒 + シャンパンゴールドの細い縁。ほぼ直角) */
+    {L"ノワール", {6, 6, 7, 0.95f}, {14, 14, 15, 0.95f}, 1.03f, {196, 164, 104, 0.35f}, {222, 190, 130, 0.85f}, 1.0f, 0.0f, {0, 0, 0, 0.60f}, 8.0f, 3.0f, {240, 230, 210, 0.96f}, {222, 190, 130, 0.50f}, {222, 190, 130, 1.0f}, {222, 190, 130, 1.0f}},
+};
+static int g_sbDesign;
+static const SbTheme *Th(void) { return &g_sbThemes[g_sbDesign]; }
 
 /* ------------------------------------------------------------------ */
 /* 検索エンジン / ブラウザの一覧                                           */
@@ -138,7 +190,7 @@ typedef struct
 
 typedef struct Bar
 {
-    int engine, browser, x, y;
+    int engine, browser, x, y; /* x, y: 検索バー本体の左上 (ウィンドウは発光の余白 g_M の分だけ外側に広い) */
     HWND hwnd;
     HDC dc;
     HBITMAP dib, old;
@@ -166,7 +218,7 @@ static int g_nbars;
 static HFONT g_font;
 static HDC g_mdc; /* 文字幅の計測用 (g_font を選択したまま) */
 static int g_lineH;
-static int g_M, g_PW, g_PH, g_WW, g_WH; /* 影の余白 / 検索バー本体 / ウィンドウ全体 */
+static int g_M, g_PW, g_PH, g_WW, g_WH; /* 発光の余白 / 検索バー本体 / ウィンドウ全体 */
 static Mask g_moveHint;
 static wchar_t g_browserPath[N_BROWSERS][MAX_PATH];
 static BOOL g_browserFound[N_BROWSERS];
@@ -205,6 +257,7 @@ static const wchar_t *PickFontName(void)
 static int S(int v) { return (int)(v * g_dpi + 0.5f); }
 static float Clamp01(float x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }
 static int ClampI(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
+static float Lerpf(float a, float b, float t) { return a + (b - a) * t; }
 
 /* ------------------------------------------------------------------ */
 /* ブラウザの場所を探す                                                    */
@@ -293,6 +346,8 @@ static void SaveBars(void)
     wchar_t k[48], v[32];
     _snwprintf(v, 32, L"%d", g_nbars);
     WritePrivateProfileStringW(L"SearchBar", L"count", v, g_ini);
+    _snwprintf(v, 32, L"%d", g_sbDesign);
+    WritePrivateProfileStringW(L"SearchBar", L"design", v, g_ini);
     for (int i = 0; i < g_nbars; i++)
     {
         Bar *b = g_bars[i];
@@ -330,6 +385,7 @@ static void EnsureLoaded(void)
     else
         wcscpy(g_ini, L"searchbar.ini");
 
+    g_sbDesign = ClampI((int)GetPrivateProfileIntW(L"SearchBar", L"design", 0, g_ini), 0, N_SBDESIGN - 1);
     int n = ClampI((int)GetPrivateProfileIntW(L"SearchBar", L"count", 0, g_ini), 0, SB_MAX);
     for (int i = 0; i < n; i++)
     {
@@ -384,24 +440,49 @@ static float RRectDist(float px, float py, float L, float T, float R, float B, f
     return sqrtf(ox * ox + oy * oy) + fminf(fmaxf(qx, qy), 0) - rad;
 }
 
-/* 検索バー本体: 枠線・グラデーションなしの単色チャコール半透明。内側の影は抜いて透け感を出す */
+/* 検索バー本体: デザインごとの塗り(左→右グラデーション) + 光沢 + 枠線 + 外側の発光/影。
+   内側の発光は抜いて透け感を出す */
 static void DrawPill(Bar *b, const Geo *g, BOOL strong)
 {
-    int x0 = ClampI((int)g->L - 2, 0, g_WW), x1 = ClampI((int)g->R + 3, 0, g_WW);
-    int y0 = ClampI((int)g->T - 2, 0, g_WH), y1 = ClampI((int)g->B + 3, 0, g_WH);
-    float a = strong ? 0.86f : 0.76f;
+    const SbTheme *t = Th();
+    float d = g_dpi, gb = t->glowR * d, bw = t->bw * d;
+    float ext = gb + 2.0f;
+    int x0 = ClampI((int)(g->L - ext), 0, g_WW), x1 = ClampI((int)(g->R + ext) + 1, 0, g_WW);
+    int y0 = ClampI((int)(g->T - ext), 0, g_WH), y1 = ClampI((int)(g->B + ext) + 1, 0, g_WH);
+    float k = strong ? t->aFocus : 1.0f;
+    float iw = 1.0f / (g->R - g->L), ih = 1.0f / (g->B - g->T);
     for (int y = y0; y < y1; y++)
         for (int x = x0; x < x1; x++)
         {
-            float cov = Clamp01(0.5f - RRectDist(x + 0.5f, y + 0.5f, g->L, g->T, g->R, g->B, g->rad));
+            float dist = RRectDist(x + 0.5f, y + 0.5f, g->L, g->T, g->R, g->B, g->rad);
+            if (dist > gb + 1.0f)
+                continue;
+            if (gb > 0 && t->glow.a > 0 && dist > -0.5f)
+            {
+                float gl = 1.0f - fmaxf(dist, 0.0f) / gb;
+                if (gl > 0)
+                    BlendPx(b, x, y, t->glow.r, t->glow.g, t->glow.b, gl * gl * t->glow.a);
+            }
+            float cov = Clamp01(0.5f - dist);
             if (cov <= 0)
                 continue;
             uint32_t *dp = &b->bits[y * g_WW + x];
-            uint32_t d = *dp, out = 0;
+            uint32_t dv = *dp, out = 0;
             for (int sh = 0; sh < 32; sh += 8)
-                out |= (uint32_t)(((d >> sh) & 255) * (1.0f - cov)) << sh;
+                out |= (uint32_t)(((dv >> sh) & 255) * (1.0f - cov)) << sh;
             *dp = out;
-            BlendPx(b, x, y, 28, 28, 32, a * cov);
+            float tx = Clamp01((x + 0.5f - g->L) * iw), ty = Clamp01((y + 0.5f - g->T) * ih);
+            float fa = Clamp01(Lerpf(t->f0.a, t->f1.a, tx) * k);
+            BlendPx(b, x, y, Lerpf(t->f0.r, t->f1.r, tx), Lerpf(t->f0.g, t->f1.g, tx), Lerpf(t->f0.b, t->f1.b, tx), fa * cov);
+            if (t->shine > 0 && ty < 0.5f)
+                BlendPx(b, x, y, 255, 255, 255, t->shine * (1.0f - ty * 2.0f) * cov);
+            if (bw > 0)
+            {
+                float ring = cov - Clamp01(0.5f - (dist + bw));
+                if (ring > 0)
+                    BlendPx(b, x, y, Lerpf(t->b0.r, t->b1.r, tx), Lerpf(t->b0.g, t->b1.g, tx), Lerpf(t->b0.b, t->b1.b, tx),
+                            Lerpf(t->b0.a, t->b1.a, tx) * ring);
+            }
         }
 }
 
@@ -449,6 +530,7 @@ static float SegDist(float px, float py, float ax, float ay, float bx, float by)
 
 static void DrawMagnifier(Bar *b, float cx, float cy, float size, float alpha)
 {
+    SCol ic = Th()->icon;
     float lx = cx - 0.08f * size, ly = cy - 0.08f * size;
     float r = 0.30f * size, th = fmaxf(1.6f, 0.09f * size);
     float hx0 = lx + r * 0.7071f, hy0 = ly + r * 0.7071f;
@@ -462,7 +544,7 @@ static void DrawMagnifier(Bar *b, float cx, float cy, float size, float alpha)
             float dh = SegDist(px, py, hx0, hy0, hx1, hy1) - th * 0.5f;
             float cov = Clamp01(0.5f - fminf(dl, dh));
             if (cov > 0)
-                BlendPx(b, x, y, 238, 238, 240, cov * alpha);
+                BlendPx(b, x, y, ic.r, ic.g, ic.b, cov * alpha);
         }
 }
 
@@ -553,7 +635,7 @@ static void GetGeo(Geo *g)
     g->T = M;
     g->R = M + g_PW;
     g->B = M + g_PH;
-    g->rad = 1.5f * d; /* ほぼ直角の長方形 */
+    g->rad = Th()->rad * d; /* 角丸はデザインごと */
     g->cy = M + g_PH * 0.5f;
     g->bdCx = g->L;
     g->bdR = 0;
@@ -596,7 +678,8 @@ static void BarRender(Bar *b)
     if (!b->bits || !b->hwnd)
         return;
     float d = g_dpi;
-    const float ar = 214, ag = 184, ab = 132; /* 控えめなシャンパンゴールド (カーソル・選択のみ) */
+    const SbTheme *th = Th();
+    const float ar = th->accent.r, ag = th->accent.g, ab = th->accent.b; /* カーソル・選択・移動ヒントの色 */
     Geo g;
     GetGeo(&g);
     memset(b->bits, 0, (size_t)g_WW * g_WH * 4);
@@ -610,7 +693,8 @@ static void BarRender(Bar *b)
     if (g_move)
         BlitMask(b, &g_moveHint, tl - 1, (int)(g.cy - g_moveHint.h * 0.5f + 0.5f), tl, tr, ar, ag, ab, 0.95f);
     else if (b->len == 0)
-        BlitMask(b, &b->mHold, tl - 1, (int)(g.cy - b->mHold.h * 0.5f + 0.5f), tl, tr, 255, 255, 255, 0.40f);
+        BlitMask(b, &b->mHold, tl - 1, (int)(g.cy - b->mHold.h * 0.5f + 0.5f), tl, tr, th->hold.r, th->hold.g,
+                 th->hold.b, th->hold.a);
     else
     {
         if (b->anchor != b->caret)
@@ -619,7 +703,8 @@ static void BarRender(Bar *b)
             RectClip(b, g.tx0 - b->scroll + pre[lo], g.cy - g_lineH * 0.5f, g.tx0 - b->scroll + pre[hi],
                      g.cy + g_lineH * 0.5f, tl, tr, ar, ag, ab, 0.32f);
         }
-        BlitMask(b, &b->mText, tl - b->scroll - 1, (int)(g.cy - b->mText.h * 0.5f + 0.5f), tl, tr, 238, 238, 240, 0.94f);
+        BlitMask(b, &b->mText, tl - b->scroll - 1, (int)(g.cy - b->mText.h * 0.5f + 0.5f), tl, tr, th->txt.r, th->txt.g,
+                 th->txt.b, th->txt.a);
     }
     if (!g_move && b->focused && b->caretOn)
     {
@@ -845,7 +930,8 @@ static BOOL AtDesktopLevel(HWND h)
 {
     HWND w = GetWindow(h, GW_HWNDNEXT);
     while (w && (ClassIs(w, L"PromSearchBarWnd") || ClassIs(w, L"PromPhotoFrameWnd") ||
-                 ClassIs(w, L"PromClockWnd") || ClassIs(w, L"PromWeatherWnd") || ClassIs(w, L"PromSysMonWnd"))) /* 他の検索バー・画像・時計・天気は飛ばす */
+                 ClassIs(w, L"PromClockWnd") || ClassIs(w, L"PromWeatherWnd") || ClassIs(w, L"PromSysMonWnd") ||
+                 ClassIs(w, L"PromMemoWnd"))) /* 他の検索バー・画像・時計・天気・メモは飛ばす */
         w = GetWindow(w, GW_HWNDNEXT);
     return w && IsDesktopHost(w);
 }
@@ -978,11 +1064,11 @@ static LRESULT CALLBACK BarProc(HWND h, UINT m, WPARAM w, LPARAM l)
     }
 
     case WM_EXITSIZEMOVE:
-    { /* ドラッグ移動が終わったら位置を保存 */
+    { /* ドラッグ移動が終わったら位置を保存 (保存するのは検索バー本体の左上) */
         RECT rc;
         GetWindowRect(h, &rc);
-        b->x = rc.left;
-        b->y = rc.top;
+        b->x = rc.left + g_M;
+        b->y = rc.top + g_M;
         SaveBars();
         return 0;
     }
@@ -1252,16 +1338,17 @@ static LRESULT CALLBACK BarProc(HWND h, UINT m, WPARAM w, LPARAM l)
 /* ------------------------------------------------------------------ */
 /* 作成 / 破棄                                                           */
 /* ------------------------------------------------------------------ */
+/* b->x, b->y は検索バー本体の左上。作業領域の外へ出ないようにする */
 static void ClampToWork(int *x, int *y)
 {
-    RECT r = {*x, *y, *x + g_WW, *y + g_WH};
+    RECT r = {*x, *y, *x + g_PW, *y + g_PH};
     MONITORINFO mi;
     memset(&mi, 0, sizeof(mi));
     mi.cbSize = sizeof(mi);
     if (!GetMonitorInfoW(MonitorFromRect(&r, MONITOR_DEFAULTTONEAREST), &mi))
         return;
-    *x = ClampI(*x, mi.rcWork.left - g_M, mi.rcWork.right - g_WW + g_M);
-    *y = ClampI(*y, mi.rcWork.top - g_M, mi.rcWork.bottom - g_WH + g_M);
+    *x = ClampI(*x, mi.rcWork.left, mi.rcWork.right - g_PW);
+    *y = ClampI(*y, mi.rcWork.top, mi.rcWork.bottom - g_PH);
 }
 
 static void AutoPos(int idx, int *x, int *y)
@@ -1271,7 +1358,7 @@ static void AutoPos(int idx, int *x, int *y)
     memset(&mi, 0, sizeof(mi));
     mi.cbSize = sizeof(mi);
     GetMonitorInfoW(MonitorFromPoint(o, MONITOR_DEFAULTTOPRIMARY), &mi);
-    *x = mi.rcWork.left + ((mi.rcWork.right - mi.rcWork.left) - g_WW) / 2;
+    *x = mi.rcWork.left + ((mi.rcWork.right - mi.rcWork.left) - g_PW) / 2;
     *y = mi.rcWork.top + S(60) + idx * (g_PH + S(16));
 }
 
@@ -1281,7 +1368,7 @@ static void BarCreate(Bar *b, int idx)
         AutoPos(idx, &b->x, &b->y);
     ClampToWork(&b->x, &b->y);
     b->hwnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_LAYERED, L"PromSearchBarWnd", L"PromSearchBar",
-                              WS_POPUP, b->x, b->y, g_WW, g_WH, NULL, NULL, g_hInst, b);
+                              WS_POPUP, b->x - g_M, b->y - g_M, g_WW, g_WH, NULL, NULL, g_hInst, b);
     if (!b->hwnd)
         return;
     b->dc = CreateCompatibleDC(NULL);
@@ -1332,6 +1419,27 @@ int SearchBar_EngineCount(void) { return N_ENGINES; }
 const wchar_t *SearchBar_EngineName(int i)
 {
     return (i >= 0 && i < N_ENGINES) ? g_engines[i].name : L"";
+}
+
+/* デザイン (設定から使う。初期化前でも安全) */
+int SearchBar_DesignCount(void) { return N_SBDESIGN; }
+const wchar_t *SearchBar_DesignName(int i) { return g_sbThemes[ClampI(i, 0, N_SBDESIGN - 1)].name; }
+int SearchBar_GetDesign(void)
+{
+    EnsureLoaded();
+    return g_sbDesign;
+}
+void SearchBar_SetDesign(int d)
+{
+    EnsureLoaded();
+    d = ClampI(d, 0, N_SBDESIGN - 1);
+    if (d == g_sbDesign)
+        return;
+    g_sbDesign = d;
+    for (int i = 0; i < g_nbars; i++)
+        if (g_bars[i]->hwnd)
+            BarRender(g_bars[i]);
+    SaveBars();
 }
 
 void SearchBar_BrowserLabel(int i, wchar_t *out, int cch)
@@ -1427,7 +1535,7 @@ void SearchBar_Init(HINSTANCE hInst)
     ReleaseDC(NULL, scr);
     EnsureLoaded();
 
-    g_M = 0; /* 影がないので余白なし */
+    g_M = S(14); /* ネオン・オーロラ・ホワイトの発光/影が収まる余白 */
     g_PW = S(320);
     g_PH = S(34);
     g_WW = g_PW + g_M * 2;

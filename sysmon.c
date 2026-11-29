@@ -7,18 +7,19 @@
  *   - デスクトップに半透明のモニタを置く (アプリ設定の「システムモニタ」ページで表示のオン/オフ)
  *       項目     : CPU 使用率 / メモリ使用率 / ディスク使用率 (Windows のあるドライブ) / ネットワーク速度 (↓受信 ↑送信)
  *       デザイン : 0:バー / 1:リング / 2:コンパクト (文字だけ) / 3:線グラフ / 4:エリアグラフ /
- *                  5:セグメント / 6:半円ゲージ / 7:縦バー / 8:ピル (横並び)
+ *                  5:セグメント / 6:半円ゲージ / 7:縦バー / 8:ピル (横並び) /
+ *                  9:ネオン / 10:オーロラ / 11:ノワール (ドック (promdock.c) と同じ配色のバー)
  *                  (線グラフ・エリアグラフは直近 60 回ぶんの推移を表示)
  *       更新間隔 : 1秒 / 2秒 / 5秒
  *       見た目   : 大きさ (60〜200%) / 背景の濃さ (30〜100%)
  *   - 時計・天気と同じく、最前面ではなく最奥 (壁紙のすぐ上=デスクトップの上) に置く
  *   - ドラッグで好きな場所に移動できる (アプリ設定でロックも可能)。位置は自動保存
  *   - 右クリック: デザイン / 項目の表示 / 更新間隔 / ドラッグ移動 / 消す / アプリ設定
- *   - 負荷が高いほど色が変わる (青 → 黄 → 赤)
+ *   - 負荷が高いほど色が変わる (青 → 黄 → 赤。ネオン・オーロラ・ノワールはそれぞれの配色で変わる)
  *   - 設定は exe と同じフォルダの sysmon.ini に保存
  *       [SysMon]
  *       enabled=1
- *       variant=0        (0〜8: 上のデザイン番号)
+ *       variant=0        (0〜11: 上のデザイン番号)
  *       cpu=1
  *       mem=1
  *       disk=1
@@ -98,18 +99,20 @@ static const wchar_t *const SM_FONTS[] = {L"Hiragino Maru Gothic ProN", L"ヒラ
 #define TIMER_Z 2    /* 最奥の位置を保つための見張り */
 #define POS_AUTO 0x7fffffff
 #define N_ITEMS 4
-#define N_VARIANTS 9
+#define N_VARIANTS 12
+#define VAR_THEME0 9  /* 9〜11: ネオン / オーロラ / ノワール (ドックと同じ配色) */
 #define HIST 60       /* 線グラフに残す履歴の数 */
-#define MENU_VAR 100  /* 100+番号: デザイン */
-#define MENU_ITEM 110 /* 110+番号: 項目 */
-#define MENU_INT 120  /* 120+番号: 更新間隔 */
+#define MENU_VAR 100  /* 100+番号: デザイン (〜111) */
+#define MENU_ITEM 120 /* 120+番号: 項目 */
+#define MENU_INT 130  /* 130+番号: 更新間隔 */
 #define MENU_MOVABLE 6
 #define MENU_HIDE 7
 #define MENU_SETTINGS 8
 
 static const wchar_t *const kItemName[N_ITEMS] = {L"CPU", L"メモリ", L"ディスク", L"ネットワーク"};
-static const wchar_t *const kVarName[N_VARIANTS] = {L"バー", L"リング", L"コンパクト", L"線グラフ", L"エリアグラフ",
-                                                    L"セグメント", L"半円ゲージ", L"縦バー", L"ピル (横並び)"};
+static const wchar_t *const kVarName[N_VARIANTS] = {L"バー", L"リング", L"コンパクト", L"線グラフ",
+                                                    L"エリアグラフ", L"セグメント", L"半円ゲージ", L"縦バー",
+                                                    L"ピル (横並び)", L"ネオン", L"オーロラ", L"ノワール"};
 static const wchar_t *const kIntName[3] = {L"1秒", L"2秒", L"5秒"};
 static const UINT kIntMs[3] = {1000, 2000, 5000};
 
@@ -158,6 +161,7 @@ static ULONGLONG g_pIn, g_pOut, g_pTick;
 
 static int ClampI(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
 static float Clamp01(float x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }
+static float Lerpf(float a, float b, float t) { return a + (b - a) * t; }
 
 /* ------------------------------------------------------------------ */
 /* 保存 / 読み込み (sysmon.ini)                                           */
@@ -535,6 +539,76 @@ static void DrawBg(float rad, float alpha)
         }
 }
 
+/* ------------------------------------------------------------------ */
+/* ドックと同じ配色のデザイン (ネオン / オーロラ / ノワール)                  */
+/*   塗り・枠線は promdock.c の g_themes と同じ値。                         */
+/* ------------------------------------------------------------------ */
+typedef struct
+{
+    float f0[4], f1[4];            /* 塗り (r,g,b,a): f0 = 左上(または上) / f1 = 右下(または下) */
+    BOOL diag;                     /* TRUE: 斜めにグラデーション / FALSE: 上→下 */
+    float b0[4], b1[4];            /* 枠線の色 */
+    float bw, shine, glow, rad;    /* 枠線の太さ / 上半分の光沢 / 枠線の内側の発光 / 角丸 (論理px) */
+    float lbl[3], val[3];          /* 項目名 / 値の文字色 */
+    float low[3], mid[3], high[3]; /* 負荷が 低 / 中 (70%〜) / 高 (90%〜) のときの色 */
+    float trk[4];                  /* バーの土台 (r,g,b,a) */
+    float barH;                    /* バーの太さ (論理px) */
+    BOOL barGlow;                  /* バーを発光させる */
+} SmTheme;
+
+static const SmTheme kTh[3] = {
+    /* 9: ネオン (濃い紺 + マゼンタ→シアンに発光する枠線。バーは発光するシアン) */
+    {{12, 10, 26, 0.86f}, {12, 10, 26, 0.86f}, TRUE, {255, 64, 200, 1.0f}, {64, 220, 255, 1.0f}, 1.6f, 0.05f, 0.30f, 16.0f, {228, 248, 255}, {150, 225, 255}, {90, 245, 255}, {255, 64, 200}, {255, 120, 80}, {150, 90, 255, 0.22f}, 5.0f, TRUE},
+    /* 10: オーロラ (紫→ピンクのグラデーション + 光沢 + 白い細い縁) */
+    {{110, 90, 255, 0.62f}, {255, 110, 180, 0.62f}, TRUE, {255, 255, 255, 0.40f}, {255, 255, 255, 0.40f}, 1.0f, 0.18f, 0.0f, 20.0f, {255, 255, 255}, {255, 255, 255}, {255, 255, 255}, {255, 226, 120}, {255, 84, 104}, {255, 255, 255, 0.22f}, 6.0f, FALSE},
+    /* 11: ノワール (黒 + シャンパンゴールドの細い縁・文字。バーは細いゴールドの線) */
+    {{6, 6, 7, 0.95f}, {14, 14, 15, 0.95f}, FALSE, {196, 164, 104, 0.35f}, {222, 190, 130, 0.85f}, 1.0f, 0.0f, 0.0f, 5.0f, {222, 190, 130}, {240, 230, 210}, {222, 190, 130}, {240, 150, 70}, {255, 98, 98}, {222, 190, 130, 0.18f}, 3.0f, FALSE},
+};
+
+static const SmTheme *ThemeOf(void) { return g_var >= VAR_THEME0 ? &kTh[g_var - VAR_THEME0] : NULL; }
+
+/* 窓全体をテーマで塗る。「背景の濃さ」は塗りの濃さに掛かる (78% が基準) */
+static void DrawThemeBg(const SmTheme *T, float rad)
+{
+    float mul = g_opa / 78.0f;
+    float bw = fmaxf(1.0f, T->bw * g_sc), gr = 10.0f * g_sc;
+    for (int y = 0; y < g_H; y++)
+        for (int x = 0; x < g_W; x++)
+        {
+            float px = x + 0.5f, py = y + 0.5f;
+            float d = RRectDist(px, py, 0, 0, (float)g_W, (float)g_H, rad);
+            float cov = Clamp01(0.5f - d);
+            if (cov <= 0)
+                continue;
+            float t = T->diag ? Clamp01((px / g_W + py / g_H) * 0.5f) : Clamp01(py / g_H);
+            float fa = Lerpf(T->f0[3], T->f1[3], t) * mul;
+            if (fa > 1.0f)
+                fa = 1.0f;
+            BlendPx(x, y, Lerpf(T->f0[0], T->f1[0], t), Lerpf(T->f0[1], T->f1[1], t), Lerpf(T->f0[2], T->f1[2], t),
+                    fa * cov);
+            if (T->shine > 0 && py < g_H * 0.5f)
+                BlendPx(x, y, 255, 255, 255, T->shine * (1.0f - py / (g_H * 0.5f)) * cov);
+            float cr = Lerpf(T->b0[0], T->b1[0], t), cg = Lerpf(T->b0[1], T->b1[1], t),
+                  cb = Lerpf(T->b0[2], T->b1[2], t), ca = Lerpf(T->b0[3], T->b1[3], t);
+            if (T->glow > 0)
+            {
+                float k = Clamp01(1.0f + d / gr); /* d は内側で負。縁に近いほど 1 */
+                BlendPx(x, y, cr, cg, cb, T->glow * k * k * cov);
+            }
+            float bd = Clamp01(0.5f - (fabsf(d + bw * 0.5f) - bw * 0.5f));
+            if (bd > 0)
+                BlendPx(x, y, cr, cg, cb, ca * bd);
+        }
+}
+
+static void ThemeLoadColor(const SmTheme *T, float f, float *r, float *g, float *b)
+{
+    const float *c = f < 0.70f ? T->low : (f < 0.90f ? T->mid : T->high);
+    *r = c[0];
+    *g = c[1];
+    *b = c[2];
+}
+
 static void HitFill(void)
 {
     for (int i = 0; i < g_W * g_H; i++)
@@ -711,7 +785,7 @@ static void CalcSize(int *w, int *h)
         *h = (int)(pd * 2 + lh + 10.0f * sc);
         break;
     }
-    default: /* バー / セグメント */
+    default: /* バー / セグメント / ネオン / オーロラ / ノワール */
         *w = (int)(290.0f * sc);
         *h = (int)(pad * 2 + n * 38.0f * sc - 10.0f * sc);
         break;
@@ -838,7 +912,8 @@ static void DrawSemi(float cx, float cy, float rad, float th, float frac, float 
         }
 }
 
-static void RenderBars(void)
+/* バー / ネオン / オーロラ / ノワール (テーマがあれば T != NULL) */
+static void RenderBars(const SmTheme *T)
 {
     float sc = g_sc, pad = 16.0f * sc, rowH = 38.0f * sc;
     int k = 0;
@@ -850,15 +925,36 @@ static void RenderBars(void)
         wchar_t v[96];
         ItemValue(i, v, 96);
         float lh = (float)TextH(g_fBold);
-        Txt(g_fBold, kItemName[i], pad, y, 0, 255, 255, 255, 0.92f);
-        Txt(g_fNorm, v, g_W - pad, y, 2, 255, 255, 255, 0.78f);
-        float T = y + lh + 5.0f * sc, B = T + 6.0f * sc, L = pad, R = g_W - pad;
-        FillRRect(L, T, R, B, 3.0f * sc, 255, 255, 255, 0.16f);
         float f = ItemFrac(i), r, g, b;
-        LoadColor(i == 3 ? 0.0f : f, &r, &g, &b);
+        float bhgt = (T ? T->barH : 6.0f) * sc;
+        if (T)
+        {
+            Txt(g_fBold, kItemName[i], pad, y, 0, T->lbl[0], T->lbl[1], T->lbl[2], 0.95f);
+            Txt(g_fNorm, v, g_W - pad, y, 2, T->val[0], T->val[1], T->val[2], 0.88f);
+        }
+        else
+        {
+            Txt(g_fBold, kItemName[i], pad, y, 0, 255, 255, 255, 0.92f);
+            Txt(g_fNorm, v, g_W - pad, y, 2, 255, 255, 255, 0.78f);
+        }
+        float Tp = y + lh + 5.0f * sc, B = Tp + bhgt, L = pad, R = g_W - pad;
+        if (T)
+            FillRRect(L, Tp, R, B, bhgt * 0.5f, T->trk[0], T->trk[1], T->trk[2], T->trk[3]);
+        else
+            FillRRect(L, Tp, R, B, 3.0f * sc, 255, 255, 255, 0.16f);
+        if (T)
+            ThemeLoadColor(T, i == 3 ? 0.0f : f, &r, &g, &b);
+        else
+            LoadColor(i == 3 ? 0.0f : f, &r, &g, &b);
         float fw = (R - L) * f;
         if (fw > 0)
-            FillRRect(L, T, L + (fw < 6.0f * sc ? 6.0f * sc : fw), B, 3.0f * sc, r, g, b, 1.0f);
+        {
+            float rr = T ? bhgt * 0.5f : 3.0f * sc;
+            float R2 = L + (fw < bhgt ? bhgt : fw);
+            if (T && T->barGlow) /* ネオン: バーのまわりをにじませる */
+                FillRRect(L - 2.0f * sc, Tp - 2.5f * sc, R2 + 2.0f * sc, B + 2.5f * sc, rr + 2.5f * sc, r, g, b, 0.22f);
+            FillRRect(L, Tp, R2, B, rr, r, g, b, 1.0f);
+        }
         k++;
     }
 }
@@ -1088,7 +1184,10 @@ static void SmRender(void)
         return;
     memset(g_bits, 0, (size_t)g_W * g_H * 4);
     HitFill();
-    if (g_var != 8) /* ピルは1つずつ背景を持つので、全体の背景は無し */
+    const SmTheme *T = ThemeOf();
+    if (T)
+        DrawThemeBg(T, T->rad * g_sc);
+    else if (g_var != 8) /* ピルは1つずつ背景を持つので、全体の背景は無し */
         DrawBg(14.0f * g_sc, g_opa / 100.0f);
     switch (g_var)
     {
@@ -1116,8 +1215,8 @@ static void SmRender(void)
     case 8:
         RenderPills();
         break;
-    default:
-        RenderBars();
+    default: /* 0:バー / 9〜11: ネオン・オーロラ・ノワール */
+        RenderBars(T);
         break;
     }
 
@@ -1141,7 +1240,7 @@ static BOOL IsDesktopHost(HWND w) { return ClassIs(w, L"Progman") || ClassIs(w, 
 static BOOL IsOurs(HWND w)
 {
     return ClassIs(w, L"PromSysMonWnd") || ClassIs(w, L"PromClockWnd") || ClassIs(w, L"PromPhotoFrameWnd") ||
-           ClassIs(w, L"PromSearchBarWnd") || ClassIs(w, L"PromWeatherWnd");
+           ClassIs(w, L"PromSearchBarWnd") || ClassIs(w, L"PromWeatherWnd") || ClassIs(w, L"PromMemoWnd");
 }
 
 static BOOL AtDesktopLevel(HWND h)
@@ -1309,7 +1408,11 @@ static void ShowSmMenu(void)
     {
         HMENU sub = CreatePopupMenu();
         for (int i = 0; i < N_VARIANTS; i++)
+        {
+            if (i == VAR_THEME0)
+                AppendMenuW(sub, MF_SEPARATOR, 0, NULL); /* ドックと同じ配色の3種は区切って並べる */
             AppendMenuW(sub, MF_STRING | (g_var == i ? MF_CHECKED : 0), MENU_VAR + i, kVarName[i]);
+        }
         AppendMenuW(menu, MF_POPUP, (UINT_PTR)sub, L"デザイン");
     }
     {

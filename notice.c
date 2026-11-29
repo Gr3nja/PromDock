@@ -130,7 +130,7 @@ static void FlashAdd(HWND h)
             freeIdx = i;
     }
     if (freeIdx < 0)
-        freeIdx = 0; /* 満杯なら一番古い扱いで先頭を上書き */
+        freeIdx = 0;
     g_fl[freeIdx].h = h;
     g_fl[freeIdx].tick = GetTickCount();
 }

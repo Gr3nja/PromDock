@@ -13,14 +13,17 @@
  *   - 時計を右クリック: スタイル / 24時間 / 秒 / 日付 / ドラッグ移動 の切り替え、時計を消す、アプリ設定
  *   - 濃いチャコールの半透明 + 白い文字 + 控えめな金色 (AM/PM) の落ち着いた見た目。アナログの針 (秒針も) は白
  *   - スタイルごとにデザインを選べる (variant)
- *       デジタル : 0:カード / 1:細字(大・日付なし) / 2:縦並び / 3:分を小さく / 4:7セグ
- *       アナログ : 0:カード / 1:リング / 2:波形ライト / 3:波形ダーク / 4:波形白枠 / 5:石(明) / 6:石(暗)
+ *       デジタル : 0:カード / 1:細字(大・日付なし) / 2:縦並び / 3:分を小さく / 4:7セグ /
+ *                  5:ネオン / 6:オーロラ / 7:ノワール
+ *       アナログ : 0:カード / 1:リング / 2:波形ライト / 3:波形ダーク / 4:波形白枠 / 5:石(明) / 6:石(暗) /
+ *                  7:ネオン / 8:オーロラ / 9:ノワール
+ *       (ネオン・オーロラ・ノワールはドック (promdock.c) と同じ配色)
  *   - 設定は exe と同じフォルダの clock.ini に保存
  *       [Clock]
  *       enabled=1
  *       style=0        (0:デジタル / 1:アナログ)
- *       variant_digital=0   (0〜4)
- *       variant_analog=0    (0〜6)
+ *       variant_digital=0   (0〜7)
+ *       variant_analog=0    (0〜9)
  *       h24=1
  *       seconds=1
  *       date=1
@@ -34,7 +37,7 @@
  *     Clock_Init(hInst) / Clock_Shutdown()                ... 起動時/終了時に1回
  *     Clock_Enabled / _SetEnabled                         ... 表示のオン/オフ
  *     Clock_GetStyle / _SetStyle                          ... 0:デジタル 1:アナログ
- *     Clock_GetVariant / _SetVariant / _VariantCount      ... 今のスタイルのデザイン番号
+ *     Clock_GetVariant / _SetVariant / _VariantCount / _VariantName ... 今のスタイルのデザイン番号 / 名前
  *     Clock_Get24h / _Set24h, _GetSeconds / _SetSeconds, _GetDate / _SetDate
  *     Clock_GetSize / _SetSize, _GetOpacity / _SetOpacity ... 大きさ(%) / 背景の濃さ(%)
  *     Clock_Movable / _SetMovable / _ResetPosition        ... 配置
@@ -74,6 +77,7 @@ void Clock_SetStyle(int style);
 int Clock_GetVariant(void);
 void Clock_SetVariant(int v);
 int Clock_VariantCount(int style);
+const wchar_t *Clock_VariantName(int style, int i);
 BOOL Clock_Get24h(void);
 void Clock_Set24h(BOOL on);
 BOOL Clock_GetSeconds(void);
@@ -94,6 +98,8 @@ static const wchar_t *const CK_FONTS[] = {L"Hiragino Maru Gothic ProN", L"ヒラ
 #define TIMER_TICK 1 /* 時刻が変わったか見張る */
 #define TIMER_Z 2    /* 最奥の位置を保つための見張り */
 #define POS_AUTO 0x7fffffff
+#define N_VAR_DIGITAL 8
+#define N_VAR_ANALOG 10
 #define MENU_STYLE_DIGITAL 1
 #define MENU_STYLE_ANALOG 2
 #define MENU_24H 3
@@ -140,6 +146,7 @@ static int g_digTop, g_digBot, g_subDigH; /* 数字の上端・下端 / 小さ�
 
 static int ClampI(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
 static float Clamp01(float x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }
+static float Lerpf(float a, float b, float t) { return a + (b - a) * t; }
 static int S(float v) { return (int)(v * g_dpi + 0.5f); }
 
 /* ------------------------------------------------------------------ */
@@ -183,8 +190,8 @@ static void EnsureLoaded(void)
 
     g_on = GetPrivateProfileIntW(L"Clock", L"enabled", 0, g_ini) != 0;
     g_style = ClampI((int)GetPrivateProfileIntW(L"Clock", L"style", 0, g_ini), 0, 1);
-    g_vr[0] = ClampI((int)GetPrivateProfileIntW(L"Clock", L"variant_digital", 0, g_ini), 0, 4);
-    g_vr[1] = ClampI((int)GetPrivateProfileIntW(L"Clock", L"variant_analog", 0, g_ini), 0, 6);
+    g_vr[0] = ClampI((int)GetPrivateProfileIntW(L"Clock", L"variant_digital", 0, g_ini), 0, N_VAR_DIGITAL - 1);
+    g_vr[1] = ClampI((int)GetPrivateProfileIntW(L"Clock", L"variant_analog", 0, g_ini), 0, N_VAR_ANALOG - 1);
     g_h24 = GetPrivateProfileIntW(L"Clock", L"h24", 1, g_ini) != 0;
     g_sec = GetPrivateProfileIntW(L"Clock", L"seconds", 1, g_ini) != 0;
     g_date = GetPrivateProfileIntW(L"Clock", L"date", 1, g_ini) != 0;
@@ -458,6 +465,63 @@ static void DrawBg(float rad, float alpha)
         }
 }
 
+/* ------------------------------------------------------------------ */
+/* ドックと同じ配色のデザイン (ネオン / オーロラ / ノワール)                  */
+/*   塗り・枠線は promdock.c の g_themes と同じ値。                         */
+/* ------------------------------------------------------------------ */
+typedef struct
+{
+    float f0[4], f1[4];                   /* 塗り (r,g,b,a): f0 = 左上(または上) / f1 = 右下(または下) */
+    BOOL diag;                            /* TRUE: 斜め (左上→右下) にグラデーション / FALSE: 上→下 */
+    float b0[4], b1[4];                   /* 枠線の色 (同じ向きにグラデーション) */
+    float bw, shine, glow;                /* 枠線の太さ(論理px) / 上半分の光沢 / 枠線の内側に広がる発光 */
+    float rad;                            /* 角丸 (論理px) */
+    float txt[3], acc[3], sec[3], dat[3]; /* 数字・針 / AM-PM・目盛り / 秒針・コロン / 日付 */
+} CkTheme;
+
+static const CkTheme kTh[3] = {
+    /* 0: ネオン (濃い紺 + マゼンタ→シアンに発光する枠線) */
+    {{12, 10, 26, 0.86f}, {12, 10, 26, 0.86f}, TRUE, {255, 64, 200, 1.0f}, {64, 220, 255, 1.0f}, 1.6f, 0.05f, 0.30f, 16.0f, {228, 248, 255}, {90, 245, 255}, {255, 64, 200}, {150, 225, 255}},
+    /* 1: オーロラ (紫→ピンクのグラデーション + 光沢 + 白い細い縁) */
+    {{110, 90, 255, 0.62f}, {255, 110, 180, 0.62f}, TRUE, {255, 255, 255, 0.40f}, {255, 255, 255, 0.40f}, 1.0f, 0.18f, 0.0f, 20.0f, {255, 255, 255}, {255, 242, 214}, {255, 255, 255}, {255, 255, 255}},
+    /* 2: ノワール (黒 + シャンパンゴールドの細い縁・文字。角はほぼ直角) */
+    {{6, 6, 7, 0.95f}, {14, 14, 15, 0.95f}, FALSE, {196, 164, 104, 0.35f}, {222, 190, 130, 0.85f}, 1.0f, 0.0f, 0.0f, 5.0f, {240, 230, 210}, {222, 190, 130}, {222, 190, 130}, {222, 190, 130}},
+};
+
+/* 窓全体 (角丸 rad。アナログでは rad = 半径で円) をテーマで塗る。「背景の濃さ」は塗りの濃さに掛かる */
+static void DrawThemeBg(const CkTheme *T, float rad)
+{
+    float dd = g_dpi * g_size / 100.0f, mul = g_opa / 78.0f;
+    float bw = fmaxf(1.0f, T->bw * dd), gr = 10.0f * dd;
+    for (int y = 0; y < g_H; y++)
+        for (int x = 0; x < g_W; x++)
+        {
+            float px = x + 0.5f, py = y + 0.5f;
+            float d = RRectDist(px, py, 0, 0, (float)g_W, (float)g_H, rad);
+            float cov = Clamp01(0.5f - d);
+            if (cov <= 0)
+                continue;
+            float t = T->diag ? Clamp01((px / g_W + py / g_H) * 0.5f) : Clamp01(py / g_H);
+            float fa = Lerpf(T->f0[3], T->f1[3], t) * mul;
+            if (fa > 1.0f)
+                fa = 1.0f;
+            BlendPx(x, y, Lerpf(T->f0[0], T->f1[0], t), Lerpf(T->f0[1], T->f1[1], t), Lerpf(T->f0[2], T->f1[2], t),
+                    fa * cov);
+            if (T->shine > 0 && py < g_H * 0.5f)
+                BlendPx(x, y, 255, 255, 255, T->shine * (1.0f - py / (g_H * 0.5f)) * cov);
+            float cr = Lerpf(T->b0[0], T->b1[0], t), cg = Lerpf(T->b0[1], T->b1[1], t),
+                  cb = Lerpf(T->b0[2], T->b1[2], t), ca = Lerpf(T->b0[3], T->b1[3], t);
+            if (T->glow > 0)
+            {
+                float k = Clamp01(1.0f + d / gr); /* d は内側で負。縁に近いほど 1 */
+                BlendPx(x, y, cr, cg, cb, T->glow * k * k * cov);
+            }
+            float bd = Clamp01(0.5f - (fabsf(d + bw * 0.5f) - bw * 0.5f));
+            if (bd > 0)
+                BlendPx(x, y, cr, cg, cb, ca * bd);
+        }
+}
+
 static float SegDist(float px, float py, float ax, float ay, float bx, float by)
 {
     float vx = bx - ax, vy = by - ay, wx = px - ax, wy = py - ay;
@@ -649,9 +713,12 @@ static void Seg7Metrics(float *dh, float *dw, float *t, float *sp, float *colW)
 /* 描画                                                                  */
 /* ------------------------------------------------------------------ */
 static const wchar_t *const kWeekday[7] = {L"日", L"月", L"火", L"水", L"木", L"金", L"土"};
-static const wchar_t *const kVarDigital[5] = {L"カード", L"細字 (大)", L"縦並び", L"分を小さく", L"7セグ"};
-static const wchar_t *const kVarAnalog[7] = {L"カード", L"リング", L"波形 (ライト)", L"波形 (ダーク)", L"波形 (白い枠)",
-                                             L"コンクリート (明)", L"コンクリート (暗)"};
+static const wchar_t *const kVarDigital[N_VAR_DIGITAL] = {L"カード", L"細字 (大)", L"縦並び", L"分を小さく",
+                                                          L"7セグ", L"ネオン", L"オーロラ", L"ノワール"};
+static const wchar_t *const kVarAnalog[N_VAR_ANALOG] = {L"カード", L"リング", L"波形 (ライト)",
+                                                        L"波形 (ダーク)", L"波形 (白い枠)", L"コンクリート (明)",
+                                                        L"コンクリート (暗)", L"ネオン", L"オーロラ",
+                                                        L"ノワール"};
 
 /* 日付の最大幅 (窓の幅を決めるのに使う) */
 static int DateMaxW(void)
@@ -669,7 +736,7 @@ static void CalcSize(int *w, int *h)
         return;
     }
     int var = g_vr[0];
-    if (var == 0)
+    if (var == 0 || var >= 5) /* カード / ネオン・オーロラ・ノワール */
     {
         *w = S(264 * sc);
         *h = S((g_date ? 112 : 84) * sc);
@@ -752,19 +819,40 @@ static void UpdateApMask(BOOL pm)
     }
 }
 
-/* 秒の表示が時計の見た目に影響するか (縦並び・分を小さく は秒を使わない) */
+/* 秒の表示が時計の見た目に影響するか (縦並び・分を小さく・7セグ は秒を使わない) */
 static BOOL ShowsSeconds(void)
 {
-    if (g_style == 0 && g_vr[0] >= 2)
-        return FALSE; /* 縦並び・分を小さく・7セグ は秒を使わない */
+    if (g_style == 0 && g_vr[0] >= 2 && g_vr[0] <= 4)
+        return FALSE;
     return g_sec;
 }
 
-static void RenderDigital(const SYSTEMTIME *st)
+/* デジタルのカード。th < 0: 標準のチャコール / th = 0:ネオン 1:オーロラ 2:ノワール */
+static void RenderDigital(const SYSTEMTIME *st, int th)
 {
-    const float gr = 214, gg = 184, gb = 132; /* 控えめなシャンパンゴールド */
+    const CkTheme *T = th >= 0 ? &kTh[th] : NULL;
+    float gr = 214, gg = 184, gb = 132; /* 控えめなシャンパンゴールド (AM/PM) */
+    float dc[3] = {238, 238, 240};      /* 数字 */
+    float cc[3] = {238, 238, 240};      /* コロン */
+    float dt[3] = {238, 238, 240};      /* 日付 */
+    float dtA = 0.58f;
     float sc = g_size / 100.0f;
-    DrawBg(14.0f * g_dpi * sc, g_opa / 100.0f);
+    if (T)
+    {
+        gr = T->acc[0];
+        gg = T->acc[1];
+        gb = T->acc[2];
+        for (int i = 0; i < 3; i++)
+        {
+            dc[i] = T->txt[i];
+            cc[i] = th == 0 ? T->sec[i] : T->txt[i]; /* ネオンはコロンだけマゼンタ */
+            dt[i] = T->dat[i];
+        }
+        dtA = 0.72f;
+        DrawThemeBg(T, T->rad * g_dpi * sc);
+    }
+    else
+        DrawBg(14.0f * g_dpi * sc, g_opa / 100.0f);
 
     int hr = st->wHour;
     BOOL pm = hr >= 12;
@@ -794,15 +882,24 @@ static void RenderDigital(const SYSTEMTIME *st)
         total += gap + g_mAp.w;
     float cy = g_date ? g_H * 0.40f : g_H * 0.5f;
     int x = (g_W - total) / 2;
+    int go = (int)fmaxf(1.0f, 1.6f * g_dpi * sc); /* ネオンのにじみの幅 */
     for (const wchar_t *c = ts; *c; c++)
     {
         BOOL colon = *c == L':';
         int idx = colon ? 10 : (*c - L'0');
         int cell = colon ? g_adv[10] : g_digitW;
         const Mask *m = &g_glyph[idx];
+        const float *col = colon ? cc : dc;
         int px = x + (cell - g_adv[idx]) / 2 - 1;
         int py = (int)(cy - m->h * 0.5f + 0.5f);
-        BlitMask(m, px, py, 238, 238, 240, 0.96f); /* 数字もコロンも白 */
+        if (th == 0) /* ネオン: 文字の色でうっすら光らせる */
+        {
+            BlitMask(m, px - go, py, col[0], col[1], col[2], 0.16f);
+            BlitMask(m, px + go, py, col[0], col[1], col[2], 0.16f);
+            BlitMask(m, px, py - go, col[0], col[1], col[2], 0.16f);
+            BlitMask(m, px, py + go, col[0], col[1], col[2], 0.16f);
+        }
+        BlitMask(m, px, py, col[0], col[1], col[2], 0.96f);
         x += cell;
     }
     if (!g_h24)
@@ -811,7 +908,8 @@ static void RenderDigital(const SYSTEMTIME *st)
     if (g_date)
     {
         UpdateDateMask(st);
-        BlitMask(&g_mDate, (g_W - g_mDate.w) / 2, (int)(g_H * 0.78f - g_mDate.h * 0.5f + 0.5f), 238, 238, 240, 0.58f);
+        BlitMask(&g_mDate, (g_W - g_mDate.w) / 2, (int)(g_H * 0.78f - g_mDate.h * 0.5f + 0.5f), dt[0], dt[1], dt[2],
+                 dtA);
     }
 }
 
@@ -921,13 +1019,65 @@ static void Hand(float cx, float cy, float ang, float len, float th, float r, fl
     DrawSeg(cx, cy, cx + sinf(ang) * len, cy - cosf(ang) * len, th, r, g, bl, a);
 }
 
+/* アナログ: ネオン / オーロラ / ノワール (ドックと同じ配色の円形の文字盤)
+ *   12 本の目盛り (3・6・9・12 時は長め) + 3 本の針 + 日付 */
+static void RenderAnalogTheme(const SYSTEMTIME *st, int th)
+{
+    const CkTheme *T = &kTh[th];
+    float d = g_dpi * g_size / 100.0f; /* 論理 1px の大きさ */
+    float R = g_W * 0.5f, cx = R, cy = g_H * 0.5f;
+    const float rad = 3.14159265f / 180.0f;
+    float ha = ((st->wHour % 12) + st->wMinute / 60.0f) * 30.0f * rad;
+    float ma = (st->wMinute + st->wSecond / 60.0f) * 6.0f * rad;
+    float sa = st->wSecond * 6.0f * rad;
+
+    DrawThemeBg(T, R); /* W = H なので rad = R で円になる */
+
+    for (int i = 0; i < 12; i++)
+    {
+        BOOL major = (i % 3) == 0;
+        float a = i * 30.0f * rad, sx = sinf(a), sy = -cosf(a);
+        float r0 = R * (major ? 0.75f : 0.82f), r1 = R * 0.88f;
+        DrawSeg(cx + sx * r0, cy + sy * r0, cx + sx * r1, cy + sy * r1,
+                major ? fmaxf(1.6f, 2.2f * d) : fmaxf(1.0f, 1.2f * d), T->acc[0], T->acc[1], T->acc[2],
+                major ? 0.95f : 0.55f);
+    }
+    if (g_date)
+    {
+        UpdateDateMask(st);
+        BlitMask(&g_mDate, (int)(cx - g_mDate.w * 0.5f), (int)(cy + R * 0.42f - g_mDate.h * 0.5f + 0.5f), T->dat[0],
+                 T->dat[1], T->dat[2], 0.72f);
+    }
+    if (th == 0) /* ネオン: 針のまわりをうっすら発光 */
+    {
+        Hand(cx, cy, ha, R * 0.42f, 3.6f * d + 5.0f * d, 150, 90, 255, 0.22f);
+        Hand(cx, cy, ma, R * 0.66f, 2.6f * d + 5.0f * d, 150, 90, 255, 0.22f);
+    }
+    Hand(cx, cy, ha, R * 0.42f, 3.6f * d, T->txt[0], T->txt[1], T->txt[2], 0.97f);
+    Hand(cx, cy, ma, R * 0.66f, 2.6f * d, T->txt[0], T->txt[1], T->txt[2], 0.97f);
+    if (g_sec)
+    {
+        if (th == 0)
+            Hand(cx, cy, sa, R * 0.74f, fmaxf(1.2f, 1.3f * d) + 4.0f * d, T->sec[0], T->sec[1], T->sec[2], 0.20f);
+        Hand(cx, cy, sa, R * 0.74f, fmaxf(1.2f, 1.3f * d), T->sec[0], T->sec[1], T->sec[2], 0.95f);
+    }
+    DrawDot(cx, cy, 3.4f * d, T->sec[0], T->sec[1], T->sec[2], 1.0f);
+}
+
 /* アナログ (針は全部白系)
  *   0:カード   = 12・3・6・9時の印だけの、ミニマルな半透明の丸
  *   1:リング   = 背景なしの細い輪と細い針
- *   2〜4:波形  = 縁が波打つ丸に、太く丸い針 (2:ライト / 3:ダーク / 4:白い枠だけ)  */
+ *   2〜4:波形  = 縁が波打つ丸に、太く丸い針 (2:ライト / 3:ダーク / 4:白い枠だけ)
+ *   5・6:石   = コンクリート調の文字盤 + 銀色の針
+ *   7〜9      = ネオン / オーロラ / ノワール (ドックと同じ配色)  */
 static void RenderAnalog(const SYSTEMTIME *st)
 {
     int var = g_vr[1];
+    if (var >= 7)
+    {
+        RenderAnalogTheme(st, var - 7);
+        return;
+    }
     float d = g_dpi * g_size / 100.0f; /* 論理 1px の大きさ */
     float R = g_W * 0.5f, cx = R, cy = g_H * 0.5f;
     const float rad = 3.14159265f / 180.0f;
@@ -1147,7 +1297,9 @@ static void ClockRender(void)
     if (g_style == 1)
         RenderAnalog(&st);
     else if (g_vr[0] == 0)
-        RenderDigital(&st);
+        RenderDigital(&st, -1);
+    else if (g_vr[0] >= 5)
+        RenderDigital(&st, g_vr[0] - 5); /* 5:ネオン 6:オーロラ 7:ノワール */
     else if (g_vr[0] == 4)
         RenderSeg7(&st);
     else
@@ -1354,7 +1506,7 @@ static void ShowClockMenu(void)
         int vn = Clock_VariantCount(g_style);
         for (int i = 0; i < vn; i++)
             AppendMenuW(sub, MF_STRING | (g_vr[g_style] == i ? MF_CHECKED : 0), MENU_VAR + i,
-                        g_style == 0 ? kVarDigital[i] : kVarAnalog[i]);
+                        Clock_VariantName(g_style, i));
         AppendMenuW(menu, MF_POPUP, (UINT_PTR)sub, L"デザイン");
     }
     AppendMenuW(menu, MF_SEPARATOR, 0, NULL);
@@ -1520,7 +1672,14 @@ void Clock_SetStyle(int style)
     ClockRelayout();
 }
 
-int Clock_VariantCount(int style) { return style == 1 ? 7 : 5; }
+int Clock_VariantCount(int style) { return style == 1 ? N_VAR_ANALOG : N_VAR_DIGITAL; }
+
+const wchar_t *Clock_VariantName(int style, int i)
+{
+    if (style == 1)
+        return kVarAnalog[ClampI(i, 0, N_VAR_ANALOG - 1)];
+    return kVarDigital[ClampI(i, 0, N_VAR_DIGITAL - 1)];
+}
 
 int Clock_GetVariant(void)
 {

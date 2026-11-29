@@ -26,6 +26,9 @@
  *   - アイコンをドラッグして並べ替え (画面の左右端でページ送り)
  *   - 右クリック: 開く / 管理者として実行 / ファイルの場所 / 名前を変更 / 削除 / 作成 / 追加 / 並べ替え / アプリ設定
  *   - Esc・何もない所をクリック・F11・他のウィンドウをアクティブにすると閉じる
+ *   - デザイン (背景・検索欄・アイコンのタイル・選択枠の配色) を 9 種類から選べる (設定 → ランチャー)
+ *       標準 / グラファイト / ミッドナイト / フロスト / サンセット / フォレスト / ネオン / オーロラ / ノワール
+ *       ネオン・オーロラ・ノワールはドックと同じ配色。選んだデザインは PromDock の設定(ini)に保存される
  *   - 設定は exe と同じフォルダの launcher.txt (UTF-8)
  *       @hotkey=122   ホットキーの仮想キーコード (122=F11, 118=F7 など)
  *       @cols=0 @rows=0  列数/行数 (0=自動)
@@ -54,6 +57,10 @@
 
 void Launcher_SetEnabled(BOOL on);
 void Launcher_SetStyle(int style, int edge);
+void Launcher_SetDesign(int d);
+int Launcher_DesignCount(void);
+const wchar_t *Launcher_DesignName(int i);
+const wchar_t *Launcher_DesignDesc(int i);
 
 /* setting.c */
 void Settings_Open(void);
@@ -61,6 +68,7 @@ void Settings_OpenPage(int page);
 BOOL Settings_LauncherEnabled(void);
 int Settings_LauncherStyle(void);
 int Settings_LauncherEdge(void);
+int Settings_LauncherDesign(void);
 
 #ifdef _MSC_VER
 #pragma comment(lib, "user32.lib")
@@ -617,6 +625,71 @@ static BOOL LoadConfig(void)
 }
 
 /* ------------------------------------------------------------------ */
+/* デザイン (テーマ)                                                     */
+/*   背景・検索欄・アイコンのタイル・選択枠・文字色をテーマごとに持つ。            */
+/*   新しいデザインは g_lnThemes に1行足して N_LNDESIGN を増やすだけ。          */
+/* ------------------------------------------------------------------ */
+typedef struct
+{
+    float r, g, b, a; /* r,g,b: 0..255 (ストレート) / a: 0..1 */
+} LCol;
+typedef struct
+{
+    const wchar_t *name, *desc;
+    LCol bgT, bgB;           /* 背景 (上→下。diag のときは左上→右下)。a が背景の不透明度 */
+    BOOL diag;               /* TRUE: 背景のグラデーションを斜めにかける */
+    LCol glow1, glow2;       /* 背景の光 (左上 / 右下)。a が強さ */
+    LCol sbFill, sbB0, sbB1; /* 検索欄: 塗り / 枠線 (左→右のグラデーション) */
+    float sbBw, sbRad;       /* 枠線の太さ(96DPI基準px) / 角丸 (高さに対する比。0.5でピル) */
+    LCol sbGlowC;
+    float sbGlow;                        /* 検索欄の発光の広がり(px)。0で無し */
+    LCol tileF0, tileF1, tileB0, tileB1; /* アイコンごとのタイル: 塗り(上→下) / 枠線(左→右)。塗りも枠線も無ければタイル無し */
+    float tileBw, tileRad;
+    LCol selF0, selF1, selB0, selB1; /* 選択中の枠 */
+    float selBw, selRad;
+    LCol selGlowC;
+    float selGlow;
+    LCol txt; /* ラベル・検索文字の色 */
+    LCol dot; /* ページドット・画面端のタブの色 */
+} LnTheme;
+
+#define N_LNDESIGN 9
+#define NONE_C {0, 0, 0, 0}
+static const LnTheme g_lnThemes[N_LNDESIGN] = {
+    /* 0: 標準 (従来のほぼ黒の半透明) */
+    {L"標準", L"従来どおり、ほぼ黒の半透明の背景です", {17.5f, 17.5f, 23.8f, 0.80f}, {17.5f, 17.5f, 23.8f, 0.80f}, FALSE, NONE_C, NONE_C, {255, 255, 255, 0.14f}, NONE_C, NONE_C, 0.0f, 0.5f, NONE_C, 0.0f, NONE_C, NONE_C, NONE_C, NONE_C, 0.0f, 16.0f, {255, 255, 255, 0.11f}, {255, 255, 255, 0.11f}, NONE_C, NONE_C, 0.0f, 16.0f, NONE_C, 0.0f, {255, 255, 255, 1.0f}, {240, 240, 245, 1.0f}},
+
+    /* 1: グラファイト (すりガラス調のダークグレー + 細い縁のカード) */
+    {L"グラファイト", L"すりガラス調のダークグレー。細い縁のカードに、アイコンが静かに並びます", {40, 42, 48, 0.86f}, {20, 21, 25, 0.93f}, FALSE, {255, 255, 255, 0.07f}, NONE_C, {255, 255, 255, 0.08f}, {255, 255, 255, 0.16f}, {255, 255, 255, 0.16f}, 1.0f, 0.5f, NONE_C, 0.0f, {255, 255, 255, 0.055f}, {255, 255, 255, 0.02f}, {255, 255, 255, 0.08f}, {255, 255, 255, 0.08f}, 1.0f, 18.0f, {255, 255, 255, 0.15f}, {255, 255, 255, 0.09f}, {255, 255, 255, 0.34f}, {255, 255, 255, 0.34f}, 1.0f, 18.0f, NONE_C, 0.0f, {244, 244, 247, 1.0f}, {240, 240, 245, 1.0f}},
+
+    /* 2: ミッドナイト (深い青のグラデーション + 青いグローの選択枠) */
+    {L"ミッドナイト", L"深い群青のグラデーション。選んだアイコンが青く光ります", {10, 20, 50, 0.88f}, {5, 9, 26, 0.95f}, FALSE, {50, 110, 255, 0.24f}, {100, 60, 210, 0.18f}, {120, 160, 255, 0.10f}, {140, 180, 255, 0.34f}, {140, 180, 255, 0.34f}, 1.0f, 0.5f, NONE_C, 0.0f, NONE_C, NONE_C, NONE_C, NONE_C, 0.0f, 16.0f, {80, 140, 255, 0.22f}, {80, 140, 255, 0.12f}, {120, 170, 255, 0.70f}, {120, 170, 255, 0.70f}, 1.2f, 16.0f, {60, 120, 255, 0.40f}, 11.0f, {225, 235, 255, 1.0f}, {120, 170, 255, 1.0f}},
+
+    /* 3: フロスト (明るい白磁のすりガラス。文字は濃い紺) */
+    {L"フロスト", L"明るい白のすりガラス。文字は濃い紺で、昼間の画面になじみます", {248, 250, 254, 0.80f}, {218, 228, 246, 0.88f}, FALSE, {255, 255, 255, 0.60f}, {140, 185, 255, 0.34f}, {255, 255, 255, 0.68f}, {0, 0, 0, 0.09f}, {0, 0, 0, 0.09f}, 1.0f, 0.5f, NONE_C, 0.0f, {255, 255, 255, 0.58f}, {255, 255, 255, 0.34f}, {255, 255, 255, 0.85f}, {255, 255, 255, 0.85f}, 1.0f, 20.0f, {70, 120, 255, 0.20f}, {70, 120, 255, 0.12f}, {70, 120, 255, 0.70f}, {70, 120, 255, 0.70f}, 1.5f, 20.0f, {70, 120, 255, 0.30f}, 9.0f, {28, 38, 60, 1.0f}, {46, 68, 120, 1.0f}},
+
+    /* 4: サンセット (藍色から珊瑚色へ。ガラスのタイル) */
+    {L"サンセット", L"藍色から珊瑚色へ染まる夕焼けのグラデーション。タイルはガラス調です", {56, 28, 112, 0.90f}, {236, 92, 96, 0.88f}, TRUE, {255, 160, 90, 0.26f}, {255, 205, 125, 0.30f}, {255, 255, 255, 0.18f}, {255, 255, 255, 0.42f}, {255, 255, 255, 0.42f}, 1.0f, 0.5f, NONE_C, 0.0f, {255, 255, 255, 0.15f}, {255, 255, 255, 0.07f}, {255, 255, 255, 0.32f}, {255, 255, 255, 0.32f}, 1.0f, 22.0f, {255, 255, 255, 0.28f}, {255, 255, 255, 0.18f}, {255, 255, 255, 0.80f}, {255, 255, 255, 0.80f}, 1.2f, 22.0f, {255, 210, 160, 0.38f}, 11.0f, {255, 255, 255, 1.0f}, {255, 255, 255, 1.0f}},
+
+    /* 5: フォレスト (深い緑青 + ミントの縁) */
+    {L"フォレスト", L"深い緑青の背景に、ミント色の縁。落ち着いて集中できる配色です", {10, 42, 38, 0.90f}, {5, 22, 26, 0.95f}, FALSE, {40, 205, 155, 0.22f}, {120, 225, 120, 0.12f}, {160, 255, 220, 0.08f}, {120, 230, 190, 0.34f}, {120, 230, 190, 0.34f}, 1.0f, 0.5f, NONE_C, 0.0f, {120, 230, 190, 0.075f}, {120, 230, 190, 0.03f}, {120, 230, 190, 0.16f}, {120, 230, 190, 0.16f}, 1.0f, 18.0f, {60, 220, 160, 0.22f}, {60, 220, 160, 0.12f}, {95, 238, 185, 0.70f}, {95, 238, 185, 0.70f}, 1.2f, 18.0f, {40, 205, 155, 0.34f}, 10.0f, {226, 248, 240, 1.0f}, {110, 235, 185, 1.0f}},
+
+    /* 6: ネオン (ドックと同じ。濃い紺 + マゼンタ→シアンの発光する枠線) */
+    {L"ネオン", L"ドックのネオンと同じ配色。マゼンタからシアンへ発光する枠線です", {12, 10, 26, 0.92f}, {12, 10, 26, 0.92f}, FALSE, {255, 64, 200, 0.16f}, {64, 220, 255, 0.14f}, {20, 16, 42, 0.70f}, {255, 64, 200, 1.0f}, {64, 220, 255, 1.0f}, 1.6f, 0.5f, {150, 90, 255, 0.50f}, 12.0f, {20, 16, 44, 0.60f}, {20, 16, 44, 0.60f}, {255, 64, 200, 0.45f}, {64, 220, 255, 0.45f}, 1.0f, 16.0f, {44, 22, 76, 0.60f}, {30, 20, 64, 0.60f}, {255, 64, 200, 1.0f}, {64, 220, 255, 1.0f}, 1.8f, 16.0f, {150, 90, 255, 0.60f}, 14.0f, {220, 245, 255, 1.0f}, {90, 245, 255, 1.0f}},
+
+    /* 7: オーロラ (ドックと同じ。紫→ピンクのグラデーション + 白い縁) */
+    {L"オーロラ", L"ドックのオーロラと同じ配色。紫からピンクへ流れる光沢のある背景です", {110, 90, 255, 0.82f}, {255, 110, 180, 0.80f}, TRUE, {130, 240, 255, 0.18f}, {255, 255, 255, 0.12f}, {255, 255, 255, 0.20f}, {255, 255, 255, 0.46f}, {255, 255, 255, 0.46f}, 1.0f, 0.5f, NONE_C, 0.0f, {255, 255, 255, 0.18f}, {255, 255, 255, 0.08f}, {255, 255, 255, 0.36f}, {255, 255, 255, 0.36f}, 1.0f, 22.0f, {255, 255, 255, 0.32f}, {255, 255, 255, 0.20f}, {255, 255, 255, 0.85f}, {255, 255, 255, 0.85f}, 1.2f, 22.0f, {255, 255, 255, 0.34f}, 11.0f, {255, 255, 255, 1.0f}, {255, 255, 255, 1.0f}},
+
+    /* 8: ノワール (ドックと同じ。黒 + シャンパンゴールドの細い縁。ほぼ直角) */
+    {L"ノワール", L"ドックのノワールと同じ配色。漆黒にシャンパンゴールドの細い縁です", {6, 6, 7, 0.95f}, {14, 14, 15, 0.95f}, FALSE, {196, 164, 104, 0.07f}, NONE_C, {255, 255, 255, 0.04f}, {196, 164, 104, 0.35f}, {222, 190, 130, 0.85f}, 1.0f, 0.16f, NONE_C, 0.0f, {24, 24, 26, 0.60f}, {12, 12, 13, 0.60f}, {196, 164, 104, 0.22f}, {222, 190, 130, 0.38f}, 1.0f, 6.0f, {222, 190, 130, 0.12f}, {222, 190, 130, 0.06f}, {222, 190, 130, 0.90f}, {222, 190, 130, 0.90f}, 1.0f, 6.0f, NONE_C, 0.0f, {240, 230, 210, 1.0f}, {222, 190, 130, 1.0f}},
+};
+static int g_design;
+static const LnTheme *Th(void) { return &g_lnThemes[g_design]; }
+
+static uint32_t *g_bgc; /* 背景のキャッシュ (デザイン・画面サイズが変わったときだけ作り直す) */
+static int g_bgW, g_bgH, g_bgD = -1;
+
+/* ------------------------------------------------------------------ */
 /* 描画プリミティブ                                                       */
 /* ------------------------------------------------------------------ */
 static void BlendPx(int x, int y, float r, float g, float b, float a)
@@ -667,8 +740,124 @@ static void DrawDot(float cx, float cy, float r, float alpha)
         {
             float dx = x + 0.5f - cx, dy = y + 0.5f - cy;
             float cov = Clamp01(r + 0.5f - sqrtf(dx * dx + dy * dy));
-            BlendPx(x, y, 240.f, 240.f, 245.f, cov * alpha);
+            BlendPx(x, y, Th()->dot.r, Th()->dot.g, Th()->dot.b, cov * alpha);
         }
+}
+
+static float Lerpf(float a, float b, float t) { return a + (b - a) * t; }
+
+/* 角丸の箱: 塗り(上→下のグラデーション) + 枠線(左→右のグラデーション) + 外側の発光 */
+static void DrawBox(float L, float T, float R, float B, float rad, LCol f0, LCol f1, LCol b0, LCol b1, float bw, LCol gc,
+                    float gblur)
+{
+    float cx = (L + R) * 0.5f, cy = (T + B) * 0.5f, hw = (R - L) * 0.5f, hh = (B - T) * 0.5f;
+    float ext = gblur + 2.0f;
+    int x0 = ClampI((int)(L - ext), 0, g_W), x1 = ClampI((int)(R + ext) + 1, 0, g_W);
+    int y0 = ClampI((int)(T - ext), 0, g_H), y1 = ClampI((int)(B + ext) + 1, 0, g_H);
+    BOOL fill = f0.a > 0 || f1.a > 0;
+    float ih = B > T ? 1.0f / (B - T) : 0, iw = R > L ? 1.0f / (R - L) : 0;
+    if (rad > hw)
+        rad = hw;
+    if (rad > hh)
+        rad = hh;
+    for (int y = y0; y < y1; y++)
+        for (int x = x0; x < x1; x++)
+        {
+            float px = x + 0.5f - cx, py = y + 0.5f - cy;
+            float qx = fabsf(px) - hw + rad, qy = fabsf(py) - hh + rad;
+            float ox = fmaxf(qx, 0), oy = fmaxf(qy, 0);
+            float d = sqrtf(ox * ox + oy * oy) + fminf(fmaxf(qx, qy), 0) - rad;
+            if (d > gblur + 1.0f)
+                continue;
+            if (gblur > 0 && gc.a > 0 && d > -0.5f)
+            {
+                float g = 1.0f - fmaxf(d, 0.0f) / gblur;
+                if (g > 0)
+                    BlendPx(x, y, gc.r, gc.g, gc.b, g * g * gc.a);
+            }
+            float cov = Clamp01(0.5f - d);
+            if (cov <= 0)
+                continue;
+            if (fill)
+            {
+                float t = Clamp01((y + 0.5f - T) * ih);
+                BlendPx(x, y, Lerpf(f0.r, f1.r, t), Lerpf(f0.g, f1.g, t), Lerpf(f0.b, f1.b, t),
+                        Lerpf(f0.a, f1.a, t) * cov);
+            }
+            if (bw > 0)
+            {
+                float ring = cov - Clamp01(0.5f - (d + bw));
+                if (ring > 0)
+                {
+                    float t = Clamp01((x + 0.5f - L) * iw);
+                    BlendPx(x, y, Lerpf(b0.r, b1.r, t), Lerpf(b0.g, b1.g, t), Lerpf(b0.b, b1.b, t),
+                            Lerpf(b0.a, b1.a, t) * ring);
+                }
+            }
+        }
+}
+
+/* 背景をキャッシュに描く (premultiplied BGRA) */
+static void BuildBg(void)
+{
+    const LnTheme *t = Th();
+    size_t total = (size_t)g_W * g_H;
+    if (!g_bgc || g_bgW != g_W || g_bgH != g_H)
+    {
+        free(g_bgc);
+        g_bgc = (uint32_t *)malloc(total * 4);
+        g_bgW = g_W;
+        g_bgH = g_H;
+    }
+    if (!g_bgc)
+        return;
+    float inW = 1.0f / (float)g_W, inH = 1.0f / (float)g_H;
+    float gr = 0.80f * (float)(g_W > g_H ? g_W : g_H);
+    float g1x = 0.10f * g_W, g1y = 0.05f * g_H, g2x = 0.92f * g_W, g2y = 0.98f * g_H;
+    BOOL has1 = t->glow1.a > 0, has2 = t->glow2.a > 0;
+    for (int y = 0; y < g_H; y++)
+    {
+        float fy = (y + 0.5f) * inH;
+        for (int x = 0; x < g_W; x++)
+        {
+            float fx = (x + 0.5f) * inW;
+            float k = t->diag ? Clamp01(fx * 0.55f + fy * 0.45f) : fy;
+            float a = Lerpf(t->bgT.a, t->bgB.a, k);
+            float r = Lerpf(t->bgT.r, t->bgB.r, k) * a;
+            float g = Lerpf(t->bgT.g, t->bgB.g, k) * a;
+            float b = Lerpf(t->bgT.b, t->bgB.b, k) * a;
+            a *= 255.0f;
+            if (has1)
+            {
+                float dx = x - g1x, dy = y - g1y;
+                float s = 1.0f - sqrtf(dx * dx + dy * dy) / gr;
+                if (s > 0)
+                {
+                    s = s * s * t->glow1.a;
+                    r = t->glow1.r * s + r * (1 - s);
+                    g = t->glow1.g * s + g * (1 - s);
+                    b = t->glow1.b * s + b * (1 - s);
+                    a = 255.0f * s + a * (1 - s);
+                }
+            }
+            if (has2)
+            {
+                float dx = x - g2x, dy = y - g2y;
+                float s = 1.0f - sqrtf(dx * dx + dy * dy) / gr;
+                if (s > 0)
+                {
+                    s = s * s * t->glow2.a;
+                    r = t->glow2.r * s + r * (1 - s);
+                    g = t->glow2.g * s + g * (1 - s);
+                    b = t->glow2.b * s + b * (1 - s);
+                    a = 255.0f * s + a * (1 - s);
+                }
+            }
+            g_bgc[(size_t)y * g_W + x] = ((uint32_t)(a + 0.5f) << 24) | ((uint32_t)(r + 0.5f) << 16) |
+                                         ((uint32_t)(g + 0.5f) << 8) | (uint32_t)(b + 0.5f);
+        }
+    }
+    g_bgD = g_design;
 }
 
 static uint32_t Sample(const uint32_t *m, int ms, float u, float v)
@@ -875,7 +1064,7 @@ static void DrawItemAt(Item *it, float cx, float cy, float scale, float alpha, B
         it->lbl = MakeMask(it->name, (int)(12 * g_dpi + 0.5f), boxW, DT_CENTER, &it->lblH);
     }
     int tx = (int)(cx - boxW * 0.5f), ty = (int)(cy + g_isz * 0.5f + 8 * g_dpi);
-    BlitMask(it->lbl, it->lblW, it->lblH, tx, ty, 255, 255, 255, alpha);
+    BlitMask(it->lbl, it->lblW, it->lblH, tx, ty, Th()->txt.r, Th()->txt.g, Th()->txt.b, alpha);
 }
 
 static void Render(void)
@@ -885,14 +1074,21 @@ static void Render(void)
     DWORD now = GetTickCount();
     float d = g_dpi;
 
-    /* 背景: ほぼ黒の半透明 (premultiplied) */
-    uint32_t bg = (204u << 24) | (14u << 16) | (14u << 8) | 19u;
+    const LnTheme *th = Th();
+
+    /* 背景 (デザインごと。キャッシュを写すだけ) */
     size_t total = (size_t)g_W * g_H;
-    for (size_t i = 0; i < total; i++)
-        g_bits[i] = bg;
+    if (!g_bgc || g_bgD != g_design || g_bgW != g_W || g_bgH != g_H)
+        BuildBg();
+    if (g_bgc)
+        memcpy(g_bits, g_bgc, total * 4);
+    else
+        for (size_t i = 0; i < total; i++)
+            g_bits[i] = (204u << 24) | (14u << 16) | (14u << 8) | 19u;
 
     /* 検索欄 */
-    FillRRect(g_sbL, g_sbT, g_sbL + g_sbW, g_sbT + g_sbH, g_sbH * 0.5f, 255, 255, 255, 0.14f);
+    DrawBox(g_sbL, g_sbT, g_sbL + g_sbW, g_sbT + g_sbH, g_sbH * th->sbRad, th->sbFill, th->sbFill, th->sbB0, th->sbB1,
+            th->sbBw * d, th->sbGlowC, th->sbGlow * d);
     {
         const wchar_t *txt = g_search[0] ? g_search : L"検索";
         if (!g_sMask || wcscmp(txt, g_sText) != 0)
@@ -903,11 +1099,12 @@ static void Render(void)
             g_sW = (int)(g_sbW - 36 * d);
             g_sMask = MakeMask(g_sText, (int)(17 * d + 0.5f), g_sW, DT_CENTER, &g_sH);
         }
-        BlitMask(g_sMask, g_sW, g_sH, (int)(g_sbL + 18 * d), (int)(g_sbT + (g_sbH - g_sH) * 0.5f), 255, 255, 255,
-                 g_search[0] ? 0.95f : 0.45f);
+        BlitMask(g_sMask, g_sW, g_sH, (int)(g_sbL + 18 * d), (int)(g_sbT + (g_sbH - g_sH) * 0.5f), th->txt.r,
+                 th->txt.g, th->txt.b, g_search[0] ? 0.95f : 0.45f);
     }
 
     /* ページ */
+    BOOL hasTile = th->tileF0.a > 0 || th->tileF1.a > 0 || th->tileBw > 0;
     int p0 = (int)floorf(g_pageF);
     for (int p = p0; p <= p0 + 1; p++)
     {
@@ -924,9 +1121,13 @@ static void Render(void)
             CellCenter(j, ox, &cx, &cy);
             if (g_mode == 2 && vi == g_dragIdx)
                 continue; /* 持ち上げ中は元の場所を空ける */
+            if (hasTile)
+                DrawBox(cx - g_cellW * 0.46f, cy - g_isz * 0.5f - 12 * d, cx + g_cellW * 0.46f, cy + g_isz * 0.5f + 34 * d,
+                        th->tileRad * d, th->tileF0, th->tileF1, th->tileB0, th->tileB1, th->tileBw * d, th->selGlowC, 0.0f);
             if (vi == g_sel && g_mode != 2)
-                FillRRect(cx - g_cellW * 0.46f, cy - g_isz * 0.5f - 12 * d, cx + g_cellW * 0.46f,
-                          cy + g_isz * 0.5f + 34 * d, 16 * d, 255, 255, 255, 0.11f);
+                DrawBox(cx - g_cellW * 0.46f, cy - g_isz * 0.5f - 12 * d, cx + g_cellW * 0.46f, cy + g_isz * 0.5f + 34 * d,
+                        th->selRad * d, th->selF0, th->selF1, th->selB0, th->selB1, th->selBw * d, th->selGlowC,
+                        th->selGlow * d);
             float scale = 1.0f;
             if (it->id == g_launchId)
             {
@@ -1083,8 +1284,9 @@ static void TabDraw(void)
                 break;
             }
             float cv = TabCov(x + 0.5f, y + 0.5f, L, T, R, B, t) * a;
-            g_tabBits[y * g_tabW + x] = ((uint32_t)(cv * 255.0f + 0.5f) << 24) | ((uint32_t)(235.0f * cv + 0.5f) << 16) |
-                                        ((uint32_t)(235.0f * cv + 0.5f) << 8) | (uint32_t)(245.0f * cv + 0.5f);
+            g_tabBits[y * g_tabW + x] = ((uint32_t)(cv * 255.0f + 0.5f) << 24) |
+                                        ((uint32_t)(Th()->dot.r * cv + 0.5f) << 16) |
+                                        ((uint32_t)(Th()->dot.g * cv + 0.5f) << 8) | (uint32_t)(Th()->dot.b * cv + 0.5f);
         }
     POINT dst = {g_tabX, g_tabY}, src = {0, 0};
     SIZE sz = {g_tabW, g_tabH};
@@ -2167,6 +2369,7 @@ void Launcher_Init(HINSTANCE hInst)
 
     g_lnStyle = Settings_LauncherStyle();
     g_lnEdge = Settings_LauncherEdge();
+    g_design = ClampI(Settings_LauncherDesign(), 0, N_LNDESIGN - 1);
     Launcher_SetEnabled(Settings_LauncherEnabled()); /* 設定に従ってホットキー/タブを用意 */
 
     CalcGeom();
@@ -2180,6 +2383,22 @@ void Launcher_SetStyle(int style, int edge)
 {
     g_lnStyle = style ? 1 : 0;
     g_lnEdge = ClampI(edge, 0, 3);
+    UpdateTab();
+}
+
+/* デザイン (設定から使う。初回設定中=ウィンドウ作成前でも安全) */
+int Launcher_DesignCount(void) { return N_LNDESIGN; }
+const wchar_t *Launcher_DesignName(int i) { return g_lnThemes[ClampI(i, 0, N_LNDESIGN - 1)].name; }
+const wchar_t *Launcher_DesignDesc(int i) { return g_lnThemes[ClampI(i, 0, N_LNDESIGN - 1)].desc; }
+void Launcher_SetDesign(int d)
+{
+    g_design = ClampI(d, 0, N_LNDESIGN - 1);
+    g_bgD = -1; /* 背景のキャッシュを作り直す */
+    if (!g_hwnd)
+        return;
+    g_dirty = TRUE;
+    if (g_visible)
+        EnsureTimer(); /* 開いている最中でもすぐ反映 */
     UpdateTab();
 }
 
@@ -2286,5 +2505,7 @@ void Launcher_Shutdown(void)
         FreeItemData(&g_items[i]);
     free(g_sMask);
     g_sMask = NULL;
+    free(g_bgc);
+    g_bgc = NULL;
 }
 /*ああああ*/

@@ -20,6 +20,7 @@
  *     画像・GIF追加: 画像・GIF と大きさを選んで追加・削除 / 大きさの変更 / ドラッグ移動の許可 (保存先: photoframe.ini)
  *     時計      : デスクトップの時計 (デジタル/アナログ・デザイン・24時間・秒・日付・大きさ・背景の濃さ・位置)  (保存先: clock.ini)
  *     システムモニタ: CPU・メモリ・ディスク・ネットワークの使用状況 (デザイン・項目・更新間隔・大きさ・背景の濃さ・位置)  (保存先: sysmon.ini)
+ *     メモ      : デスクトップの付箋メモ (書き込み・デザイン・色・文字の大きさ・背景の濃さ・位置とサイズ)  (保存先: memo.ini / 本文は memo.txt)
  *     壁紙      : 動く壁紙 (内蔵アニメ / 画像・GIF / 動画 mp4・フレームレート・速さ)  (保存先: wallpaper.ini / 実体は wallpaper.c)
  *
  *   - アプリ全体の設定は exe と同じフォルダの settings.ini に保存
@@ -35,13 +36,14 @@
  *     Settings_DockEnabled()      ... ドックが有効か
  *     Settings_LauncherEnabled()  ... ランチャーが有効か
  *     Settings_Open()             ... 設定ウィンドウを開く (最後に見ていたページ)
- *     Settings_OpenPage(page)     ... 指定ページで開く (0:全般 1:ドック 2:ランチャー 3:検索バー 4:画像・GIF追加 5:時計 6:天気 7:壁紙 8:システムモニタ)
+ *     Settings_OpenPage(page)     ... 指定ページで開く (0:全般 1:ドック 2:ランチャー 3:検索バー 4:画像・GIF追加 5:時計 6:天気 7:壁紙 8:システムモニタ 9:メモ)
  *     Settings_PreTranslate(msg)  ... メッセージループで TranslateMessage の前に呼ぶ
  *     Settings_RefreshSearchBar() ... 検索バーの一覧・ボタン表示を更新 (searchbar.c から呼ばれる)
  *     Settings_RefreshPhotoFrame() ... 画像・GIF追加の一覧・ボタン表示を更新 (photoframe.c から呼ばれる)
  *     Settings_RefreshClock()      ... 時計ページの表示を更新 (clock.c から呼ばれる)
  *     Settings_RefreshWeather()    ... 天気ページの表示を更新 (weather.c から呼ばれる)
  *     Settings_RefreshSysMon()     ... システムモニタページの表示を更新 (sysmon.c から呼ばれる)
+ *     Settings_RefreshMemo()       ... メモページの表示を更新 (memo.c から呼ばれる)
  *     Settings_Shutdown()         ... 終了時に1回
  */
 #define _CRT_SECURE_NO_WARNINGS
@@ -110,6 +112,10 @@ void Notice_SetEnabled(BOOL on);
 /* launcher.c */
 void Launcher_SetEnabled(BOOL on);
 void Launcher_SetStyle(int style, int edge);
+void Launcher_SetDesign(int d);
+int Launcher_DesignCount(void);
+const wchar_t *Launcher_DesignName(int i);
+const wchar_t *Launcher_DesignDesc(int i);
 void Launcher_Toggle(void);
 int Launcher_GetHotkey(void);
 BOOL Launcher_SetHotkey(int vk);
@@ -127,6 +133,10 @@ BOOL SearchBar_Add(int browser, int engine);
 void SearchBar_Remove(int index);
 BOOL SearchBar_MoveMode(void);
 void SearchBar_SetMoveMode(BOOL on);
+int SearchBar_DesignCount(void);
+const wchar_t *SearchBar_DesignName(int i);
+int SearchBar_GetDesign(void);
+void SearchBar_SetDesign(int d);
 /* photoframe.c (デスクトップに置ける画像・GIF) */
 int PhotoFrame_Count(void);
 int PhotoFrame_Limit(void);
@@ -147,6 +157,7 @@ void Clock_SetStyle(int style);
 int Clock_GetVariant(void);
 void Clock_SetVariant(int v);
 int Clock_VariantCount(int style);
+const wchar_t *Clock_VariantName(int style, int i);
 BOOL Clock_Get24h(void);
 void Clock_Set24h(BOOL on);
 BOOL Clock_GetSeconds(void);
@@ -178,6 +189,26 @@ void SysMon_SetOpacity(int pct);
 BOOL SysMon_Movable(void);
 void SysMon_SetMovable(BOOL on);
 void SysMon_ResetPosition(void);
+/* memo.c (デスクトップ・メモ帳) */
+BOOL Memo_Enabled(void);
+void Memo_SetEnabled(BOOL on);
+int Memo_GetDesign(void);
+void Memo_SetDesign(int d);
+int Memo_DesignCount(void);
+const wchar_t *Memo_DesignName(int i);
+int Memo_GetColor(void);
+void Memo_SetColor(int c);
+int Memo_ColorCount(void);
+const wchar_t *Memo_ColorName(int i);
+int Memo_GetFontSize(void);
+void Memo_SetFontSize(int pct);
+int Memo_GetOpacity(void);
+void Memo_SetOpacity(int pct);
+BOOL Memo_Movable(void);
+void Memo_SetMovable(BOOL on);
+void Memo_ResetPosition(void);
+void Memo_Edit(void);
+int Memo_Length(void);
 
 /* weather.c (デスクトップ天気) */
 BOOL Weather_Enabled(void);
@@ -235,6 +266,7 @@ BOOL Settings_DockEnabled(void);
 BOOL Settings_LauncherEnabled(void);
 int Settings_LauncherStyle(void);
 int Settings_LauncherEdge(void);
+int Settings_LauncherDesign(void);
 BOOL Settings_PreTranslate(MSG *m);
 void Settings_Shutdown(void);
 void Settings_RefreshSearchBar(void);
@@ -242,6 +274,7 @@ void Settings_RefreshPhotoFrame(void);
 void Settings_RefreshClock(void);
 void Settings_RefreshWeather(void);
 void Settings_RefreshSysMon(void);
+void Settings_RefreshMemo(void);
 
 #define WM_TRAY (WM_APP + 10)
 #define WM_SHOWSETTINGS (WM_APP + 11)
@@ -283,18 +316,22 @@ enum
     W_SL_ICON,
     W_SL_ZOOM,
     W_SL_OPACITY,
-    W_SL_PFSIZE, /* 画像・GIF追加: 追加するときの大きさ (W_SL_OPACITY の直後に置くこと: スライダーの範囲判定に使う) */
-    W_SL_CLSIZE, /* 時計: 大きさ */
-    W_SL_CLOPA,  /* 時計: 背景の濃さ */
-    W_SL_WSIZE,  /* 天気: 大きさ */
-    W_SL_WOPA,   /* 天気: 背景の濃さ */
-    W_SL_SMSIZE, /* システムモニタ: 大きさ */
-    W_SL_SMOPA,  /* システムモニタ: 背景の濃さ (スライダーはここまで) */
+    W_SL_PFSIZE,   /* 画像・GIF追加: 追加するときの大きさ (W_SL_OPACITY の直後に置くこと: スライダーの範囲判定に使う) */
+    W_SL_CLSIZE,   /* 時計: 大きさ */
+    W_SL_CLOPA,    /* 時計: 背景の濃さ */
+    W_SL_WSIZE,    /* 天気: 大きさ */
+    W_SL_WOPA,     /* 天気: 背景の濃さ */
+    W_SL_SMSIZE,   /* システムモニタ: 大きさ */
+    W_SL_SMOPA,    /* システムモニタ: 背景の濃さ */
+    W_SL_MEMOSIZE, /* メモ: 文字の大きさ */
+    W_SL_MEMOOPA,  /* メモ: 背景の濃さ (スライダーはここまで) */
     W_STP_COLS,
     W_STP_ROWS,
     W_DD_HOTKEY,
     W_DD_BROWSER,
     W_DD_ENGINE,
+    W_DD_LNDESIGN, /* ランチャー: デザイン */
+    W_DD_SBDESIGN, /* 検索バー: デザイン */
     W_BTN_RESETPOS,
     W_BTN_DKADD, /* ドックを追加 */
     W_BTN_DKDEL, /* 選択中のドックを削除 */
@@ -332,6 +369,7 @@ enum
     W_SEG_WALLSPD,   /* 壁紙: 速さ */
     W_TG_SMON,       /* システムモニタ: 表示 */
     W_DD_SMVAR,      /* システムモニタ: デザイン (ドロップダウン) */
+    W_DD_CLVAR,      /* 時計: デザイン (ドロップダウン。スタイルごと) */
     W_SEG_SMINT,     /* システムモニタ: 更新間隔 */
     W_TG_SMCPU,      /* システムモニタ: CPU */
     W_TG_SMMEM,      /* システムモニタ: メモリ */
@@ -339,6 +377,12 @@ enum
     W_TG_SMNET,      /* システムモニタ: ネットワーク */
     W_TG_SMMOVE,     /* システムモニタ: ドラッグ移動 */
     W_BTN_SMRESET,   /* システムモニタ: 位置のリセット */
+    W_TG_MEMO,       /* メモ: 表示 */
+    W_SEG_MEMODES,   /* メモ: デザイン */
+    W_SEG_MEMOCOL,   /* メモ: 色 */
+    W_BTN_MEMOEDIT,  /* メモ: 書き込む */
+    W_TG_MEMOMOVE,   /* メモ: ドラッグ移動・サイズ変更 */
+    W_BTN_MEMORESET, /* メモ: 位置のリセット */
     W_BTN_OK,
     W_BTN_EXIT,
     W_COUNT
@@ -355,6 +399,7 @@ enum
     PAGE_WEATHER,
     PAGE_WALLPAPER,
     PAGE_SYSMON,
+    PAGE_MEMO,
     PAGE_COUNT
 };
 
@@ -386,6 +431,7 @@ static HICON g_iconSm; /* 小さいアイコン (タイトルバー・トレイ�
 static HANDLE g_mutex;
 static UINT g_msgTaskbar;
 static BOOL g_dockOn = TRUE, g_lnOn = TRUE, g_first, g_accepted, g_trayAdded;
+static int g_lnDesign = 0;              /* ランチャーのデザイン (0:標準 1:グラファイト 2:ミッドナイト 3:フロスト 4:サンセット 5:フォレスト 6:ネオン 7:オーロラ 8:ノワール) */
 static int g_lnStyle = 0, g_lnEdge = 0; /* ランチャー表示方法 0:通常 1:画面端に隠す / 端 0:左 1:右 2:上 3:下 */
 static int g_theme = 0;                 /* 0:自動 1:ライト 2:ダーク */
 static BOOL g_autoStart;
@@ -519,6 +565,7 @@ static void LoadSettings(void)
     g_lnOn = GetPrivateProfileIntW(L"PromDock", L"launcher", 1, g_ini) != 0;
     g_lnStyle = GetPrivateProfileIntW(L"PromDock", L"launcher_style", 0, g_ini) ? 1 : 0;
     g_lnEdge = ClampInt((int)GetPrivateProfileIntW(L"PromDock", L"launcher_edge", 0, g_ini), 0, 3);
+    g_lnDesign = ClampInt((int)GetPrivateProfileIntW(L"PromDock", L"launcher_design", 0, g_ini), 0, Launcher_DesignCount() - 1);
     g_theme = ClampInt((int)GetPrivateProfileIntW(L"PromDock", L"theme", 0, g_ini), 0, 2);
 }
 
@@ -531,6 +578,9 @@ static void SaveSettings(void)
     _snwprintf(b, 8, L"%d", g_lnEdge);
     b[7] = 0;
     WritePrivateProfileStringW(L"PromDock", L"launcher_edge", b, g_ini);
+    _snwprintf(b, 8, L"%d", g_lnDesign);
+    b[7] = 0;
+    WritePrivateProfileStringW(L"PromDock", L"launcher_design", b, g_ini);
     _snwprintf(b, 8, L"%d", g_theme);
     b[7] = 0;
     WritePrivateProfileStringW(L"PromDock", L"theme", b, g_ini);
@@ -542,6 +592,7 @@ static void ApplyAll(void)
     SaveSettings();
     Dock_SetEnabled(g_dockOn); /* 起動前(初回設定中)は何もしない */
     Launcher_SetStyle(g_lnStyle, g_lnEdge);
+    Launcher_SetDesign(g_lnDesign);
     Launcher_SetEnabled(g_lnOn);
     Dock_SaveSettings();
 }
@@ -550,6 +601,7 @@ BOOL Settings_DockEnabled(void) { return g_dockOn; }
 BOOL Settings_LauncherEnabled(void) { return g_lnOn; }
 int Settings_LauncherStyle(void) { return g_lnStyle; }
 int Settings_LauncherEdge(void) { return g_lnEdge; }
+int Settings_LauncherDesign(void) { return g_lnDesign; }
 
 /* ---- Windows 起動時の自動実行 (HKCU\...\Run) ---- */
 #define RUNKEY L"Software\\Microsoft\\Windows\\CurrentVersion\\Run"
@@ -942,6 +994,12 @@ static void SliderRange(int id, int *mn, int *mx, int *step)
     case W_SL_SMOPA:
         *mn = 30, *mx = 100, *step = 5;
         break;
+    case W_SL_MEMOSIZE:
+        *mn = 60, *mx = 200, *step = 10;
+        break;
+    case W_SL_MEMOOPA:
+        *mn = 30, *mx = 100, *step = 5;
+        break;
     default: /* W_SL_OPACITY */
         *mn = 30, *mx = 100, *step = 5;
         break;
@@ -1052,7 +1110,7 @@ static void PageGeneral(void)
     }
 
     Section(L"機能");
-    CardBegin(RH * 8);
+    CardBegin(RH * 9);
     {
         RowText(0, RH, L"ドック", L"画面の端にアプリを並べて、ワンクリックで起動・切り替え", 150, TRUE);
         int t = RowTop(0, RH);
@@ -1096,6 +1154,11 @@ static void PageGeneral(void)
         t = RowTop(7, RH);
         Toggle(W_TG_SMON, RightX(44), t + (RH - 24) / 2, SysMon_Enabled(), TRUE);
         Button(W_GOTO, PAGE_SYSMON, RightX(44) - 12 - 88, t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, TRUE);
+
+        RowText(8, RH, L"メモ", L"デスクトップに置く、付箋のようなメモ帳 (ダブルクリックで書き込み)", 150, TRUE);
+        t = RowTop(8, RH);
+        Toggle(W_TG_MEMO, RightX(44), t + (RH - 24) / 2, Memo_Enabled(), TRUE);
+        Button(W_GOTO, PAGE_MEMO, RightX(44) - 12 - 88, t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, TRUE);
     }
     CardEnd();
 
@@ -1258,6 +1321,16 @@ static void PageLauncher(void)
     }
     CardEnd();
 
+    Section(L"デザイン");
+    CardBegin(RH * 2);
+    {
+        RowText(0, RH, L"デザイン", L"ネオン・オーロラ・ノワールはドックと同じ配色です", 230, on);
+        Dropdown(W_DD_LNDESIGN, RightX(220), RowTop(0, RH) + (RH - 34) / 2, 220, Launcher_DesignName(g_lnDesign), on);
+
+        RowText(1, RH, L"このデザインの特徴", Launcher_DesignDesc(g_lnDesign), 0, on);
+    }
+    CardEnd();
+
     Section(L"グリッド");
     CardBegin(RH * 2);
     {
@@ -1300,6 +1373,14 @@ static void PageSearch(void)
         d[47] = 0;
         RowText(2, RH, L"この組み合わせで追加", d, 110, TRUE);
         Button(W_BTN_ADD, 0, RightX(100), RowTop(2, RH) + (RH - 34) / 2, 100, 34, L"追加", 1, n < SB_LIMIT);
+    }
+    CardEnd();
+
+    Section(L"デザイン");
+    CardBegin(RH);
+    {
+        RowText(0, RH, L"検索バーのデザイン", L"ネオン・オーロラ・ノワールはドックと同じ配色です。すべての検索バーに反映されます", 230, TRUE);
+        Dropdown(W_DD_SBDESIGN, RightX(220), RowTop(0, RH) + (RH - 34) / 2, 220, SearchBar_DesignName(SearchBar_GetDesign()), TRUE);
     }
     CardEnd();
 
@@ -1436,14 +1517,12 @@ static void PageClock(void)
     CardBegin(RH * 7);
     {
         static const wchar_t *const st[] = {L"デジタル", L"アナログ"};
-        static const wchar_t *const vd[] = {L"カード", L"細字", L"縦並び", L"分小", L"7セグ"};
-        static const wchar_t *const va[] = {L"カード", L"リング", L"波・白", L"波・黒", L"波・枠", L"石・明", L"石・暗"};
         RowText(0, RH, L"スタイル", L"数字で表示するか、文字盤と針で表示するか", 220, on);
         Segmented(W_SEG_CLSTYLE, RightX(210), RowTop(0, RH) + (RH - 34) / 2, 210, st, 2, Clock_GetStyle(), on);
 
-        RowText(1, RH, L"デザイン", dig ? L"カード・細字・縦並び・分小・7セグ" : L"カード・リング・波形・コンクリート", 400, on);
-        Segmented(W_SEG_CLVAR, RightX(390), RowTop(1, RH) + (RH - 34) / 2, 390, dig ? vd : va, dig ? 5 : 7,
-                  Clock_GetVariant(), on);
+        RowText(1, RH, L"デザイン", L"ネオン・オーロラ・ノワールはドックと同じ配色です", 230, on);
+        Dropdown(W_DD_CLVAR, RightX(220), RowTop(1, RH) + (RH - 34) / 2, 220,
+                 Clock_VariantName(Clock_GetStyle(), Clock_GetVariant()), on);
 
         RowText(2, RH, L"24時間表示",
                 dig ? L"オフにすると、午前 / 午後 (AM / PM) の12時間表示になります" : L"アナログ時計では使いません", 60,
@@ -1573,6 +1652,86 @@ static void PageSysMon(void)
     }
     CardEnd();
     Hint(L"最後の1項目は消せません。デスクトップのモニタを右クリックしても、設定を変えられます。");
+}
+
+/* メモのアイコン (付箋に3本の線) */
+static void MemoGlyph(float cx, float cy, uint32_t c, uint32_t bg)
+{
+    (void)bg;
+    RRs((int)(cx - 8), (int)(cy - 9), 16, 18, 3, 1.6f, c, 1.0f);
+    Ln(cx - 4.0f, cy - 3.0f, cx + 4.0f, cy - 3.0f, 1.5f, c, 1.0f);
+    Ln(cx - 4.0f, cy + 0.5f, cx + 4.0f, cy + 0.5f, 1.5f, c, 1.0f);
+    Ln(cx - 4.0f, cy + 4.0f, cx + 1.0f, cy + 4.0f, 1.5f, c, 1.0f);
+}
+
+static void PageMemo(void)
+{
+    BOOL on = Memo_Enabled();
+    Section(L"メモ");
+    CardBegin(RH);
+    {
+        RowText(0, RH, L"デスクトップにメモを表示", L"オンにすると、付箋のようなメモ帳がデスクトップに現れます", 60, TRUE);
+        Toggle(W_TG_MEMO, RightX(44), RowTop(0, RH) + (RH - 24) / 2, on, TRUE);
+    }
+    CardEnd();
+
+    Section(L"内容");
+    CardBegin(RH);
+    {
+        wchar_t d[96];
+        int n = Memo_Length();
+        if (n > 0)
+            _snwprintf(d, 96, L"今のメモ: %d 文字 (本文は memo.txt に保存されます)", n);
+        else
+            _snwprintf(d, 96, L"まだ何も書かれていません");
+        d[95] = 0;
+        RowText(0, RH, L"メモを書く", d, 140, on);
+        Button(W_BTN_MEMOEDIT, 0, RightX(130), RowTop(0, RH) + (RH - 34) / 2, 130, 34, L"メモを書く", 1, on);
+    }
+    CardEnd();
+
+    Section(L"見た目");
+    CardBegin(RH * 4);
+    {
+        int des = Memo_GetDesign();
+        const wchar_t *const dl[4] = {Memo_DesignName(0), Memo_DesignName(1), Memo_DesignName(2), Memo_DesignName(3)};
+        RowText(0, RH, L"デザイン", L"標準は付箋。ネオン・オーロラ・ノワールはドックと同じ配色です", 370, on);
+        Segmented(W_SEG_MEMODES, RightX(360), RowTop(0, RH) + (RH - 34) / 2, 360, dl, 4, des, on);
+
+        const wchar_t *const cl[5] = {Memo_ColorName(0), Memo_ColorName(1), Memo_ColorName(2), Memo_ColorName(3),
+                                      Memo_ColorName(4)};
+        RowText(1, RH, L"色", des == 0 ? L"メモの背景の色" : L"標準デザインのときに選べます", 370, on && des == 0);
+        Segmented(W_SEG_MEMOCOL, RightX(360), RowTop(1, RH) + (RH - 34) / 2, 360, cl, 5, Memo_GetColor(),
+                  on && des == 0);
+
+        wchar_t lb[16];
+        _snwprintf(lb, 16, L"%d%%", Memo_GetFontSize());
+        lb[15] = 0;
+        RowText(2, RH, L"文字の大きさ", L"メモの文字の大きさ", 300, on);
+        Slider(W_SL_MEMOSIZE, RightX(290), RowTop(2, RH) + (RH - 32) / 2, 290, Memo_GetFontSize(), lb, on);
+
+        _snwprintf(lb, 16, L"%d%%", Memo_GetOpacity());
+        lb[15] = 0;
+        RowText(3, RH, L"背景の濃さ", L"薄くすると透けます", 300, on);
+        Slider(W_SL_MEMOOPA, RightX(290), RowTop(3, RH) + (RH - 32) / 2, 290, Memo_GetOpacity(), lb, on);
+    }
+    CardEnd();
+
+    Section(L"配置");
+    CardBegin(RH * 2);
+    {
+        BOOL mv = Memo_Movable();
+        RowText(0, RH, L"ドラッグで移動・サイズ変更できるようにする",
+                mv ? L"オフにすると、メモを誤って動かさなくなります"
+                   : L"オンにすると、メモをドラッグで動かし、右下の角で大きさを変えられます",
+                60, TRUE);
+        Toggle(W_TG_MEMOMOVE, RightX(44), RowTop(0, RH) + (RH - 24) / 2, mv, TRUE);
+
+        RowText(1, RH, L"位置をリセット", L"メモを初期位置 (画面の右下) に戻します", 140, on);
+        Button(W_BTN_MEMORESET, 0, RightX(130), RowTop(1, RH) + (RH - 34) / 2, 130, 34, L"初期位置に戻す", 0, on);
+    }
+    CardEnd();
+    Hint(L"デスクトップのメモをダブルクリックすると書き込めます (外をクリックするか Esc で終わります)。メモを右クリックしても、色や大きさを変えられます。");
 }
 
 /* 天気のアイコン (太陽 + 雲)。bg は雲の縁を抜くための背景色 */
@@ -1736,7 +1895,7 @@ static void PageWallpaper(void)
 /* ------------------------------------------------------------------ */
 /* サイドバー / ヘッダー / フッター / 全体                                  */
 /* ------------------------------------------------------------------ */
-static const wchar_t *const kNavName[PAGE_COUNT] = {L"全般", L"ドック", L"ランチャー", L"検索バー", L"画像・GIF追加", L"時計", L"天気", L"壁紙（試験的）", L"システムモニタ"};
+static const wchar_t *const kNavName[PAGE_COUNT] = {L"全般", L"ドック", L"ランチャー", L"検索バー", L"画像・GIF追加", L"時計", L"天気", L"壁紙（試験的）", L"システムモニタ", L"メモ"};
 static const wchar_t *const kPageSub[PAGE_COUNT] = {
     L"使う機能の切り替えと、アプリ全体の設定です。",
     L"画面の端に置く、アプリのランチバーの設定です。",
@@ -1746,7 +1905,8 @@ static const wchar_t *const kPageSub[PAGE_COUNT] = {
     L"デスクトップに置く時計ウィジェットの設定です。",
     L"デスクトップに置く天気・気温ウィジェットの設定です。",
     L"デスクトップの壁紙を動かします (内蔵アニメ / 画像・GIF)。",
-    L"CPU・メモリ・ディスク・ネットワークの使用状況を表示します。"};
+    L"CPU・メモリ・ディスク・ネットワークの使用状況を表示します。",
+    L"デスクトップに置く、付箋のようなメモ帳の設定です。"};
 
 static void NavIcon(int page, float cx, float cy, uint32_t c)
 {
@@ -1788,6 +1948,9 @@ static void NavIcon(int page, float cx, float cy, uint32_t c)
         break;
     case PAGE_SYSMON:
         SysMonGlyph(cx, cy, c, g_pal->side);
+        break;
+    case PAGE_MEMO:
+        MemoGlyph(cx, cy, c, g_pal->side);
         break;
     default: /* 虫眼鏡 */
         Dot(cx - 2, cy - 2, 6.2f, c, 1.0f);
@@ -1931,6 +2094,9 @@ static void DrawAll(void)
     case PAGE_SYSMON:
         PageSysMon();
         break;
+    case PAGE_MEMO:
+        PageMemo();
+        break;
     default:
         PageSearch();
         break;
@@ -2027,6 +2193,12 @@ static void SetSlider(int id, int value, BOOL commit)
     case W_SL_SMOPA:
         SysMon_SetOpacity(value);
         break;
+    case W_SL_MEMOSIZE:
+        Memo_SetFontSize(value);
+        break;
+    case W_SL_MEMOOPA:
+        Memo_SetOpacity(value);
+        break;
     }
     if (commit && id <= W_SL_OPACITY) /* ドックのスライダーだけ、ドックの設定を保存する */
         Dock_SaveSettings();
@@ -2057,6 +2229,10 @@ static int SliderGet(int id)
         return SysMon_GetSize();
     case W_SL_SMOPA:
         return SysMon_GetOpacity();
+    case W_SL_MEMOSIZE:
+        return Memo_GetFontSize();
+    case W_SL_MEMOOPA:
+        return Memo_GetOpacity();
     default:
         return Dock_GetOpacity();
     }
@@ -2099,6 +2275,22 @@ static void ShowDropdown(HWND hwnd, const Hit *h)
             AppendMenuW(m, MF_STRING | (i == g_sbBrowser ? MF_CHECKED : 0), (UINT_PTR)(i + 1), t);
         }
     }
+    else if (h->id == W_DD_SBDESIGN)
+    {
+        n = SearchBar_DesignCount();
+        for (int i = 0; i < n; i++)
+            AppendMenuW(m, MF_STRING | (i == SearchBar_GetDesign() ? MF_CHECKED : 0), (UINT_PTR)(i + 1), SearchBar_DesignName(i));
+    }
+    else if (h->id == W_DD_LNDESIGN)
+    {
+        n = Launcher_DesignCount();
+        for (int i = 0; i < n; i++)
+        {
+            if (i == 1 || i == 6)
+                AppendMenuW(m, MF_SEPARATOR, 0, NULL); /* 標準 / モダン5種 / ドックと同じ3種 */
+            AppendMenuW(m, MF_STRING | (i == g_lnDesign ? MF_CHECKED : 0), (UINT_PTR)(i + 1), Launcher_DesignName(i));
+        }
+    }
     else if (h->id == W_DD_WALLKIND)
     {
         n = Wallpaper_KindCount();
@@ -2110,6 +2302,13 @@ static void ShowDropdown(HWND hwnd, const Hit *h)
         n = SysMon_VariantCount();
         for (int i = 0; i < n; i++)
             AppendMenuW(m, MF_STRING | (i == SysMon_GetVariant() ? MF_CHECKED : 0), (UINT_PTR)(i + 1), SysMon_VariantName(i));
+    }
+    else if (h->id == W_DD_CLVAR)
+    {
+        n = Clock_VariantCount(Clock_GetStyle());
+        for (int i = 0; i < n; i++)
+            AppendMenuW(m, MF_STRING | (i == Clock_GetVariant() ? MF_CHECKED : 0), (UINT_PTR)(i + 1),
+                        Clock_VariantName(Clock_GetStyle(), i));
     }
     else if (h->id == W_DD_WVAR)
     {
@@ -2152,6 +2351,17 @@ static void ShowDropdown(HWND hwnd, const Hit *h)
     }
     else if (h->id == W_DD_BROWSER)
         g_sbBrowser = i;
+    else if (h->id == W_DD_SBDESIGN)
+        SearchBar_SetDesign(i);
+    else if (h->id == W_DD_LNDESIGN)
+    {
+        g_lnDesign = ClampInt(i, 0, Launcher_DesignCount() - 1);
+        if (!g_first)
+        {
+            SaveSettings();
+            Launcher_SetDesign(g_lnDesign);
+        }
+    }
     else if (h->id == W_DD_WALLKIND)
     {
         Wallpaper_SetKind(i);
@@ -2162,6 +2372,8 @@ static void ShowDropdown(HWND hwnd, const Hit *h)
     }
     else if (h->id == W_DD_SMVAR)
         SysMon_SetVariant(i);
+    else if (h->id == W_DD_CLVAR)
+        Clock_SetVariant(i);
     else if (h->id == W_DD_WVAR)
         Weather_SetVariant(i);
     else if (h->id == W_DD_WCITY)
@@ -2292,9 +2504,12 @@ static void Activate(HWND hwnd, const Hit *h)
     case W_DD_HOTKEY:
     case W_DD_BROWSER:
     case W_DD_ENGINE:
+    case W_DD_LNDESIGN:
+    case W_DD_SBDESIGN:
     case W_DD_WCITY:
     case W_DD_WVAR:
     case W_DD_SMVAR:
+    case W_DD_CLVAR:
     case W_DD_WALLKIND:
         ShowDropdown(hwnd, h);
         break;
@@ -2428,6 +2643,29 @@ static void Activate(HWND hwnd, const Hit *h)
     case W_BTN_SMRESET:
         SysMon_ResetPosition();
         Notice(L"システムモニタを初期位置に戻しました。", FALSE);
+        break;
+    case W_TG_MEMO:
+        Memo_SetEnabled(!Memo_Enabled());
+        Redraw();
+        break;
+    case W_SEG_MEMODES:
+        Memo_SetDesign(h->arg);
+        Redraw();
+        break;
+    case W_SEG_MEMOCOL:
+        Memo_SetColor(h->arg);
+        Redraw();
+        break;
+    case W_BTN_MEMOEDIT:
+        Memo_Edit();
+        break;
+    case W_TG_MEMOMOVE:
+        Memo_SetMovable(!Memo_Movable());
+        Redraw();
+        break;
+    case W_BTN_MEMORESET:
+        Memo_ResetPosition();
+        Notice(L"メモを初期位置に戻しました。", FALSE);
         break;
     case W_TG_WEATHER:
         Weather_SetEnabled(!Weather_Enabled());
@@ -2686,7 +2924,7 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             g_focusId = h->id;
             g_focusArg = h->arg;
             SetCapture(hwnd);
-            if (h->id >= W_SL_HIDEMS && h->id <= W_SL_SMOPA)
+            if (h->id >= W_SL_HIDEMS && h->id <= W_SL_MEMOOPA)
             {
                 g_dragSlider = TRUE;
                 g_dragId = h->id;
@@ -2772,7 +3010,7 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             if (!h || !h->en)
                 return 0;
             int d = wp == VK_LEFT ? -1 : 1;
-            if (h->id >= W_SL_HIDEMS && h->id <= W_SL_SMOPA)
+            if (h->id >= W_SL_HIDEMS && h->id <= W_SL_MEMOOPA)
             {
                 int mn, mx, st;
                 SliderRange(h->id, &mn, &mx, &st);
@@ -2895,6 +3133,7 @@ void Settings_RefreshPhotoFrame(void) { Redraw(); }
 void Settings_RefreshClock(void) { Redraw(); }
 void Settings_RefreshWeather(void) { Redraw(); }
 void Settings_RefreshSysMon(void) { Redraw(); }
+void Settings_RefreshMemo(void) { Redraw(); }
 
 /* ------------------------------------------------------------------ */
 /* タスクトレイ                                                          */

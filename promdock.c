@@ -40,6 +40,7 @@
  *   - F11 でフルスクリーンのランチャーを開く (launcher.c / 同じexeにビルド)
  *   - デスクトップに置ける検索バー (searchbar.c / 同じexeにビルド。ブラウザと検索エンジンを選んで追加)
  *   - デスクトップに置ける画像・GIF (photoframe.c) と時計ウィジェット (clock.c) も同じexeにビルド
+ *   - デスクトップに置ける付箋のメモ帳 (memo.c / 同じexeにビルド。ダブルクリックで書き込み・本文は memo.txt に保存)
  *   - 初回起動時はアプリ設定(setting.c)が開き、ドック/ランチャーを有効にするか選べる
  *     アプリ設定は「全般 / ドック / ランチャー / 検索バー / 画像・GIF追加 / 時計」のページに分かれており、各機能の細かい設定もそこで変更できる
  */
@@ -78,6 +79,9 @@ void Clock_Init(HINSTANCE hInst);
 void Clock_Shutdown(void);
 void SysMon_Init(HINSTANCE hInst);
 void SysMon_Shutdown(void);
+/* memo.c (デスクトップに置けるメモ帳) */
+void Memo_Init(HINSTANCE hInst);
+void Memo_Shutdown(void);
 /* weather.c (デスクトップに置ける天気・気温) */
 void Weather_Init(HINSTANCE hInst);
 void Weather_Shutdown(void);
@@ -89,7 +93,7 @@ void Notice_DrawBadge(uint32_t *bits, int W, int H, float right, float top, floa
 /* setting.c (アプリ設定: ドック/ランチャーの有効・無効) */
 BOOL Settings_Init(HINSTANCE hInst);
 void Settings_Open(void);
-void Settings_OpenPage(int page); /* 0:全般 1:ドック 2:ランチャー 3:検索バー */
+void Settings_OpenPage(int page); /* 0:全般 1:ドック 2:ランチャー 3:検索バー ... 9:メモ */
 BOOL Settings_DockEnabled(void);
 BOOL Settings_LauncherEnabled(void);
 BOOL Settings_PreTranslate(MSG *m);
@@ -3560,6 +3564,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE hPrev, PWSTR cmdLine, int nShow)
     Clock_Init(hInst);
     SysMon_Init(hInst);
     Weather_Init(hInst);
+    Memo_Init(hInst);
     Notice_Init(hInst);
     LoadConfig(); /* ドックの数・設定・アイコン一覧を読む */
     for (int di = 0; di < g_nDocks; di++)
@@ -3591,6 +3596,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE hPrev, PWSTR cmdLine, int nShow)
     free(g_lblMask);
     DestroyGhost();
     Notice_Shutdown();
+    Memo_Shutdown();
     Weather_Shutdown();
     SysMon_Shutdown();
     Clock_Shutdown();

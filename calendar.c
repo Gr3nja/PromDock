@@ -1,45 +1,4 @@
-/*
- * calendar.c - PromDock のデスクトップ・カレンダーウィジェット (clock.c などと同じ exe にビルド)
- *
- *     cl ... promdock.c ... clock.c calendar.c ... /link /SUBSYSTEM:WINDOWS
- *
- * 機能:
- *   - デスクトップに月のカレンダーを置く (アプリ設定の「カレンダー」ページで表示のオン/オフ)
- *       今日を丸で強調 / 日曜・土曜・祝日を色分け / 前月・翌月の日付をうっすら表示
- *       日本の祝日 (振替休日・国民の休日・春分/秋分を含む) は内蔵の計算で表示するので、通信は不要
- *   - ヘッダの「‹」「›」で前月 / 翌月、タイトル (年月) をクリックで今月に戻る。マウスホイールでも月を移動できる
- *     (日付が変わると自動で今月に戻る)
- *   - 時計・検索バーなどと同じく、最前面ではなく最奥 (壁紙のすぐ上=デスクトップの上) に置く
- *   - ドラッグで好きな場所に移動できる (アプリ設定でロックも可能)。位置は自動保存
- *   - 日付ごとの「色」と「メモ」: 日付をダブルクリック (または右クリック → メモ・色を編集) で編集ウィンドウを開く
- *       色は8色から選べて、その日がやわらかい色の角丸で塗られる。メモのある日には小さな点が付き、
- *       マウスを重ねるとメモが吹き出しで表示される。データは exe と同じフォルダの calendar_notes.txt (UTF-8) に保存
- *   - 右クリック: (日付の上なら) この日のメモ・色 / デザイン / 週の始まり / 祝日 / ドラッグ移動 / 今月に戻る / カレンダーを消す / アプリ設定
- *   - デザイン (variant): 0:カード / 1:背景なし(白) / 2:ネオン / 3:オーロラ / 4:ノワール
- *       (ネオン・オーロラ・ノワールはドック (promdock.c) と同じ配色)
- *   - 設定は exe と同じフォルダの calendar.ini に保存
- *       [Calendar]
- *       enabled=1
- *       variant=0        (0〜4)
- *       week_start=0     (0:日曜はじまり / 1:月曜はじまり)
- *       holidays=1       (祝日を色分けする)
- *       size=100         (%)
- *       opacity=78       (%)
- *       movable=1
- *       x=1500
- *       y=700
- *
- * 外部 (promdock.c / setting.c) から呼ぶ関数:
- *     Calendar_Init(hInst) / Calendar_Shutdown()          ... 起動時/終了時に1回
- *     Calendar_Enabled / _SetEnabled                      ... 表示のオン/オフ
- *     Calendar_GetVariant / _SetVariant / _VariantCount / _VariantName
- *     Calendar_GetWeekStart / _SetWeekStart               ... 週の始まり
- *     Calendar_GetHolidays / _SetHolidays                 ... 祝日の表示
- *     Calendar_GetSize / _SetSize, _GetOpacity / _SetOpacity
- *     Calendar_Movable / _SetMovable / _ResetPosition     ... 配置
- *     Calendar_NoteCount / Calendar_ClearNotes            ... 色・メモを付けた日の数 / すべて消す
- *   ※ Settings_Init() は Calendar_Init() より先に走るので、設定の変更は初期化前に呼ばれても安全。
- */
+
 #define _CRT_SECURE_NO_WARNINGS
 #define UNICODE
 #define _UNICODE

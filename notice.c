@@ -1,27 +1,4 @@
-/*
- * notice.c - 通知バッジ (PromDock / 同じexeにビルド)
- *
- * 実行中アプリのタスクバー通知(未読数)を、ドックのアイコンの右上に赤いバッジで重ねて表示する。
- *
- * 仕組み:
- *   Windows には「他のアプリのタスクバーバッジ(未読数)」を読み取る公式APIがないため、次の2つで判定する。
- *     1) ウィンドウタイトルの未読数表記
- *          "(3) Discord" / "[12] LINE" / "Inbox (5) - ..." / "受信トレイ (5) - ..." など。
- *          ブラウザ上のWebアプリ (Gmail / Slack / X など) も、タイトルに数が出るものは拾える。
- *          同じアプリのウィンドウが複数あるときは合計する。99を超えたら「99+」。
- *     2) タスクバーの点滅 (FlashWindowEx)
- *          シェルフックで点滅の開始を受け取り、数が分からないアプリには数字なしの赤い点を出す。
- *          そのウィンドウが前面になるか閉じられると消える。
- *
- *   ※ ストアアプリ等が SetOverlayIcon で出すバッジ画像そのものは外部から読めないため、対象外です。
- *
- * 使い方 (promdock.c から):
- *   Notice_Init / Notice_Shutdown ........ 起動時 / 終了時
- *   Notice_Query(wins, n) ............... アプリ(のウィンドウ群)の通知状態を返す  >0:未読数 / -1:数なし(点滅) / 0:なし
- *   Notice_DrawBadge(...) ............... ドックのDIBへバッジを合成
- *   Notice_Enabled / Notice_SetEnabled .. 有効/無効 (setting.c の ドック > 動作 から切り替え)
- *   設定は exe と同じフォルダの notice.ini に保存 (enabled=1)
- */
+
 #define _CRT_SECURE_NO_WARNINGS
 #define UNICODE
 #define _UNICODE

@@ -428,6 +428,7 @@ enum
     W_TG_AUTOHIDE,
     W_TG_NOTICE, 
     W_SEG_THEME,
+    W_SEG_ACCENT,
     W_SEG_EDGE,
     W_SEG_LNSTYLE,
     W_SEG_LNEDGE,
@@ -607,6 +608,14 @@ static const Pal PAL_LIGHT = {0xF3F4F7, 0xE9ECF1, 0xFFFFFF, 0xDFE3EA, 0x1B1D22, 
                               0xF0F2F6, 0xE4E8EF, 0xCDD3DE, 0xECEEF3, 0xD13438, 0xFFFFFF};
 static const Pal PAL_DARK = {0x1C1D21, 0x16171A, 0x27282D, 0x373940, 0xF2F3F5, 0x9CA1AD, 0x82AF3C,
                              0x33353C, 0x3E414A, 0x4A4E59, 0x31333A, 0xFF7B7B, 0xFFFFFF};
+static const Pal PAL_BLUE_LIGHT = {0xF3F4F7, 0xE9ECF1, 0xFFFFFF, 0xDFE3EA, 0x1B1D22, 0x6A707C, 0x3B6CF0,
+                                   0xF0F2F6, 0xE4E8EF, 0xCDD3DE, 0xECEEF3, 0xD13438, 0xFFFFFF};
+static const Pal PAL_BLUE_DARK = {0x1C1D21, 0x16171A, 0x27282D, 0x373940, 0xF2F3F5, 0x9CA1AD, 0x5B8CFF,
+                                  0x33353C, 0x3E414A, 0x4A4E59, 0x31333A, 0xFF7B7B, 0xFFFFFF};
+static const Pal PAL_GREEN_LIGHT = {0xF3F4F7, 0xE9ECF1, 0xFFFFFF, 0xDFE3EA, 0x1B1D22, 0x6A707C, 0x82AF3C,
+                                    0xF0F2F6, 0xE4E8EF, 0xCDD3DE, 0xECEEF3, 0xD13438, 0xFFFFFF};
+static const Pal PAL_GREEN_DARK = {0x1C1D21, 0x16171A, 0x27282D, 0x373940, 0xF2F3F5, 0x9CA1AD, 0x82AF3C,
+                                   0x33353C, 0x3E414A, 0x4A4E59, 0x31333A, 0xFF7B7B, 0xFFFFFF};
 
 typedef struct
 {
@@ -628,7 +637,8 @@ static UINT g_msgTaskbar;
 static BOOL g_dockOn = TRUE, g_lnOn = TRUE, g_first, g_accepted, g_trayAdded;
 static int g_lnDesign = 0;              
 static int g_lnStyle = 0, g_lnEdge = 0; 
-static int g_theme = 0;                 
+static int g_theme = 0;
+static int g_accent = 1;
 static BOOL g_autoStart;
 static float g_dpi = 1.0f;
 static wchar_t g_ini[MAX_PATH];
@@ -769,7 +779,22 @@ static void LoadSettings(void)
     g_lnStyle = GetPrivateProfileIntW(L"PromDock", L"launcher_style", 0, g_ini) ? 1 : 0;
     g_lnEdge = ClampInt((int)GetPrivateProfileIntW(L"PromDock", L"launcher_edge", 0, g_ini), 0, 3);
     g_lnDesign = ClampInt((int)GetPrivateProfileIntW(L"PromDock", L"launcher_design", 0, g_ini), 0, Launcher_DesignCount() - 1);
-    g_theme = ClampInt((int)GetPrivateProfileIntW(L"PromDock", L"theme", 0, g_ini), 0, 2);
+    int savedTheme = (int)GetPrivateProfileIntW(L"PromDock", L"theme", 0, g_ini);
+    if (savedTheme == 3)
+    {
+        g_theme = 0;
+        g_accent = 0;
+    }
+    else if (savedTheme == 4)
+    {
+        g_theme = 0;
+        g_accent = 1;
+    }
+    else
+    {
+        g_theme = ClampInt(savedTheme, 0, 2);
+        g_accent = ClampInt((int)GetPrivateProfileIntW(L"PromDock", L"accent", 1, g_ini), 0, 1);
+    }
 }
 
 static void SaveSettings(void)
@@ -787,6 +812,9 @@ static void SaveSettings(void)
     _snwprintf(b, 8, L"%d", g_theme);
     b[7] = 0;
     WritePrivateProfileStringW(L"PromDock", L"theme", b, g_ini);
+    _snwprintf(b, 8, L"%d", g_accent);
+    b[7] = 0;
+    WritePrivateProfileStringW(L"PromDock", L"accent", b, g_ini);
 }
 
 
@@ -856,7 +884,10 @@ static BOOL SystemIsDark(void)
 static void ApplyTheme(void)
 {
     g_dark = g_theme == 2 ? TRUE : (g_theme == 1 ? FALSE : SystemIsDark());
-    g_pal = g_dark ? &PAL_DARK : &PAL_LIGHT;
+    if (g_accent == 0)
+        g_pal = g_dark ? &PAL_BLUE_DARK : &PAL_BLUE_LIGHT;
+    else
+        g_pal = g_dark ? &PAL_GREEN_DARK : &PAL_GREEN_LIGHT;
     if (g_set)
     {
         BOOL v = g_dark;
@@ -1540,11 +1571,15 @@ static void PageGeneral(void)
     CardEnd();
 
     Section(L"外観");
-    CardBegin(RH);
+    CardBegin(RH * 2);
     {
         static const wchar_t *const th[] = {L"自動", L"ライト", L"ダーク"};
-        RowText(0, RH, L"テーマ", L"自動にすると Windows の設定に合わせます", 250, TRUE);
+        RowText(0, RH, L"テーマ", L"Windows の設定に合わせるか、ライト・ダークを固定します", 250, TRUE);
         Segmented(W_SEG_THEME, RightX(246), RowTop(0, RH) + (RH - 34) / 2, 246, th, 3, g_theme, TRUE);
+
+        static const wchar_t *const ac[] = {L"青", L"緑"};
+        RowText(1, RH, L"アクセント", L"ボタン、トグル、選択表示などに使われます", 250, TRUE);
+        Segmented(W_SEG_ACCENT, RightX(246), RowTop(1, RH) + (RH - 34) / 2, 246, ac, 2, g_accent, TRUE);
     }
     CardEnd();
 
@@ -3944,6 +3979,12 @@ static void Activate(HWND hwnd, const Hit *h)
             SaveSettings();
         ApplyTheme();
         break;
+    case W_SEG_ACCENT:
+        g_accent = h->arg;
+        if (!g_first)
+            SaveSettings();
+        ApplyTheme();
+        break;
     case W_SEG_EDGE:
         Dock_SetEdge(h->arg);
         Dock_SaveSettings();
@@ -4903,13 +4944,15 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 g_focusArg = a;
                 Activate(hwnd, &copy);
             }
-            else if (h->id == W_SEG_THEME || h->id == W_SEG_EDGE || h->id == W_SEG_LNSTYLE || h->id == W_SEG_LNEDGE ||
+            else if (h->id == W_SEG_THEME || h->id == W_SEG_ACCENT || h->id == W_SEG_EDGE || h->id == W_SEG_LNSTYLE || h->id == W_SEG_LNEDGE ||
                      h->id == W_SEG_CLSTYLE || h->id == W_SEG_CLVAR || h->id == W_SEG_DKSTYLE || h->id == W_SEG_DKTYPE || h->id == W_SEG_DKZ || h->id == W_SEG_DKSEL || h->id == W_SEG_WVAR || h->id == W_SEG_WUNIT || h->id == W_SEG_SMINT || h->id == W_SEG_NWCNT || h->id == W_SEG_CALWS)
             {
                 int n = h->id == W_SEG_DKSEL ? Dock_Count() : h->id == W_SEG_DKZ                           ? 2
                                                           : h->id == W_SEG_DKTYPE                          ? Dock_TypeCount()
                                                           : h->id == W_SEG_DKSTYLE                         ? Dock_StyleCount()
-                                                          : (h->id == W_SEG_THEME || h->id == W_SEG_SMINT) ? 3
+                                                          : h->id == W_SEG_THEME                           ? 3
+                                                          : h->id == W_SEG_ACCENT                          ? 2
+                                                          : h->id == W_SEG_SMINT                           ? 3
                                                                                                            : ((h->id == W_SEG_LNSTYLE || h->id == W_SEG_CLSTYLE || h->id == W_SEG_WUNIT || h->id == W_SEG_CALWS) ? 2 : (h->id == W_SEG_WVAR ? Weather_VariantCount() : (h->id == W_SEG_CLVAR ? Clock_VariantCount(Clock_GetStyle()) : 4)));
                 int a = ClampInt(h->arg + d, 0, n - 1);
                 Hit copy = *h;

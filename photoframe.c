@@ -1,35 +1,4 @@
-/*
- * photoframe.c - PromDock の「画像・GIF追加」 = デスクトップに置ける画像・GIF (promdock.c / launcher.c / setting.c / searchbar.c と同じ exe にビルド)
- *
- *     cl ... /Febuild\PromDock.exe promdock.c launcher.c setting.c searchbar.c photoframe.c /link /SUBSYSTEM:WINDOWS
- *
- * 機能:
- *   - 画像 (PNG / JPEG / BMP / TIFF / ICO) と GIF アニメーションを、大きさを決めてデスクトップに置ける
- *       大きさは「長い辺のピクセル数」で指定。縦横比は元の画像のまま (JPEG は撮影時の向きも反映)
- *   - GIF はコマごとの待ち時間どおりに再生 (ループ再生)
- *   - 検索バーと同じく、最前面ではなく最奥 (壁紙のすぐ上=デスクトップの上) に置く。他のウィンドウは写真の上に重なる
- *   - ドラッグで好きな場所に移動できる (アプリ設定でロックも可能)。位置は自動保存
- *   - 写真を右クリック: 大きさの変更 / ドラッグ移動の切り替え / 削除 / アプリ設定
- *   - 画像ファイルは読み込み時にメモリへ取り込むので、PromDock の動作中でも元ファイルを削除・移動できる
- *     (ただし、元ファイルを動かすと次回起動時には読み込めなくなる。画像のパスを保存しているため)
- *   - 設定は exe と同じフォルダの photoframe.ini に保存 (UTF-16。日本語のパスも保存できる)
- *       [PhotoFrame]
- *       count=1
- *       movable=1
- *       pf0_path=C:\Users\me\Pictures\cat.gif
- *       pf0_size=400
- *       pf0_x=800
- *       pf0_y=60
- *
- * 外部 (promdock.c / setting.c) から呼ぶ関数:
- *     PhotoFrame_Init(hInst) / PhotoFrame_Shutdown()                         ... 起動時/終了時に1回
- *     PhotoFrame_Add / _Remove / _Count / _Limit / _Name / _Info             ... 設定ウィンドウの一覧操作
- *     PhotoFrame_GetSize / _SetSize                                          ... 長い辺のピクセル数
- *     PhotoFrame_Movable / _SetMovable                                       ... ドラッグ移動の許可
- *     PhotoFrame_PickFile                                                    ... 「ファイルを開く」ダイアログ
- *   ※ Settings_Init() は PhotoFrame_Init() より先に走る (初回設定) ので、
- *      追加・削除などは初期化前に呼ばれても安全に動くようにしてある。
- */
+
 #define _CRT_SECURE_NO_WARNINGS
 #define UNICODE
 #define _UNICODE

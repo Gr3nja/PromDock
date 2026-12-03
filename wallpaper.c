@@ -1,27 +1,4 @@
-/*
- * wallpaper.c - 動く壁紙 (Lively Wallpaper 風の軽量版)。promdock.c / setting.c などと同じ exe にビルドします。
- *
- *   デスクトップのアイコンの「後ろ」(= 壁紙の位置) に専用ウィンドウを置いて、アニメーションを描きます。
- *   (Progman に 0x052C を送って WorkerW を作り、その子にする定番の方法。Windows 11 24H2 にも対応)
- *
- *   種類
- *     内蔵アニメ : オーロラ / 星空 / デジタルレイン / ウェーブ / バブル  (すべて CPU 描画・追加ファイル不要)
- *     画像・GIF  : 好きな画像 / GIF アニメを壁紙にする (画面いっぱいに「拡大して切り抜き」)
- *     動画 (mp4) : Media Foundation で別スレッドにデコードして描く (音なし・ループ再生・画面いっぱいに「拡大して切り抜き」)
- *                  H.264 の mp4 / m4v / mov / wmv / avi など Windows が標準で再生できる形式。HEVC は Windows の拡張機能が必要
- *   設定
- *     フレームレート (15 / 30 / 60) と 速さ (ゆっくり / ふつう / はやい) を選べます
- *     フルスクリーンのアプリ (ゲーム・動画・プレゼン) が前面にあるときは自動で一時停止して、CPU を使いません
- *     保存先: exe と同じフォルダの wallpaper.ini
- *       [Wallpaper]
- *       enabled=0  kind=0  fps=1 (0:15 1:30 2:60)  speed=1 (0:遅 1:普 2:速)  file=C:\...\xxx.gif  video=C:\...\xxx.mp4
- *
- * 外部から呼ぶ関数 (setting.c が呼びます。promdock.c の変更は不要):
- *     Wallpaper_Init(hInst) / Wallpaper_Shutdown()
- *     Wallpaper_Enabled / SetEnabled / GetKind / SetKind / KindCount / KindName / KindIsFile
- *     Wallpaper_GetFps / SetFps / GetSpeed / SetSpeed / HasFile / FileLabel / PickFile
- *     Wallpaper_KindIsVideo / HasVideo / VideoLabel / PickVideo
- */
+
 #define _CRT_SECURE_NO_WARNINGS
 #define UNICODE
 #define _UNICODE

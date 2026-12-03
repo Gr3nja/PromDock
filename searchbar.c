@@ -1,40 +1,4 @@
-/*
- * searchbar.c - PromDock のデスクトップ検索バー (promdock.c / launcher.c / setting.c と同じ exe にビルド)
- *
- *     cl ... /Febuild\PromDock.exe promdock.c launcher.c setting.c searchbar.c /link /SUBSYSTEM:WINDOWS
- *
- * 機能:
- *   - 「ブラウザ」と「検索エンジン」を選んで追加すると、デスクトップに半透明の検索バーが置かれる
- *       ブラウザ  : 既定のブラウザ / Chrome / Edge / Firefox / Brave / Opera / Vivaldi / Cốc Cốc
- *       エンジン  : Google / DuckDuckGo / Bing / Cốc Cốc / Yahoo! JAPAN / Brave Search / Ecosia
- *   - デザインを 5 種類から選べる (設定 → 検索バー → デザイン。すべての検索バーに反映)
- *       標準 (チャコール) / ホワイト (白っぽい) / ネオン / オーロラ / ノワール
- *       ネオン・オーロラ・ノワールはドックと同じ配色
- *   - 入力欄が空のときは「Search」とだけ薄く表示
- *   - Enter か右端の虫眼鏡ボタンで、選んだブラウザで検索結果を開く (複数追加も可能・最大 SB_MAX 個)
- *   - アプリ設定の「移動」を押すと、解除するまで検索バーをドラッグで好きな場所に動かせる
- *     解除は、設定の「移動を解除」か、移動中の検索バーを右クリック。通常時の右クリックはメニュー。位置は自動保存
- *   - 最前面ではなく最奥 (壁紙のすぐ上=デスクトップの上) に置く。他のウィンドウは検索バーの上に重なる
- *   - フォントは SB_FONTS の先頭から、インストールされている最初のものを使う (ヒラギノ丸ゴシック等があれば優先)
- *   - 日本語 IME 入力、カーソル移動、範囲選択、コピー/切り取り/貼り付け (Ctrl+C/X/V/A) に対応
- *   - 設定は exe と同じフォルダの searchbar.ini に保存
- *       [SearchBar]
- *       count=1
- *       design=0          (0:標準 1:ホワイト 2:ネオン 3:オーロラ 4:ノワール)
- *       bar0_engine=google
- *       bar0_browser=default
- *       bar0_x=800
- *       bar0_y=60
- *
- * 外部 (promdock.c / setting.c) から呼ぶ関数:
- *     SearchBar_Init(hInst) / SearchBar_Shutdown()          ... 起動時/終了時に1回
- *     SearchBar_Add / _Remove / _Count / _Describe          ... 設定ウィンドウの一覧操作
- *     SearchBar_BrowserCount / _BrowserLabel / _EngineCount / _EngineName ... 選択肢の取得
- *     SearchBar_MoveMode / SearchBar_SetMoveMode            ... 移動モード
- *     SearchBar_DesignCount / _DesignName / _GetDesign / _SetDesign ... デザイン
- *   ※ Settings_Init() は SearchBar_Init() より先に走る (初回設定) ので、
- *      追加・削除などは初期化前に呼ばれても安全に動くようにしてある。
- */
+
 #define _CRT_SECURE_NO_WARNINGS
 #define UNICODE
 #define _UNICODE

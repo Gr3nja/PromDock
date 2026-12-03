@@ -1,44 +1,4 @@
-/*
- * news.c - PromDock のデスクトップ ニュースウィジェット (weather.c と同じ方式)
- *
- *   【第2段階】 第1段階 + 設定ページ:
- *     - 配信元を選べる (Google ニュース / Yahoo!ニュース / BBC / Guardian など。news.ini に自分の RSS も追加可) ※RSS を WinHTTP で別スレッド取得 (APIキー不要)
- *     - 見出しの件数 (3 / 5 / 7 / 10件)・大きさ・背景の濃さ
- *     - 15分ごとに自動更新 (失敗したら2分後に再試行)
- *     - ドラッグ移動 (ロック可)・位置のリセット・右クリックメニュー
- *   【第3段階】 見出しのクリックで記事を (既定のブラウザで) 開く / サムネイル画像
- *     - RSS の media:thumbnail / media:content / enclosure / 本文中の <img> から画像を探して表示 (WIC で読み込み)
- *       ※ 画像が付いていない配信元 (Google ニュース / Yahoo!ニュース など) は、これまで通り文字だけ
- *     - 見出しにマウスを乗せると薄くハイライト + 指カーソル
- *   【まだやらないこと】 デザイン違い / ディスクへのキャッシュ
- *
- *   news.ini (exe と同じフォルダ)
- *       [News]
- *       enabled=0
- *       source=0     (配信元の番号)
- *       count=1      (0:3件 1:5件 2:7件 3:10件)
- *       size=100     (%)
- *       opacity=78   (%)
- *       movable=1
- *       thumbnails=1 (サムネイル画像を出す)
- *       thumb_shape=0 (サムネイルの形 0:角丸 1:円 2:四角 3:スクイークル 4:六角形 5:横長)
- *       card_style=0 (カードの形 0:角丸 1:大きい角丸 2:四角 3:面取り 4:リーフ 5:枠線のみ 6:左アクセント 7:ヘッダ帯 8:ネオン 9:オーロラ 10:ノワール。8〜10 はドックと同じ配色)
- *       x=...  y=...
- *       custom_name=好きな名前       (任意) 自分で足す配信元の名前
- *       custom_url=https://.../rss   (任意) 自分で足す RSS の URL (https のみ)。一覧の最後に出る
- *
- * 外部 (promdock.c / setting.c) から呼ぶ関数:
- *     News_Init(hInst) / News_Shutdown()
- *     News_Enabled / _SetEnabled
- *     News_SourceCount / _SourceName / _GetSource / _SetSource
- *     News_GetCountIdx / _SetCountIdx
- *     News_GetSize / _SetSize, _GetOpacity / _SetOpacity
- *     News_Movable / _SetMovable / _ResetPosition
- *     News_GetThumbs / _SetThumbs, News_ThumbShapeCount / _ThumbShapeName / _GetThumbShape / _SetThumbShape
- *     News_CardStyleCount / _CardStyleName / _GetCardStyle / _SetCardStyle
- *     News_Refresh / News_Status
- *   ※ Settings_Init() は News_Init() より先に走るので、設定の変更は初期化前に呼ばれても安全。
- */
+
 #define _CRT_SECURE_NO_WARNINGS
 #define UNICODE
 #define _UNICODE

@@ -1,45 +1,4 @@
-/*
- * weather.c - PromDock のデスクトップ天気ウィジェット (promdock.c / launcher.c / setting.c / searchbar.c / photoframe.c / clock.c と同じ exe にビルド)
- *
- *     cl ... /Febuild\PromDock.exe promdock.c launcher.c setting.c searchbar.c photoframe.c clock.c weather.c /link /SUBSYSTEM:WINDOWS
- *
- * 機能:
- *   - デスクトップに半透明の天気・気温ウィジェットを置く (アプリ設定の「天気」ページで表示のオン/オフ)
- *       天気データは Open-Meteo (https://open-meteo.com / 無料・APIキー不要) から WinHTTP で取得
- *       取得は別スレッド。30分ごとに自動更新 (失敗したら2分後に再試行)。前回の結果は weather.ini にキャッシュ
- *   - 場所: ドロップダウンから都市を選ぶ / 「緯度・経度を指定…」で好きな場所を指定
- *   - デザイン (variant): 0:カード / 1:細字(大・背景なし) / 2:予報(5日) / 3:縦並び / 4:ミニ / 5:週間 / 6:スカイ(青) / 7:アイコン(大・背景なし) / 8:巨大(気温のみ・背景なし) /
- *       9:ネオン / 10:オーロラ / 11:ノワール (ドック (promdock.c) と同じ配色のカード)
- *       天気アイコンは画像を使わず、コードで描画 (晴れ・月・くもり・霧・雨・雪・雷雨)
- *   - 気温の単位: ℃ / ℉
- *   - 検索バー・画像・時計と同じく、最奥 (壁紙のすぐ上=デスクトップの上) に置く。ドラッグ移動可 (ロック可)、位置は自動保存
- *   - 右クリック: デザイン / 単位 / 場所 / 今すぐ更新 / ドラッグ移動 / 天気を消す / アプリ設定
- *   - 設定は exe と同じフォルダの weather.ini に保存
- *       [Weather]
- *       enabled=1
- *       variant=0      (0〜11)
- *       city=2         (都市の番号。最後の番号 = 緯度・経度の指定)
- *       lat=35.6895    (city が「指定」のときの緯度・経度)
- *       lon=139.6917
- *       unit=0         (0:℃ / 1:℉)
- *       size=100       (%)
- *       opacity=78     (%)
- *       movable=1
- *       x=40
- *       y=40
- *
- * 外部 (promdock.c / setting.c) から呼ぶ関数:
- *     Weather_Init(hInst) / Weather_Shutdown()
- *     Weather_Enabled / _SetEnabled
- *     Weather_GetVariant / _SetVariant / _VariantCount
- *     Weather_CityCount / _CityName / _GetCity / _SetCity / _LocLabel / _GetLatLon / _PickCoords
- *     Weather_GetUnit / _SetUnit
- *     Weather_GetSize / _SetSize, _GetOpacity / _SetOpacity
- *     Weather_Movable / _SetMovable / _ResetPosition
- *     Weather_Refresh / Weather_Status
- *   ※ Settings_Init() は Weather_Init() より先に走る (初回設定) ので、
- *      設定の変更は初期化前に呼ばれても安全に動くようにしてある。
- */
+
 #define _CRT_SECURE_NO_WARNINGS
 #define UNICODE
 #define _UNICODE

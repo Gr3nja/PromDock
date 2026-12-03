@@ -1,47 +1,4 @@
-/*
- * sysmon.c - PromDock のデスクトップ・システムモニタ (promdock.c / setting.c / clock.c ... と同じ exe にビルド)
- *
- *     cl ... /Febuild\PromDock.exe promdock.c ... clock.c weather.c wallpaper.c sysmon.c /link /SUBSYSTEM:WINDOWS
- *
- * 機能:
- *   - デスクトップに半透明のモニタを置く (アプリ設定の「システムモニタ」ページで表示のオン/オフ)
- *       項目     : CPU 使用率 / メモリ使用率 / ディスク使用率 (Windows のあるドライブ) / ネットワーク速度 (↓受信 ↑送信)
- *       デザイン : 0:バー / 1:リング / 2:コンパクト (文字だけ) / 3:線グラフ / 4:エリアグラフ /
- *                  5:セグメント / 6:半円ゲージ / 7:縦バー / 8:ピル (横並び) /
- *                  9:ネオン / 10:オーロラ / 11:ノワール (ドック (promdock.c) と同じ配色のバー)
- *                  (線グラフ・エリアグラフは直近 60 回ぶんの推移を表示)
- *       更新間隔 : 1秒 / 2秒 / 5秒
- *       見た目   : 大きさ (60〜200%) / 背景の濃さ (30〜100%)
- *   - 時計・天気と同じく、最前面ではなく最奥 (壁紙のすぐ上=デスクトップの上) に置く
- *   - ドラッグで好きな場所に移動できる (アプリ設定でロックも可能)。位置は自動保存
- *   - 右クリック: デザイン / 項目の表示 / 更新間隔 / ドラッグ移動 / 消す / アプリ設定
- *   - 負荷が高いほど色が変わる (青 → 黄 → 赤)。ネオン・オーロラ・ノワールは負荷で変えず、バーは枠線と同じ色
- *   - 設定は exe と同じフォルダの sysmon.ini に保存
- *       [SysMon]
- *       enabled=1
- *       variant=0        (0〜11: 上のデザイン番号)
- *       cpu=1
- *       mem=1
- *       disk=1
- *       net=1
- *       interval=1       (0:1秒 / 1:2秒 / 2:5秒)
- *       size=100         (%)
- *       opacity=78       (%)
- *       movable=1
- *       x=1500
- *       y=40
- *
- * 外部 (promdock.c / setting.c) から呼ぶ関数:
- *     SysMon_Init(hInst) / SysMon_Shutdown()               ... 起動時/終了時に1回
- *     SysMon_Enabled / _SetEnabled                         ... 表示のオン/オフ
- *     SysMon_GetVariant / _SetVariant / _VariantCount / _VariantName ... デザイン
- *     SysMon_GetItem(i) / _SetItem(i, on)                  ... 0:CPU 1:メモリ 2:ディスク 3:ネットワーク (最後の1つは消せない)
- *     SysMon_GetInterval / _SetInterval                    ... 更新間隔 (0〜2)
- *     SysMon_GetSize / _SetSize, _GetOpacity / _SetOpacity ... 大きさ(%) / 背景の濃さ(%)
- *     SysMon_Movable / _SetMovable / _ResetPosition        ... 配置
- *   ※ Settings_Init() は SysMon_Init() より先に走る (初回設定) ので、
- *      設定の変更は初期化前に呼ばれても安全に動くようにしてある。
- */
+
 #define _CRT_SECURE_NO_WARNINGS
 #define UNICODE
 #define _UNICODE

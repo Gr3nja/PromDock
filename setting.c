@@ -1,57 +1,4 @@
-/*
- * setting.c - PromDock のアプリ設定 (promdock.c / launcher.c / searchbar.c と同じ exe にビルド)
- *
- *   左のサイドバーで「全般 / ドック / ランチャー / 検索バー / 画像・GIF追加 / 時計」を切り替えるモダンな設定画面。
- *   部品 (トグル・セグメント・スライダー・ステッパー・ドロップダウン・ボタン) はすべて自前で描画します。
- *   配色は Windows のライト/ダークに自動で合わせます (全般 > テーマ で固定も可能)。
- *
- *   - 初回起動時: 最初に設定ウィンドウを開き、使う機能を選んで「開始」を押すと起動する
- *   - 2回目以降: タスクトレイのアイコン / ドック・ランチャー・検索バー・画像・時計の右クリックから開く
- *       (どの機能から開いたかで、その機能のページが最初に表示される)
- *   - 動作中に PromDock.exe をもう一度起動すると、動作中のアプリの設定ウィンドウが開く
- *   - 初回以降の変更は「すぐに反映・保存」されます (OK ボタンは不要)
- *
- *   項目ごとの設定
- *     全般      : ドック/ランチャーの有効・無効 / テーマ / Windows 起動時に自動実行 / フォルダを開く / アプリ終了
- *     ドック    : 表示位置 (下・上・左・右) / 位置のリセット / 自動的に隠す + 時間 /
- *                 アイコンサイズ / ホバー時の拡大率 / 背景の濃さ            (保存先: promdock.txt)
- *     ランチャー: ショートカットキー / 表示スタイル (通常・画面端に隠す) と端 / 列数・行数 (保存先: launcher.txt)
- *     検索バー  : ブラウザと検索エンジンを選んで追加・削除 / 位置の移動        (保存先: searchbar.ini)
- *     画像・GIF追加: 画像・GIF と大きさを選んで追加・削除 / 大きさの変更 / ドラッグ移動の許可 (保存先: photoframe.ini)
- *     時計      : デスクトップの時計 (デジタル/アナログ・デザイン・24時間・秒・日付・大きさ・背景の濃さ・位置)  (保存先: clock.ini)
- *     システムモニタ: CPU・メモリ・ディスク・ネットワークの使用状況 (デザイン・項目・更新間隔・大きさ・背景の濃さ・位置)  (保存先: sysmon.ini)
- *     メモ      : デスクトップの付箋メモ (書き込み・デザイン・色・文字の大きさ・背景の濃さ・位置とサイズ)  (保存先: memo.ini / 本文は memo.txt)
- *     壁紙      : 動く壁紙 (内蔵アニメ / 画像・GIF / 動画 mp4・フレームレート・速さ)  (保存先: wallpaper.ini / 実体は wallpaper.c)
- *     株価      : デスクトップの株価 (デザイン・テーマ・表示する銘柄・期間・色・大きさ・背景の濃さ・位置)  (保存先: stock.ini)
- *     通貨      : デスクトップの仮想通貨レート (デザイン・テーマ・表示する通貨・メイン通貨・換算先・上昇下降の色・大きさ・背景の濃さ・位置)  (保存先: currency.ini)
- *
- *   - アプリ全体の設定は exe と同じフォルダの settings.ini に保存
- *       [PromDock]
- *       dock=1
- *       launcher=1
- *       launcher_style=0   (0:通常 / 1:画面の端に隠しておき、クリックでスライド表示)
- *       launcher_edge=0    (隠すとき: 0:左 1:右 2:上 3:下)
- *       theme=0            (0:自動 1:ライト 2:ダーク)
- *
- * 外部から呼ぶ関数:
- *     Settings_Init(hInst)        ... 起動直後に1回。FALSE が返ったらそのまま終了すること
- *     Settings_DockEnabled()      ... ドックが有効か
- *     Settings_LauncherEnabled()  ... ランチャーが有効か
- *     Settings_Open()             ... 設定ウィンドウを開く (最後に見ていたページ)
- *     Settings_OpenPage(page)     ... 指定ページで開く (0:全般 1:ドック 2:ランチャー 3:検索バー 4:画像・GIF追加 5:時計 6:天気 7:壁紙 8:システムモニタ 9:メモ 10:ビュー 11:通貨 12:ニュース 13:カレンダー 14:株価)
- *     Settings_PreTranslate(msg)  ... メッセージループで TranslateMessage の前に呼ぶ
- *     Settings_RefreshSearchBar() ... 検索バーの一覧・ボタン表示を更新 (searchbar.c から呼ばれる)
- *     Settings_RefreshPhotoFrame() ... 画像・GIF追加の一覧・ボタン表示を更新 (photoframe.c から呼ばれる)
- *     Settings_RefreshClock()      ... 時計ページの表示を更新 (clock.c から呼ばれる)
- *     Settings_RefreshWeather()    ... 天気ページの表示を更新 (weather.c から呼ばれる)
- *     Settings_RefreshSysMon()     ... システムモニタページの表示を更新 (sysmon.c から呼ばれる)
- *     Settings_RefreshMemo()       ... メモページの表示を更新 (memo.c から呼ばれる)
- *     Settings_RefreshCurrency()   ... 通貨ページの表示を更新 (currency.c から呼ばれる)
- *     Settings_RefreshStock()      ... 株価ページの表示を更新 (stock.c から呼ばれる)
- *     Settings_RefreshNews()       ... ニュースページの表示を更新 (news.c から呼ばれる)
- *     Settings_RefreshCalendar()   ... カレンダーページの表示を更新 (calendar.c から呼ばれる)
- *     Settings_Shutdown()         ... 終了時に1回
- */
+
 #define _CRT_SECURE_NO_WARNINGS
 #define UNICODE
 #define _UNICODE
@@ -82,8 +29,8 @@
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
 #endif
 
-/* ---- 他のモジュールの関数 ---- */
-/* promdock.c */
+
+
 void Dock_SetEnabled(BOOL on);
 void Dock_Quit(void);
 void Dock_SaveSettings(void);
@@ -115,9 +62,9 @@ int Dock_GetType(void);
 void Dock_SetType(int t);
 int Dock_TypeCount(void);
 const wchar_t *Dock_TypeName(int i);
-BOOL Notice_Enabled(void); /* 通知バッジ (notice.c) */
+BOOL Notice_Enabled(void); 
 void Notice_SetEnabled(BOOL on);
-/* launcher.c */
+
 void Launcher_SetEnabled(BOOL on);
 void Launcher_SetStyle(int style, int edge);
 void Launcher_SetDesign(int d);
@@ -130,7 +77,7 @@ BOOL Launcher_SetHotkey(int vk);
 int Launcher_GetCols(void);
 int Launcher_GetRows(void);
 void Launcher_SetGrid(int cols, int rows);
-/* searchbar.c (デスクトップ検索バー) */
+
 int SearchBar_BrowserCount(void);
 void SearchBar_BrowserLabel(int i, wchar_t *out, int cch);
 int SearchBar_EngineCount(void);
@@ -145,7 +92,7 @@ int SearchBar_DesignCount(void);
 const wchar_t *SearchBar_DesignName(int i);
 int SearchBar_GetDesign(void);
 void SearchBar_SetDesign(int d);
-/* photoframe.c (デスクトップに置ける画像・GIF) */
+
 int PhotoFrame_Count(void);
 int PhotoFrame_Limit(void);
 void PhotoFrame_Name(int i, wchar_t *out, int cch);
@@ -157,7 +104,7 @@ void PhotoFrame_SetSize(int i, int size);
 BOOL PhotoFrame_Movable(void);
 void PhotoFrame_SetMovable(BOOL on);
 BOOL PhotoFrame_PickFile(HWND owner, wchar_t *out, int cch);
-/* clock.c (デスクトップ時計) */
+
 BOOL Clock_Enabled(void);
 void Clock_SetEnabled(BOOL on);
 int Clock_GetStyle(void);
@@ -179,7 +126,7 @@ void Clock_SetOpacity(int pct);
 BOOL Clock_Movable(void);
 void Clock_SetMovable(BOOL on);
 void Clock_ResetPosition(void);
-/* sysmon.c */
+
 BOOL SysMon_Enabled(void);
 void SysMon_SetEnabled(BOOL on);
 int SysMon_GetVariant(void);
@@ -197,7 +144,7 @@ void SysMon_SetOpacity(int pct);
 BOOL SysMon_Movable(void);
 void SysMon_SetMovable(BOOL on);
 void SysMon_ResetPosition(void);
-/* memo.c (デスクトップ・メモ帳) */
+
 BOOL Memo_Enabled(void);
 void Memo_SetEnabled(BOOL on);
 int Memo_GetDesign(void);
@@ -218,7 +165,7 @@ void Memo_ResetPosition(void);
 void Memo_Edit(void);
 int Memo_Length(void);
 
-/* viewfolder.c (デスクトップに置けるビュー: Fences のようなフォルダー) */
+
 BOOL Viewfolder_Enabled(void);
 void Viewfolder_SetEnabled(BOOL on);
 int Viewfolder_Count(void);
@@ -233,7 +180,7 @@ void Viewfolder_SetDesign(int d);
 int Viewfolder_DesignCount(void);
 const wchar_t *Viewfolder_DesignName(int i);
 
-/* weather.c (デスクトップ天気) */
+
 BOOL Weather_Enabled(void);
 void Weather_SetEnabled(BOOL on);
 int Weather_GetVariant(void);
@@ -259,7 +206,7 @@ void Weather_ResetPosition(void);
 void Weather_Refresh(void);
 void Weather_Status(wchar_t *out, int cch);
 
-/* currency.c (デスクトップ仮想通貨レート) */
+
 BOOL Currency_Enabled(void);
 void Currency_SetEnabled(BOOL on);
 int Currency_VariantCount(void);
@@ -305,7 +252,7 @@ void Currency_SetWidgetOn(BOOL on);
 void Currency_Refresh(void);
 void Currency_Status(wchar_t *out, int cch);
 
-/* stock.c (デスクトップ株価) */
+
 BOOL Stock_Enabled(void);
 void Stock_SetEnabled(BOOL on);
 int Stock_VariantCount(void);
@@ -349,7 +296,7 @@ void Stock_SetWidgetOn(BOOL on);
 void Stock_Refresh(void);
 void Stock_Status(wchar_t *out, int cch);
 
-/* news.c (デスクトップ ニュース) */
+
 BOOL News_Enabled(void);
 void News_SetEnabled(BOOL on);
 int News_SourceCount(void);
@@ -378,7 +325,7 @@ const wchar_t *News_CardStyleName(int i);
 int News_GetCardStyle(void);
 void News_SetCardStyle(int i);
 
-/* calendar.c (デスクトップ カレンダー) */
+
 BOOL Calendar_Enabled(void);
 void Calendar_SetEnabled(BOOL on);
 int Calendar_VariantCount(void);
@@ -399,7 +346,7 @@ void Calendar_ResetPosition(void);
 int Calendar_NoteCount(void);
 void Calendar_ClearNotes(void);
 
-/* wallpaper.c (動く壁紙) */
+
 void Wallpaper_Init(HINSTANCE hInst);
 void Wallpaper_Shutdown(void);
 BOOL Wallpaper_Enabled(void);
@@ -421,7 +368,7 @@ void Wallpaper_SetSpeed(int i);
 void Wallpaper_FileLabel(wchar_t *out, int cch);
 BOOL Wallpaper_PickFile(HWND owner);
 
-/* このファイルが公開する関数 */
+
 BOOL Settings_Init(HINSTANCE hInst);
 void Settings_Open(void);
 void Settings_OpenPage(int page);
@@ -449,10 +396,10 @@ void Settings_RefreshCalendar(void);
 
 #define TIMER_ANIM 1
 #define TIMER_NOTICE 2
-#define TIMER_FLASH 3 /* 検索で飛んだ行を光らせる */
-#define SB_LIMIT 8    /* searchbar.c の SB_MAX と同じ */
+#define TIMER_FLASH 3 
+#define SB_LIMIT 8    
 
-/* ---- レイアウト (96DPI 基準の論理ピクセル) ---- */
+
 #define WIN_W 880
 #define WIN_H 640
 #define SIDE_W 224
@@ -461,15 +408,15 @@ void Settings_RefreshCalendar(void);
 #define CX (SIDE_W + 36)
 #define CW (WIN_W - SIDE_W - 72)
 #define RH 64
-/* サイドバー: 項目は余裕のある大きさで並べ、縦に収まらない分はなめらかにスクロールする */
-#define NAV_TOP 116                                              /* 1つ目の項目の y (その上に、アプリ名と検索欄がある) */
-#define SQ_TOP 72                                                /* 検索欄の y (アプリ名との間に余白をあける) */
-#define NAV_PITCH 42                                             /* 項目の間隔 */
-#define NAV_H 38                                                 /* 項目1つの高さ */
-#define NAV_VIEW_H (WIN_H - NAV_TOP - 8)                         /* 項目を並べる領域の高さ */
-#define NAV_TOTAL (PAGE_COUNT * NAV_PITCH - (NAV_PITCH - NAV_H)) /* 全項目の高さ */
 
-/* ---- 部品の ID (アニメーション配列の添字にもなるので 64 未満) ---- */
+#define NAV_TOP 116                                              
+#define SQ_TOP 72                                                
+#define NAV_PITCH 42                                             
+#define NAV_H 38                                                 
+#define NAV_VIEW_H (WIN_H - NAV_TOP - 8)                         
+#define NAV_TOTAL (PAGE_COUNT * NAV_PITCH - (NAV_PITCH - NAV_H)) 
+
+
 enum
 {
     W_NONE = 0,
@@ -479,47 +426,47 @@ enum
     W_TG_LN,
     W_TG_AUTOSTART,
     W_TG_AUTOHIDE,
-    W_TG_NOTICE, /* ドック: 通知バッジ */
+    W_TG_NOTICE, 
     W_SEG_THEME,
     W_SEG_EDGE,
     W_SEG_LNSTYLE,
     W_SEG_LNEDGE,
-    W_SEG_DKSTYLE, /* ドック: デザイン */
-    W_SEG_DKTYPE,  /* ドック: 形 (バー / サークル) */
-    W_SEG_DKZ,     /* ドック: 重なり順 (最前列 / 最奥) */
-    W_SEG_DKSEL,   /* ドック: 編集するドックの選択 (ドック1〜3) */
+    W_SEG_DKSTYLE, 
+    W_SEG_DKTYPE,  
+    W_SEG_DKZ,     
+    W_SEG_DKSEL,   
     W_SL_HIDEMS,
     W_SL_ICON,
     W_SL_ZOOM,
     W_SL_OPACITY,
-    W_SL_PFSIZE,   /* 画像・GIF追加: 追加するときの大きさ (W_SL_OPACITY の直後に置くこと: スライダーの範囲判定に使う) */
-    W_SL_CLSIZE,   /* 時計: 大きさ */
-    W_SL_CLOPA,    /* 時計: 背景の濃さ */
-    W_SL_WSIZE,    /* 天気: 大きさ */
-    W_SL_WOPA,     /* 天気: 背景の濃さ */
-    W_SL_SMSIZE,   /* システムモニタ: 大きさ */
-    W_SL_SMOPA,    /* システムモニタ: 背景の濃さ */
-    W_SL_MEMOSIZE, /* メモ: 文字の大きさ */
-    W_SL_MEMOOPA,  /* メモ: 背景の濃さ */
-    W_SL_VFOPA,    /* ビュー: 背景の濃さ */
-    W_SL_NWSIZE,   /* ニュース: 大きさ */
-    W_SL_NWOPA,    /* ニュース: 背景の濃さ */
-    W_SL_CALSIZE,  /* カレンダー: 大きさ */
-    W_SL_CALOPA,   /* カレンダー: 背景の濃さ */
-    W_SL_STSIZE,   /* 株価: 大きさ */
-    W_SL_STOPA,    /* 株価: 背景の濃さ */
-    W_SL_CCSIZE,   /* 通貨: 大きさ */
-    W_SL_CCOPA,    /* 通貨: 背景の濃さ (スライダーはここまで) */
+    W_SL_PFSIZE,   
+    W_SL_CLSIZE,   
+    W_SL_CLOPA,    
+    W_SL_WSIZE,    
+    W_SL_WOPA,     
+    W_SL_SMSIZE,   
+    W_SL_SMOPA,    
+    W_SL_MEMOSIZE, 
+    W_SL_MEMOOPA,  
+    W_SL_VFOPA,    
+    W_SL_NWSIZE,   
+    W_SL_NWOPA,    
+    W_SL_CALSIZE,  
+    W_SL_CALOPA,   
+    W_SL_STSIZE,   
+    W_SL_STOPA,    
+    W_SL_CCSIZE,   
+    W_SL_CCOPA,    
     W_STP_COLS,
     W_STP_ROWS,
     W_DD_HOTKEY,
     W_DD_BROWSER,
     W_DD_ENGINE,
-    W_DD_LNDESIGN, /* ランチャー: デザイン */
-    W_DD_SBDESIGN, /* 検索バー: デザイン */
+    W_DD_LNDESIGN, 
+    W_DD_SBDESIGN, 
     W_BTN_RESETPOS,
-    W_BTN_DKADD, /* ドックを追加 */
-    W_BTN_DKDEL, /* 選択中のドックを削除 */
+    W_BTN_DKADD, 
+    W_BTN_DKDEL, 
     W_BTN_OPENDIR,
     W_BTN_QUIT,
     W_BTN_ADD,
@@ -530,104 +477,104 @@ enum
     W_BTN_PFADD,
     W_BTN_PFDEL,
     W_SEG_CLSTYLE,
-    W_SEG_CLVAR, /* 時計: デザイン (スタイルごと) */
+    W_SEG_CLVAR, 
     W_TG_CLOCK,
     W_TG_CL24,
     W_TG_CLSEC,
     W_TG_CLDATE,
     W_TG_CLMOVE,
     W_BTN_CLRESET,
-    W_TG_WEATHER,      /* 天気: 表示 */
-    W_SEG_WVAR,        /* 天気: デザイン */
-    W_SEG_WUNIT,       /* 天気: 単位 (℃ / ℉) */
-    W_DD_WCITY,        /* 天気: 場所 */
-    W_DD_WVAR,         /* 天気: デザイン */
-    W_BTN_WCOORD,      /* 天気: 緯度・経度を入力 */
-    W_BTN_WREFRESH,    /* 天気: 今すぐ更新 */
-    W_TG_WMOVE,        /* 天気: ドラッグ移動 */
-    W_BTN_WRESET,      /* 天気: 位置のリセット */
-    W_TG_WALL,         /* 壁紙: 表示 */
-    W_DD_WALLKIND,     /* 壁紙: 種類 */
-    W_BTN_WALLFILE,    /* 壁紙: 画像・GIF を選ぶ */
-    W_BTN_WALLVIDEO,   /* 壁紙: 動画を選ぶ */
-    W_SEG_WALLFPS,     /* 壁紙: フレームレート */
-    W_SEG_WALLSPD,     /* 壁紙: 速さ */
-    W_TG_SMON,         /* システムモニタ: 表示 */
-    W_DD_SMVAR,        /* システムモニタ: デザイン (ドロップダウン) */
-    W_DD_CLVAR,        /* 時計: デザイン (ドロップダウン。スタイルごと) */
-    W_SEG_SMINT,       /* システムモニタ: 更新間隔 */
-    W_TG_SMCPU,        /* システムモニタ: CPU */
-    W_TG_SMMEM,        /* システムモニタ: メモリ */
-    W_TG_SMDISK,       /* システムモニタ: ディスク */
-    W_TG_SMNET,        /* システムモニタ: ネットワーク */
-    W_TG_SMMOVE,       /* システムモニタ: ドラッグ移動 */
-    W_BTN_SMRESET,     /* システムモニタ: 位置のリセット */
-    W_TG_MEMO,         /* メモ: 表示 */
-    W_SEG_MEMODES,     /* メモ: デザイン */
-    W_SEG_MEMOCOL,     /* メモ: 色 */
-    W_BTN_MEMOEDIT,    /* メモ: 書き込む */
-    W_TG_MEMOMOVE,     /* メモ: ドラッグ移動・サイズ変更 */
-    W_BTN_MEMORESET,   /* メモ: 位置のリセット */
-    W_TG_VF,           /* ビュー: 表示 */
-    W_BTN_VFNEW,       /* ビュー: フォルダーを追加 */
-    W_BTN_VFNEWFOLDER, /* ビュー: 実際のフォルダーを表示するビューを追加 */
-    W_SEG_VFDES,       /* ビュー: デザイン */
-    W_BTN_VFDEL,       /* ビュー: 一覧から削除 (arg = 番号) */
-    W_TG_CC,           /* 通貨: 表示 */
-    W_TG_CCOIN,        /* 通貨: 表示する通貨 (arg = 通貨の番号) */
-    W_DD_CCVAR,        /* 通貨: デザイン */
-    W_DD_CCMAIN,       /* 通貨: メイン通貨 */
-    W_SEG_CCTHEME,     /* 通貨: テーマ */
-    W_SEG_CCVS,        /* 通貨: 換算先 (円 / ドル) */
-    W_SEG_CCUD,        /* 通貨: 上昇・下降の色 */
-    W_BTN_CCREFRESH,   /* 通貨: 今すぐ更新 */
-    W_TG_CCMOVE,       /* 通貨: ドラッグ移動 */
-    W_BTN_CCRESET,     /* 通貨: 位置のリセット */
-    W_SEG_CCRANGE,     /* 通貨: チャートの期間 */
-    W_BTN_CCSEARCH,    /* 通貨: 検索して追加 */
-    W_BTN_CCDEL,       /* 通貨: 追加した通貨を削除 (arg = 通貨の番号) */
-    W_SEG_CCWSEL,      /* 通貨: 編集するウィジェット (arg = 番号) */
-    W_TG_CCWON,        /* 通貨: このウィジェットを表示 */
-    W_BTN_CCWADD,      /* 通貨: ウィジェットを複製して追加 */
-    W_BTN_CCWDEL,      /* 通貨: このウィジェットを削除 */
-    W_TG_ST,           /* 株価: 表示 */
-    W_TG_STSYM,        /* 株価: 表示する株価 (arg = 株価の番号) */
-    W_DD_STVAR,        /* 株価: デザイン */
-    W_DD_STMAIN,       /* 株価: メイン株価 */
-    W_SEG_STTHEME,     /* 株価: テーマ */
-    W_SEG_STUD,        /* 株価: 上昇・下降の色 */
-    W_BTN_STREFRESH,   /* 株価: 今すぐ更新 */
-    W_TG_STMOVE,       /* 株価: ドラッグ移動 */
-    W_BTN_STRESET,     /* 株価: 位置のリセット */
-    W_SEG_STRANGE,     /* 株価: チャートの期間 */
-    W_BTN_STSEARCH,    /* 株価: 検索して追加 */
-    W_BTN_STDEL,       /* 株価: 追加した株価を削除 (arg = 株価の番号) */
-    W_SEG_STWSEL,      /* 株価: 編集するウィジェット (arg = 番号) */
-    W_TG_STWON,        /* 株価: このウィジェットを表示 */
-    W_BTN_STWADD,      /* 株価: ウィジェットを複製して追加 */
-    W_BTN_STWDEL,      /* 株価: このウィジェットを削除 */
-    W_TG_NEWS,         /* ニュース: 表示 */
-    W_DD_NWSRC,        /* ニュース: 配信元 */
-    W_SEG_NWCNT,       /* ニュース: 見出しの件数 */
-    W_DD_NWCARD,       /* ニュース: カードの形 */
-    W_TG_NWTHUMB,      /* ニュース: サムネイル画像を表示 */
-    W_DD_NWSHAPE,      /* ニュース: サムネイルの形 */
-    W_BTN_NWREFRESH,   /* ニュース: 今すぐ更新 */
-    W_TG_NWMOVE,       /* ニュース: ドラッグ移動 */
-    W_BTN_NWRESET,     /* ニュース: 位置のリセット */
-    W_TG_CAL,          /* カレンダー: 表示 */
-    W_DD_CALVAR,       /* カレンダー: デザイン */
-    W_SEG_CALWS,       /* カレンダー: 週の始まり (0:日曜 1:月曜) */
-    W_TG_CALHOL,       /* カレンダー: 祝日を色分け */
-    W_TG_CALMOVE,      /* カレンダー: ドラッグ移動 */
-    W_BTN_CALRESET,    /* カレンダー: 位置のリセット */
-    W_BTN_CALCLEAR,    /* カレンダー: 色・メモをすべて消す */
+    W_TG_WEATHER,      
+    W_SEG_WVAR,        
+    W_SEG_WUNIT,       
+    W_DD_WCITY,        
+    W_DD_WVAR,         
+    W_BTN_WCOORD,      
+    W_BTN_WREFRESH,    
+    W_TG_WMOVE,        
+    W_BTN_WRESET,      
+    W_TG_WALL,         
+    W_DD_WALLKIND,     
+    W_BTN_WALLFILE,    
+    W_BTN_WALLVIDEO,   
+    W_SEG_WALLFPS,     
+    W_SEG_WALLSPD,     
+    W_TG_SMON,         
+    W_DD_SMVAR,        
+    W_DD_CLVAR,        
+    W_SEG_SMINT,       
+    W_TG_SMCPU,        
+    W_TG_SMMEM,        
+    W_TG_SMDISK,       
+    W_TG_SMNET,        
+    W_TG_SMMOVE,       
+    W_BTN_SMRESET,     
+    W_TG_MEMO,         
+    W_SEG_MEMODES,     
+    W_SEG_MEMOCOL,     
+    W_BTN_MEMOEDIT,    
+    W_TG_MEMOMOVE,     
+    W_BTN_MEMORESET,   
+    W_TG_VF,           
+    W_BTN_VFNEW,       
+    W_BTN_VFNEWFOLDER, 
+    W_SEG_VFDES,       
+    W_BTN_VFDEL,       
+    W_TG_CC,           
+    W_TG_CCOIN,        
+    W_DD_CCVAR,        
+    W_DD_CCMAIN,       
+    W_SEG_CCTHEME,     
+    W_SEG_CCVS,        
+    W_SEG_CCUD,        
+    W_BTN_CCREFRESH,   
+    W_TG_CCMOVE,       
+    W_BTN_CCRESET,     
+    W_SEG_CCRANGE,     
+    W_BTN_CCSEARCH,    
+    W_BTN_CCDEL,       
+    W_SEG_CCWSEL,      
+    W_TG_CCWON,        
+    W_BTN_CCWADD,      
+    W_BTN_CCWDEL,      
+    W_TG_ST,           
+    W_TG_STSYM,        
+    W_DD_STVAR,        
+    W_DD_STMAIN,       
+    W_SEG_STTHEME,     
+    W_SEG_STUD,        
+    W_BTN_STREFRESH,   
+    W_TG_STMOVE,       
+    W_BTN_STRESET,     
+    W_SEG_STRANGE,     
+    W_BTN_STSEARCH,    
+    W_BTN_STDEL,       
+    W_SEG_STWSEL,      
+    W_TG_STWON,        
+    W_BTN_STWADD,      
+    W_BTN_STWDEL,      
+    W_TG_NEWS,         
+    W_DD_NWSRC,        
+    W_SEG_NWCNT,       
+    W_DD_NWCARD,       
+    W_TG_NWTHUMB,      
+    W_DD_NWSHAPE,      
+    W_BTN_NWREFRESH,   
+    W_TG_NWMOVE,       
+    W_BTN_NWRESET,     
+    W_TG_CAL,          
+    W_DD_CALVAR,       
+    W_SEG_CALWS,       
+    W_TG_CALHOL,       
+    W_TG_CALMOVE,      
+    W_BTN_CALRESET,    
+    W_BTN_CALCLEAR,    
     W_BTN_OK,
     W_BTN_EXIT,
-    W_NAVSCROLL, /* サイドバー: 上下の矢印 (arg = 0:上 1:下) */
-    W_SQFIELD,   /* サイドバー: 検索欄 */
-    W_SQCLEAR,   /* サイドバー: 検索欄の ✕ */
-    W_SQRES,     /* サイドバー: 検索結果 (arg = 結果の番号) */
+    W_NAVSCROLL, 
+    W_SQFIELD,   
+    W_SQCLEAR,   
+    W_SQRES,     
     W_COUNT
 };
 
@@ -656,32 +603,32 @@ typedef struct
     uint32_t bg, side, card, border, text, sub, accent, field, fieldHover, track, sep, danger, knob;
 } Pal;
 
-static const Pal PAL_LIGHT = {0xF3F4F7, 0xE9ECF1, 0xFFFFFF, 0xDFE3EA, 0x1B1D22, 0x6A707C, 0x3B6CF0,
+static const Pal PAL_LIGHT = {0xF3F4F7, 0xE9ECF1, 0xFFFFFF, 0xDFE3EA, 0x1B1D22, 0x6A707C, 0x82AF3C,
                               0xF0F2F6, 0xE4E8EF, 0xCDD3DE, 0xECEEF3, 0xD13438, 0xFFFFFF};
-static const Pal PAL_DARK = {0x1C1D21, 0x16171A, 0x27282D, 0x373940, 0xF2F3F5, 0x9CA1AD, 0x5B8CFF,
+static const Pal PAL_DARK = {0x1C1D21, 0x16171A, 0x27282D, 0x373940, 0xF2F3F5, 0x9CA1AD, 0x82AF3C,
                              0x33353C, 0x3E414A, 0x4A4E59, 0x31333A, 0xFF7B7B, 0xFFFFFF};
 
 typedef struct
 {
-    RECT r;       /* 画面上の矩形 (デバイスpx) */
-    int id, arg;  /* 部品 ID と引数 (セグメント番号・ボタンの対象など) */
-    BOOL en;      /* 有効か */
-    BOOL content; /* スクロール領域内の部品か */
-    int x0, x1;   /* スライダーのトラック左右 (デバイスpx) */
+    RECT r;       
+    int id, arg;  
+    BOOL en;      
+    BOOL content; 
+    int x0, x1;   
 } Hit;
 
-/* ---- 状態 ---- */
+
 static HINSTANCE g_hInst;
 static HWND g_host, g_set;
 static HFONT g_fBody, g_fSmall, g_fSec, g_fHead, g_fApp, g_fBtn;
 static HICON g_icon;
-static HICON g_iconSm; /* 小さいアイコン (タイトルバー・トレイ用)。g_icon は大きいアイコン (タスクバー等) */
+static HICON g_iconSm; 
 static HANDLE g_mutex;
 static UINT g_msgTaskbar;
 static BOOL g_dockOn = TRUE, g_lnOn = TRUE, g_first, g_accepted, g_trayAdded;
-static int g_lnDesign = 0;              /* ランチャーのデザイン (0:標準 1:グラファイト 2:ミッドナイト 3:フロスト 4:サンセット 5:フォレスト 6:ネオン 7:オーロラ 8:ノワール) */
-static int g_lnStyle = 0, g_lnEdge = 0; /* ランチャー表示方法 0:通常 1:画面端に隠す / 端 0:左 1:右 2:上 3:下 */
-static int g_theme = 0;                 /* 0:自動 1:ライト 2:ダーク */
+static int g_lnDesign = 0;              
+static int g_lnStyle = 0, g_lnEdge = 0; 
+static int g_theme = 0;                 
 static BOOL g_autoStart;
 static float g_dpi = 1.0f;
 static wchar_t g_ini[MAX_PATH];
@@ -689,38 +636,38 @@ static wchar_t g_ini[MAX_PATH];
 static const Pal *g_pal = &PAL_LIGHT;
 static BOOL g_dark;
 
-/* 描画バッファ */
+
 static HDC g_mem;
 static HBITMAP g_dib, g_oldBmp;
 static uint32_t *g_px;
 static int g_pw, g_ph;
 static RECT g_clip;
-static int g_oy; /* 描画時に y へ加える論理オフセット (スクロール) */
+static int g_oy; 
 
-/* UI の状態 */
+
 static int g_page = PAGE_GENERAL;
-static int g_navTop;       /* サイドバーのスクロール位置の行き先 (px) */
-static int g_navSeen = -1; /* 前回描いたときのページ (変わったら、その項目が見える位置へ送る) */
-static int g_navWheel;     /* ホイールの回転の端数 (タッチパッド用) */
+static int g_navTop;       
+static int g_navSeen = -1; 
+static int g_navWheel;     
 static int g_scroll[PAGE_COUNT];
 static int g_contentH;
-static Hit g_hit[256]; /* 検索結果の分も入るよう、余裕をもたせる */
+static Hit g_hit[256]; 
 static int g_nhit;
 static int g_hoverId, g_hoverArg, g_pressId, g_pressArg, g_focusId, g_focusArg;
 static BOOL g_kbd, g_tracking, g_dragSlider;
 static int g_dragId;
-static int g_sbBrowser, g_sbEngine; /* 検索バー追加フォームの選択 */
-static int g_pfNewSize = 400;       /* 画像・GIF を追加するときの大きさ (長い辺 px) */
+static int g_sbBrowser, g_sbEngine; 
+static int g_pfNewSize = 400;       
 static wchar_t g_notice[160];
 static DWORD g_noticeTick;
 static BOOL g_noticeWarn;
 
-/* アニメーション (トグルのノブ) */
-#define NAV_ANIM (W_COUNT + 8 + 32)             /* サイドバー用: NAV_ANIM+項目番号 = ホバー, NAV_ANIM+PAGE_COUNT = 選択ハイライトの位置 */
-#define SCROLL_ANIM (NAV_ANIM + PAGE_COUNT + 1) /* SCROLL_ANIM+ページ = なめらかスクロールの表示位置 (px) */
-#define NAV_SCR_ANIM (SCROLL_ANIM + PAGE_COUNT) /* サイドバーのなめらかスクロールの表示位置 (px) */
-#define SQ_SCR_ANIM (NAV_SCR_ANIM + 1)          /* 検索結果のなめらかスクロールの表示位置 (px) */
-#define ANIM_N (SQ_SCR_ANIM + 1)                /* W_COUNT+8 以降は、arg つきトグル (通貨の一覧) 用 */
+
+#define NAV_ANIM (W_COUNT + 8 + 32)             
+#define SCROLL_ANIM (NAV_ANIM + PAGE_COUNT + 1) 
+#define NAV_SCR_ANIM (SCROLL_ANIM + PAGE_COUNT) 
+#define SQ_SCR_ANIM (NAV_SCR_ANIM + 1)          
+#define ANIM_N (SQ_SCR_ANIM + 1)                
 static float g_av[ANIM_N], g_at[ANIM_N];
 static BOOL g_ainit[ANIM_N];
 
@@ -731,9 +678,9 @@ static int DY(int y) { return (int)((y + g_oy) * g_dpi + 0.5f); }
 static float Clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 static int ClampInt(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
-/* ------------------------------------------------------------------ */
-/* アプリのアイコン (3x3 のグリッド) をコードで生成                          */
-/* ------------------------------------------------------------------ */
+
+
+
 static float RRectCov(float x, float y, float L, float T, float R, float B, float rad)
 {
     float cx = (L + R) * 0.5f, cy = (T + B) * 0.5f, hw = (R - L) * 0.5f, hh = (B - T) * 0.5f;
@@ -748,7 +695,7 @@ static float RRectCov(float x, float y, float L, float T, float R, float B, floa
     return c < 0 ? 0 : (c > 1 ? 1 : c);
 }
 
-/* exe に埋め込んだ promdock.ico (リソースID 1) を読み込む。埋め込まれていなければ NULL */
+
 static HICON LoadAppIco(int px)
 {
     return (HICON)LoadImageW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(1), IMAGE_ICON, px, px, LR_DEFAULTCOLOR);
@@ -785,8 +732,8 @@ static HICON MakeAppIcon(void)
             float fx = x + 0.5f, fy = y + 0.5f;
             float a = RRectCov(fx, fy, 1, 1, 31, 31, 8);
             float t = fy / N;
-            float r = 70 - 30 * t, g = 120 - 50 * t, b = 235 - 45 * t; /* 上から下へ濃くなる青 */
-            float w = 0;                                               /* 白い 3x3 の角丸四角 */
+            float r = 70 - 30 * t, g = 120 - 50 * t, b = 235 - 45 * t; 
+            float w = 0;                                               
             for (int cy = 0; cy < 3; cy++)
                 for (int cx = 0; cx < 3; cx++)
                 {
@@ -812,9 +759,9 @@ static HICON MakeAppIcon(void)
     return h;
 }
 
-/* ------------------------------------------------------------------ */
-/* 設定の読み書き・反映                                                   */
-/* ------------------------------------------------------------------ */
+
+
+
 static void LoadSettings(void)
 {
     g_dockOn = GetPrivateProfileIntW(L"PromDock", L"dock", 1, g_ini) != 0;
@@ -842,11 +789,11 @@ static void SaveSettings(void)
     WritePrivateProfileStringW(L"PromDock", L"theme", b, g_ini);
 }
 
-/* 初回設定の「開始」: すべてを確定して反映する */
+
 static void ApplyAll(void)
 {
     SaveSettings();
-    Dock_SetEnabled(g_dockOn); /* 起動前(初回設定中)は何もしない */
+    Dock_SetEnabled(g_dockOn); 
     Launcher_SetStyle(g_lnStyle, g_lnEdge);
     Launcher_SetDesign(g_lnDesign);
     Launcher_SetEnabled(g_lnOn);
@@ -859,7 +806,7 @@ int Settings_LauncherStyle(void) { return g_lnStyle; }
 int Settings_LauncherEdge(void) { return g_lnEdge; }
 int Settings_LauncherDesign(void) { return g_lnDesign; }
 
-/* ---- Windows 起動時の自動実行 (HKCU\...\Run) ---- */
+
 #define RUNKEY L"Software\\Microsoft\\Windows\\CurrentVersion\\Run"
 static BOOL AutoStartGet(void)
 {
@@ -892,7 +839,7 @@ static void AutoStartSet(BOOL on)
     RegCloseKey(k);
 }
 
-/* ---- テーマ ---- */
+
 static BOOL SystemIsDark(void)
 {
     HKEY k;
@@ -931,9 +878,9 @@ static void Notice(const wchar_t *s, BOOL warn)
     }
 }
 
-/* ------------------------------------------------------------------ */
-/* 描画プリミティブ (アンチエイリアス付きの角丸四角・円・線)                  */
-/* ------------------------------------------------------------------ */
+
+
+
 static uint32_t Mix(uint32_t a, uint32_t b, float t)
 {
     t = Clampf(t, 0, 1);
@@ -956,7 +903,7 @@ static void PutPx(int x, int y, uint32_t c, float a)
     *p = Mix(*p, c, a);
 }
 
-/* デバイス座標 (float) の角丸四角 */
+
 static void FillRRd(float L, float T, float R, float B, float rad, uint32_t c, float alpha)
 {
     int x0 = (int)floorf(L) - 1, x1 = (int)ceilf(R) + 1, y0 = (int)floorf(T) - 1, y1 = (int)ceilf(B) + 1;
@@ -973,7 +920,7 @@ static void FillRRd(float L, float T, float R, float B, float rad, uint32_t c, f
         for (int x = x0; x < x1; x++)
         {
             float px = x + 0.5f, py = y + 0.5f;
-            /* 内側は計算を省く (十字形の領域は完全に塗られている) */
+            
             if ((px >= L + rr && px <= R - rr && py >= T + 1 && py <= B - 1) ||
                 (py >= T + rr && py <= B - rr && px >= L + 1 && px <= R - 1))
                 PutPx(x, y, c, alpha);
@@ -982,7 +929,7 @@ static void FillRRd(float L, float T, float R, float B, float rad, uint32_t c, f
         }
 }
 
-/* 内側に太さ t の枠線 */
+
 static void StrokeRRd(float L, float T, float R, float B, float rad, float t, uint32_t c, float alpha)
 {
     int x0 = (int)floorf(L) - 1, x1 = (int)ceilf(R) + 1, y0 = (int)floorf(T) - 1, y1 = (int)ceilf(B) + 1;
@@ -1002,7 +949,7 @@ static void StrokeRRd(float L, float T, float R, float B, float rad, float t, ui
             float qx = x + 0.5f, qy = y + 0.5f;
             if ((qx >= L + rr && qx <= R - rr && qy >= T + t + 1 && qy <= B - t - 1) ||
                 (qy >= T + rr && qy <= B - rr && qx >= L + t + 1 && qx <= R - t - 1))
-                continue; /* 枠線から十分内側 */
+                continue; 
             float o = RRectCov(x + 0.5f, y + 0.5f, L, T, R, B, rad);
             if (o <= 0)
                 continue;
@@ -1011,8 +958,8 @@ static void StrokeRRd(float L, float T, float R, float B, float rad, float t, ui
         }
 }
 
-/* 太さ th の線 (両端は丸) */
-static BOOL g_sqCollect; /* 検索の索引づくり中は、何も描かない */
+
+static BOOL g_sqCollect; 
 static void LineD(float ax, float ay, float bx, float by, float th, uint32_t c, float alpha)
 {
     if (g_sqCollect)
@@ -1032,7 +979,7 @@ static void LineD(float ax, float ay, float bx, float by, float th, uint32_t c, 
         }
 }
 
-/* 論理座標のラッパー */
+
 static void RR(int x, int y, int w, int h, int rad, uint32_t c, float a)
 {
     FillRRd(F(x), FY(y), F(x + w), FY(y + h), F(rad), c, a);
@@ -1070,9 +1017,9 @@ static void Txt(const wchar_t *s, int x, int y, int w, int h, HFONT f, uint32_t 
 #define FL_R (DT_RIGHT | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX)
 #define FL_W (DT_LEFT | DT_WORDBREAK | DT_NOPREFIX)
 
-/* ------------------------------------------------------------------ */
-/* ヒットテスト / フォーカス / ホバー                                       */
-/* ------------------------------------------------------------------ */
+
+
+
 static BOOL IsHover(int id, int arg) { return g_hoverId == id && g_hoverArg == arg; }
 static BOOL IsFocus(int id, int arg) { return g_kbd && g_focusId == id && g_focusArg == arg; }
 
@@ -1109,10 +1056,10 @@ static Hit *HitAt(int px, int py)
     return NULL;
 }
 
-/* ------------------------------------------------------------------ */
-/* 部品                                                                  */
-/* ------------------------------------------------------------------ */
-static BOOL g_inContent; /* 描画中の部品がスクロール領域内か */
+
+
+
+static BOOL g_inContent; 
 
 static float AnimVal(int id, float target)
 {
@@ -1139,7 +1086,7 @@ static void Toggle(int id, int x, int y, BOOL on, BOOL en)
     AddHit(x, y, 44, 24, id, 0, en, g_inContent, 12);
 }
 
-/* arg つきのトグル (同じ ID を並べる一覧用)。アニメーションは arg ごとに別のスロットを使う */
+
 static void ToggleA(int id, int arg, int x, int y, BOOL on, BOOL en)
 {
     float t = AnimVal(W_COUNT + 8 + ClampInt(arg, 0, 31), on ? 1.0f : 0.0f);
@@ -1174,7 +1121,7 @@ static void Segmented(int id, int x, int y, int w, const wchar_t *const *labels,
 
 static void Button(int id, int arg, int x, int y, int w, int h, const wchar_t *label, int style, BOOL en)
 {
-    /* style 0:通常 1:主要(アクセント) 2:注意(赤文字) */
+    
     float a = en ? 1.0f : 0.45f;
     BOOL hv = IsHover(id, arg) && en;
     uint32_t fill, tx;
@@ -1233,7 +1180,7 @@ static void Stepper(int id, int x, int y, const wchar_t *text, BOOL en, BOOL can
     StepperA(id, 0, x, y, text, en, canMinus, canPlus);
 }
 
-/* スライダー: 値の表示 + 左のトラック。範囲は SliderRange() で決まる */
+
 static void SliderRange(int id, int *mn, int *mx, int *step)
 {
     switch (id)
@@ -1301,7 +1248,7 @@ static void SliderRange(int id, int *mn, int *mx, int *step)
     case W_SL_CALOPA:
         *mn = 30, *mx = 100, *step = 5;
         break;
-    default: /* W_SL_OPACITY */
+    default: 
         *mn = 30, *mx = 100, *step = 5;
         break;
     }
@@ -1330,12 +1277,12 @@ static void Slider(int id, int x, int y, int w, int value, const wchar_t *label,
     }
 }
 
-/* ------------------------------------------------------------------ */
-/* ページ共通の部品 (セクション / カード / 行)                              */
-/* ------------------------------------------------------------------ */
-/* ------------------------------------------------------------------ */
-/* 設定の検索: 各ページの見出し・行 (Section / RowText) を、描画の空打ちで集める       */
-/* ------------------------------------------------------------------ */
+
+
+
+
+
+
 #define SQ_MAX 1200
 #define SQ_RES 48
 #define SQ_ROW_PITCH 52
@@ -1343,9 +1290,9 @@ static void Slider(int id, int x, int y, int w, int value, const wchar_t *label,
 typedef struct
 {
     short page;
-    int y, rh; /* 行の上端 (論理) と高さ。rh<0:ページ自体 / rh=0:見出し */
+    int y, rh; 
     wchar_t title[56], desc[80], sec[40];
-    wchar_t ft[56], fd[80], fs[40]; /* 検索用に正規化したもの */
+    wchar_t ft[56], fd[80], fs[40]; 
 } SqEntry;
 static SqEntry g_sq[SQ_MAX];
 static int g_sqN, g_sqPage;
@@ -1356,11 +1303,11 @@ static int g_sqContentH[PAGE_COUNT];
 static wchar_t g_sqQ[64];
 static int g_sqLen, g_sqCaret;
 static int g_sqRes[SQ_RES], g_sqResN, g_sqCur, g_sqTop;
-static int g_sqCaretX, g_sqCaretY; /* 変換中の文字の窓を出す位置 (クライアント座標 px) */
+static int g_sqCaretX, g_sqCaretY; 
 static int g_flashPage = -1, g_flashY;
 static DWORD g_flashTick;
 
-/* 全角英数→半角、大文字→小文字、カタカナ→ひらがな */
+
 static wchar_t SqFoldCh(wchar_t c)
 {
     if (c >= 0xFF01 && c <= 0xFF5E)
@@ -1396,7 +1343,7 @@ static void SqAdd(const wchar_t *title, const wchar_t *desc, const wchar_t *sec,
     SqFold(e->desc, e->fd, 80);
     SqFold(e->sec, e->fs, 40);
 }
-/* 光らせる強さ 0..1 (行へ飛んだ直後だけ、ふわっと2回脈打って消える) */
+
 static float SqFlashAlpha(void)
 {
     if (g_flashPage < 0)
@@ -1412,7 +1359,7 @@ static float SqFlashAlpha(void)
     return fade * (0.35f + 0.65f * pulse);
 }
 
-static int g_y; /* コンテンツのカーソル (論理) */
+static int g_y; 
 static int g_cardTop, g_cardH;
 
 static void Section(const wchar_t *t)
@@ -1444,7 +1391,7 @@ static void CardBegin(int h)
 }
 static void CardEnd(void) { g_y = g_cardTop + g_cardH + 22; }
 
-/* 行 i の左側 (タイトル + 説明)。reserve は右側の部品が使う幅 */
+
 static void RowText(int i, int rh, const wchar_t *title, const wchar_t *desc, int reserve, BOOL en)
 {
     int top = g_cardTop + i * rh;
@@ -1480,9 +1427,9 @@ static void Hint(const wchar_t *t)
     g_y += 40;
 }
 
-/* ------------------------------------------------------------------ */
-/* ページの中身                                                          */
-/* ------------------------------------------------------------------ */
+
+
+
 static void VkName(int vk, wchar_t *out, int cch)
 {
     if (vk >= VK_F1 && vk <= VK_F24)
@@ -1827,7 +1774,7 @@ static void PageSearch(void)
         if (i > 0)
             RR(CX + 18, top, CW - 36, 1, 0, g_pal->sep, 1.0f);
         RR(CX + 18, top + 12, 28, 28, 8, g_pal->accent, g_dark ? 0.28f : 0.14f);
-        /* 虫眼鏡 */
+        
         float mx = CX + 30.5f, my = (float)(top + 25.0f);
         Dot(mx, my, 5.2f, g_pal->accent, 1.0f);
         Dot(mx, my, 3.4f, Mix(g_pal->card, g_pal->accent, g_dark ? 0.28f : 0.14f), 1.0f);
@@ -1849,7 +1796,7 @@ static void PageSearch(void)
     CardEnd();
 }
 
-/* 額縁に山と太陽の小さな絵 (サイドバーと一覧で使う) */
+
 static void PicGlyph(float cx, float cy, uint32_t c)
 {
     RRs((int)(cx - 9), (int)(cy - 8), 18, 16, 3, 1.6f, c, 1.0f);
@@ -1896,7 +1843,7 @@ static void PagePhoto(void)
         RR(CX + 18, top + 16, 28, 28, 8, g_pal->accent, g_dark ? 0.28f : 0.14f);
         PicGlyph(CX + 32.0f, top + 30.0f, g_pal->accent);
 
-        int sx = RightX(72) - 12 - 148; /* 大きさの [-] [px] [+] */
+        int sx = RightX(72) - 12 - 148; 
         int tw = sx - 12 - (CX + 58);
         Txt(nm, CX + 58, top + 8, tw, 24, g_fBody, g_pal->text, FL_L);
         Txt(info, CX + 58, top + 31, tw, 20, g_fSmall, g_pal->sub, FL_L);
@@ -1922,7 +1869,7 @@ static void PagePhoto(void)
     Hint(L"デスクトップの画像を右クリックすると、大きさの変更や削除もできます。画像は他のウィンドウの後ろ (デスクトップの上) に表示されます。");
 }
 
-/* 時計のアイコン (文字盤 + 針)。bg は文字盤の中を抜くための背景色 */
+
 static void ClockGlyph(float cx, float cy, uint32_t c, uint32_t bg)
 {
     Dot(cx, cy, 9.0f, c, 1.0f);
@@ -1994,7 +1941,7 @@ static void PageClock(void)
     Hint(L"デスクトップの時計を右クリックしても、デザインの変更や非表示ができます。");
 }
 
-/* システムモニタのアイコン (棒グラフ) */
+
 static void SysMonGlyph(float cx, float cy, uint32_t c, uint32_t bg)
 {
     (void)bg;
@@ -2084,7 +2031,7 @@ static void PageSysMon(void)
     Hint(L"最後の1項目は消せません。デスクトップのモニタを右クリックしても、設定を変えられます。");
 }
 
-/* メモのアイコン (付箋に3本の線) */
+
 static void MemoGlyph(float cx, float cy, uint32_t c, uint32_t bg)
 {
     (void)bg;
@@ -2164,7 +2111,7 @@ static void PageMemo(void)
     Hint(L"デスクトップのメモをダブルクリックすると書き込めます (外をクリックするか Esc で終わります)。メモを右クリックしても、色や大きさを変えられます。");
 }
 
-/* ビューのアイコン (タイトルバー付きの枠 + 3つの点) */
+
 static void ViewGlyph(float cx, float cy, uint32_t c, uint32_t bg)
 {
     (void)bg;
@@ -2234,14 +2181,14 @@ static void PageViewfolder(void)
     Hint(L"ビューはタイトルバーのドラッグで移動、右下の角で大きさを変えられます。ダブルクリックで巻き上げ、右クリックで名前の変更やビューごとのデザイン変更ができます。削除してもファイル自体は消えません。");
 }
 
-/* 天気のアイコン (太陽 + 雲)。bg は雲の縁を抜くための背景色 */
+
 static void WeatherGlyph(float cx, float cy, uint32_t c, uint32_t bg)
 {
     Dot(cx - 4.5f, cy - 4.5f, 3.6f, c, 1.0f);
     Ln(cx - 4.5f, cy - 10.5f, cx - 4.5f, cy - 8.8f, 1.5f, c, 1.0f);
     Ln(cx - 10.5f, cy - 4.5f, cx - 8.8f, cy - 4.5f, 1.5f, c, 1.0f);
     Ln(cx - 8.8f, cy - 8.8f, cx - 7.6f, cy - 7.6f, 1.5f, c, 1.0f);
-    Dot(cx + 1.0f, cy + 1.0f, 6.0f, bg, 1.0f); /* 雲の縁 (太陽を少し隠す) */
+    Dot(cx + 1.0f, cy + 1.0f, 6.0f, bg, 1.0f); 
     Dot(cx - 1.5f, cy + 3.0f, 4.0f, c, 1.0f);
     Dot(cx + 2.5f, cy + 0.5f, 5.0f, c, 1.0f);
     Dot(cx + 7.0f, cy + 3.5f, 3.4f, c, 1.0f);
@@ -2339,14 +2286,14 @@ static void PageWeather(void)
     Hint(L"天気は Open-Meteo (open-meteo.com) からインターネット経由で取得し、30分ごとに更新します。デスクトップの天気を右クリックしても、デザイン・場所・単位を変えられます。");
 }
 
-/* 通貨のアイコン (コイン + ¥ 風の縦棒) */
+
 static void CurrencyGlyph(float cx, float cy, uint32_t c, uint32_t bg)
 {
     Dot(cx, cy, 9.5f, c, 1.0f);
     Dot(cx, cy, 7.9f, bg, 1.0f);
-    Ln(cx - 3.6f, cy - 4.6f, cx, cy + 0.4f, 1.7f, c, 1.0f); /* Y の腕 */
+    Ln(cx - 3.6f, cy - 4.6f, cx, cy + 0.4f, 1.7f, c, 1.0f); 
     Ln(cx + 3.6f, cy - 4.6f, cx, cy + 0.4f, 1.7f, c, 1.0f);
-    Ln(cx, cy + 0.4f, cx, cy + 5.2f, 1.7f, c, 1.0f); /* Y の軸 */
+    Ln(cx, cy + 0.4f, cx, cy + 5.2f, 1.7f, c, 1.0f); 
     Ln(cx - 3.4f, cy + 1.2f, cx + 3.4f, cy + 1.2f, 1.4f, c, 1.0f);
     Ln(cx - 3.4f, cy + 3.4f, cx + 3.4f, cy + 3.4f, 1.4f, c, 1.0f);
 }
@@ -2354,7 +2301,7 @@ static void CurrencyGlyph(float cx, float cy, uint32_t c, uint32_t bg)
 static void PageCurrency(void)
 {
     BOOL master = Currency_Enabled();
-    BOOL on = master && Currency_WidgetOn(); /* 編集中のウィジェットが表示されているか */
+    BOOL on = master && Currency_WidgetOn(); 
     int var = Currency_GetVariant();
     int nw = Currency_WidgetCount(), sel = Currency_GetSelected();
     Section(L"通貨レート");
@@ -2407,7 +2354,7 @@ static void PageCurrency(void)
 
         RowText(1, RH, L"このデザインの表示内容", vd[ClampInt(var, 0, 7)], 0, on);
 
-        BOOL themed = var <= 5; /* 細字・ボードは背景なし */
+        BOOL themed = var <= 5; 
         static const wchar_t *const th[4] = {L"スタンダード", L"ネオン", L"オーロラ", L"ノワール"};
         RowText(2, RH, L"テーマ (背景の配色)", themed ? L"背景があるデザインに適用されます" : L"このデザインは背景がないため、テーマは使いません", 400, on);
         Segmented(W_SEG_CCTHEME, RightX(390), RowTop(2, RH) + (RH - 34) / 2, 390, th, 4, Currency_GetTheme(), on && themed);
@@ -2505,7 +2452,7 @@ static void PageCurrency(void)
     Hint(L"レートは CoinGecko (coingecko.com) から、5年・全期間のチャートは CryptoCompare から、インターネット経由で取得します (価格は5分ごとに更新。1か月以上のチャートは古くなったときだけ取り直します) (無料枠の制限があるため、手動更新は15秒に1回まで)。表示は情報提供のみで、投資の助言ではありません。デスクトップのレートを右クリックしても設定を変えられます。");
 }
 
-/* 株価のアイコン (右肩上がりの折れ線) */
+
 static void StockGlyph(float cx, float cy, uint32_t c)
 {
     Ln(cx - 8, cy - 7, cx - 8, cy + 7, 1.6f, c, 1.0f);
@@ -2518,7 +2465,7 @@ static void StockGlyph(float cx, float cy, uint32_t c)
 static void PageStock(void)
 {
     BOOL master = Stock_Enabled();
-    BOOL on = master && Stock_WidgetOn(); /* 編集中のウィジェットが表示されているか */
+    BOOL on = master && Stock_WidgetOn(); 
     int var = Stock_GetVariant();
     int nw = Stock_WidgetCount(), sel = Stock_GetSelected();
     Section(L"株価");
@@ -2571,7 +2518,7 @@ static void PageStock(void)
 
         RowText(1, RH, L"このデザインの表示内容", vd[ClampInt(var, 0, 7)], 0, on);
 
-        BOOL themed = var <= 5; /* 細字・ボードは背景なし */
+        BOOL themed = var <= 5; 
         static const wchar_t *const th[4] = {L"スタンダード", L"ネオン", L"オーロラ", L"ノワール"};
         RowText(2, RH, L"テーマ (背景の配色)", themed ? L"背景があるデザインに適用されます" : L"このデザインは背景がないため、テーマは使いません", 400, on);
         Segmented(W_SEG_STTHEME, RightX(390), RowTop(2, RH) + (RH - 34) / 2, 390, th, 4, Stock_GetTheme(), on && themed);
@@ -2665,7 +2612,7 @@ static void PageStock(void)
     Hint(L"株価は Yahoo Finance からインターネット経由で取得し、5分ごとに更新します (手動更新は15秒に1回まで)。公式の API ではないため取得できなくなることがあり、遅れのある値の場合もあります。価格は各銘柄の取引通貨で表示します。情報提供のみで、投資の助言ではありません。");
 }
 
-/* 壁紙のアイコン (モニター + 波) */
+
 static void WallpaperGlyph(float cx, float cy, uint32_t c, uint32_t bg)
 {
     Dot(cx, cy - 1.0f, 9.0f, c, 1.0f);
@@ -2718,7 +2665,7 @@ static void PageWallpaper(void)
     Hint(L"フルスクリーンのゲーム・動画・プレゼンが前面にあるときは、自動で一時停止します。オフにすると元の壁紙に戻ります。");
 }
 
-/* ニュースのアイコン (新聞: 角丸の面 + 文字の行) */
+
 static void NewsGlyph(float cx, float cy, uint32_t c, uint32_t bg)
 {
     FillRRd(F(0) + (cx - 9) * g_dpi, FY(0) + (cy - 7) * g_dpi, (cx + 9) * g_dpi, FY(0) + (cy + 7) * g_dpi, 2.5f * g_dpi,
@@ -2809,7 +2756,7 @@ static void PageNews(void)
     Hint(L"ニュースは各配信元の RSS からインターネット経由で取得し、15分ごとに更新します。好きな RSS を足すには、exe と同じフォルダの news.ini の custom_url に https の URL を書いて、アプリを再起動してください (一覧の最後に出ます)。");
 }
 
-/* カレンダーのアイコン (角丸の面 + 上の綴じ具 + 日付のドット) */
+
 static void CalendarGlyph(float cx, float cy, uint32_t c, uint32_t bg)
 {
     FillRRd(F(0) + (cx - 9) * g_dpi, FY(0) + (cy - 8) * g_dpi, (cx + 9) * g_dpi, FY(0) + (cy + 8) * g_dpi, 2.5f * g_dpi,
@@ -2894,9 +2841,9 @@ static void PageCalendar(void)
     Hint(L"日付をダブルクリック (または右クリック →「メモ・色を編集」) すると、その日に色とメモを付けられます。メモのある日には小さな点が付き、マウスを重ねるとメモが表示されます。色・メモは exe と同じフォルダの calendar_notes.txt、そのほかの設定は calendar.ini に保存されます。祝日は内蔵の計算で表示するので、インターネット接続は不要です。");
 }
 
-/* ------------------------------------------------------------------ */
-/* サイドバー / ヘッダー / フッター / 全体                                  */
-/* ------------------------------------------------------------------ */
+
+
+
 static const wchar_t *const kNavName[PAGE_COUNT] = {L"全般", L"ドック", L"ランチャー", L"検索バー", L"画像・GIF追加", L"時計", L"天気", L"壁紙（試験的）", L"システムモニタ", L"メモ", L"ビュー", L"通貨", L"ニュース", L"カレンダー", L"株価"};
 static const wchar_t *const kPageSub[PAGE_COUNT] = {
     L"使う機能の切り替えと、アプリ全体の設定です。",
@@ -2919,7 +2866,7 @@ static void NavIcon(int page, float cx, float cy, uint32_t c, uint32_t bg)
 {
     switch (page)
     {
-    case PAGE_GENERAL: /* スライダー3本 */
+    case PAGE_GENERAL: 
         for (int i = 0; i < 3; i++)
         {
             float y = cy - 6 + i * 6;
@@ -2927,14 +2874,14 @@ static void NavIcon(int page, float cx, float cy, uint32_t c, uint32_t bg)
             Dot(cx + (i == 1 ? 3.0f : (i == 0 ? -3.0f : 1.0f)), y, 2.6f, c, 1.0f);
         }
         break;
-    case PAGE_DOCK: /* 下にバー + 3つの四角 */
+    case PAGE_DOCK: 
         FillRRd(F(0) + (cx - 9) * g_dpi, FY(0) + (cy + 2) * g_dpi, (cx + 9) * g_dpi, FY(0) + (cy + 8) * g_dpi,
                 3 * g_dpi, c, 1.0f);
         for (int i = 0; i < 3; i++)
             FillRRd((cx - 7 + i * 5.6f) * g_dpi, FY(0) + (cy - 7) * g_dpi, (cx - 7 + i * 5.6f + 4) * g_dpi,
                     FY(0) + (cy - 3) * g_dpi, 1.2f * g_dpi, c, 1.0f);
         break;
-    case PAGE_LAUNCHER: /* 3x3 */
+    case PAGE_LAUNCHER: 
         for (int j = 0; j < 3; j++)
             for (int i = 0; i < 3; i++)
                 FillRRd((cx - 8 + i * 6.0f) * g_dpi, FY(0) + (cy - 8 + j * 6.0f) * g_dpi,
@@ -2974,7 +2921,7 @@ static void NavIcon(int page, float cx, float cy, uint32_t c, uint32_t bg)
     case PAGE_CALENDAR:
         CalendarGlyph(cx, cy, c, bg);
         break;
-    default: /* 虫眼鏡 */
+    default: 
         Dot(cx - 2, cy - 2, 6.2f, c, 1.0f);
         Dot(cx - 2, cy - 2, 4.4f, bg, 1.0f);
         Ln(cx + 2.6f, cy + 2.6f, cx + 8, cy + 8, 2.0f, c, 1.0f);
@@ -3034,7 +2981,7 @@ static void DrawPageBody(int p)
     }
 }
 
-/* すべてのページを「描かずに」なぞって、検索用の索引をつくる */
+
 static void SqBuild(void)
 {
     RECT sc = g_clip;
@@ -3066,7 +3013,7 @@ static void SqBuild(void)
     g_inContent = sic;
 }
 
-/* 入力された言葉(スペース区切りは AND)で索引をしぼり、点数順に並べる */
+
 static void SqSearch(void)
 {
     g_sqResN = 0;
@@ -3113,7 +3060,7 @@ static void SqSearch(void)
         if (!ok)
             continue;
         if (e->rh < 0)
-            sc += 2; /* ページそのものは少し上に */
+            sc += 2; 
         int pos = g_sqResN;
         while (pos > 0 && score[pos - 1] < sc)
             pos--;
@@ -3132,7 +3079,7 @@ static void SqSearch(void)
     }
 }
 
-/* n 番目の項目がサイドバーの見える範囲に入るよう、スクロールの行き先を決める */
+
 static void NavReveal(int n)
 {
     int t = n * NAV_PITCH, b = t + NAV_H, viewH = NAV_VIEW_H;
@@ -3144,7 +3091,7 @@ static void NavReveal(int n)
     g_navTop = ClampInt(g_navTop, 0, maxScr);
 }
 
-/* 検索結果の cur 番目が見えるようにする */
+
 static void SqRevealRes(void)
 {
     int viewH = NAV_VIEW_H, total = g_sqResN * SQ_ROW_PITCH - (SQ_ROW_PITCH - SQ_ROW_H);
@@ -3157,14 +3104,14 @@ static void SqRevealRes(void)
     g_sqTop = ClampInt(g_sqTop, 0, maxScr);
 }
 
-/* 項目の上下の端を、サイドバーの背景色へ溶かす (スクロールできる側だけ) */
+
 static void NavFade(int y, int dir)
 {
     for (int k = 0; k < 14; k++)
         RR(0, dir > 0 ? y + k : y - k, SIDE_W - 1, 1, 0, g_pal->side, 1.0f - k / 14.0f);
 }
 
-/* 端のぼかしと、右の細いスクロール位置バー */
+
 static void NavScrollDeco(float sc, int maxScr, int viewH, int total, int listT, int listB)
 {
     if (maxScr <= 0)
@@ -3178,7 +3125,7 @@ static void NavScrollDeco(float sc, int maxScr, int viewH, int total, int listT,
     FillRRd(F(SIDE_W - 8), ty * g_dpi, F(SIDE_W - 5), (ty + th) * g_dpi, 1.5f * g_dpi, g_pal->sub, 0.45f);
 }
 
-/* 検索欄 */
+
 static void DrawSearchField(void)
 {
     int x = 14, y = SQ_TOP, w = SIDE_W - 28, h = 32;
@@ -3190,7 +3137,7 @@ static void DrawSearchField(void)
     else
         RRs(x, y, w, h, 10, 1.0f, g_pal->border, 1.0f);
 
-    /* 虫眼鏡 */
+    
     float mx = (float)(x + 18), my = y + h * 0.5f;
     uint32_t ic = g_sqFocus ? g_pal->accent : g_pal->sub;
     Dot(mx - 1.5f, my - 1.5f, 5.2f, ic, 1.0f);
@@ -3202,7 +3149,7 @@ static void DrawSearchField(void)
     SelectObject(g_mem, g_fBody);
     if (g_sqCaret > 0)
         GetTextExtentPoint32W(g_mem, g_sqQ, g_sqCaret, &a);
-    int offDev = a.cx > S(tw) ? a.cx - S(tw) : 0; /* 長いときは、キャレットが見えるよう左へ送る */
+    int offDev = a.cx > S(tw) ? a.cx - S(tw) : 0; 
     RECT keep = g_clip;
     if (g_clip.left < S(tx))
         g_clip.left = S(tx);
@@ -3220,7 +3167,7 @@ static void DrawSearchField(void)
 
     AddHit(x, y, g_sqLen > 0 ? w - 32 : w, h, W_SQFIELD, 0, TRUE, FALSE, 10);
     if (g_sqLen > 0)
-    { /* ✕ (入力を消す) */
+    { 
         float cx = (float)(x + w - 18);
         BOOL ch = IsHover(W_SQCLEAR, 0);
         Dot(cx, my, 8.0f, g_pal->sub, ch ? 0.5f : 0.28f);
@@ -3230,7 +3177,7 @@ static void DrawSearchField(void)
     }
 }
 
-/* 検索結果の一覧 (項目の一覧の代わりに出す) */
+
 static void DrawSearchResults(int listT, int listB, int viewH, uint32_t selBg)
 {
     int x = 14, w = SIDE_W - 28, h = SQ_ROW_H;
@@ -3294,12 +3241,12 @@ static void DrawSidebar(void)
     FillRRd(0, 0, F(SIDE_W), (float)g_ph, 0, g_pal->side, 1.0f);
     RR(SIDE_W - 1, 0, 1, WIN_H, 0, g_pal->border, 0.8f);
 
-    /* いちばん上: アプリ名 + 小さな「設定」(ロゴのマークは表示しない) */
+    
     Txt(L"PromDock", 24, 12, SIDE_W - 48, 30, g_fApp, g_pal->text, FL_L);
     Txt(L"設定", 24, 14, SIDE_W - 48, 26, g_fSmall, g_pal->sub, FL_R);
     DrawSearchField();
 
-    /* ページが切り替わったときだけ、選んだ項目が見える位置へ送る (ホイールでの移動は邪魔しない) */
+    
     int viewH = NAV_VIEW_H, total = NAV_TOTAL;
     int maxScr = total > viewH ? total - viewH : 0;
     if (g_page != g_navSeen)
@@ -3311,7 +3258,7 @@ static void DrawSidebar(void)
     float sc = Clampf(AnimVal(NAV_SCR_ANIM, (float)g_navTop), 0.0f, (float)maxScr);
     int scI = (int)(sc + 0.5f);
 
-    /* 項目を並べる領域 (はみ出した項目はここで切る) */
+    
     int listT = NAV_TOP - 6, listB = NAV_TOP + viewH;
     if (g_clip.top < S(listT))
         g_clip.top = S(listT);
@@ -3326,7 +3273,7 @@ static void DrawSidebar(void)
         return;
     }
 
-    /* 選択ハイライト: 項目の間をなめらかにスライドする淡いアクセント色のピル + 左のインジケーター */
+    
     float pos = AnimVal(NAV_ANIM + PAGE_COUNT, (float)g_page);
     {
         float py = (float)NAV_TOP + pos * NAV_PITCH - (float)scI;
@@ -3342,18 +3289,18 @@ static void DrawSidebar(void)
             continue;
         BOOL sel = i == g_page;
         float hv = AnimVal(NAV_ANIM + i, IsHover(W_NAV, i) ? 1.0f : 0.0f);
-        float sa = Clampf(1.0f - fabsf(pos - (float)i), 0.0f, 1.0f); /* ハイライトがどれだけ重なっているか */
+        float sa = Clampf(1.0f - fabsf(pos - (float)i), 0.0f, 1.0f); 
         float ha = hv * (1.0f - sa);
         uint32_t base = Mix(g_pal->side, g_pal->fieldHover, 0.75f * ha);
-        uint32_t bg = Mix(base, selBg, sa); /* アイコンの抜き色に使う、いまの背景色 */
+        uint32_t bg = Mix(base, selBg, sa); 
         if (ha > 0.01f)
             RR(x, y, w, h, 10, g_pal->fieldHover, 0.75f * ha);
-        int nx = (int)(2.0f * ha + 0.5f); /* ホバー時にほんの少し右へ寄る */
+        int nx = (int)(2.0f * ha + 0.5f); 
         float act = hv > sa ? hv : sa;
         NavIcon(i, (float)(x + 30 + nx), (float)y + NAV_H * 0.5f, Mix(g_pal->sub, g_pal->accent, sa), bg);
         Txt(kNavName[i], x + 54 + nx, y, w - 60 - nx, h, sel ? g_fSec : g_fBody,
             Mix(g_pal->sub, g_pal->text, 0.62f + 0.38f * act), FL_L);
-        /* 当たり判定は、見えている部分だけ */
+        
         int hy = y < NAV_TOP ? NAV_TOP : y, hb = y + h > listB ? listB : y + h;
         if (hb - hy >= 10)
             AddHit(x, hy, w, hb - hy, W_NAV, i, TRUE, FALSE, 10);
@@ -3397,7 +3344,7 @@ static void DrawFooter(void)
         Button(W_BTN_OK, 0, WIN_W - 36 - 112, y + (FOOT_H - 38) / 2, 112, 38, L"閉じる", 1, TRUE);
 }
 
-static float g_scrollShown; /* いま画面に出ているスクロール位置 (g_scroll[] は行き先) */
+static float g_scrollShown; 
 
 static void DrawScrollbar(int vh)
 {
@@ -3414,7 +3361,7 @@ static void DrawScrollbar(int vh)
 static void DrawAll(void)
 {
     g_nhit = 0;
-    /* 背景 */
+    
     g_clip.left = 0;
     g_clip.top = 0;
     g_clip.right = g_pw;
@@ -3431,7 +3378,7 @@ static void DrawAll(void)
     g_scrollShown = AnimVal(SCROLL_ANIM + g_page, (float)g_scroll[g_page]);
     g_scrollShown = Clampf(g_scrollShown, 0.0f, (float)maxScroll);
 
-    /* コンテンツ (スクロール領域) */
+    
     g_clip.left = S(SIDE_W);
     g_clip.top = S(HEAD_H);
     g_clip.right = g_pw;
@@ -3443,7 +3390,7 @@ static void DrawAll(void)
     g_contentH = g_y + 8;
     g_inContent = FALSE;
 
-    /* 固定部分 */
+    
     g_clip.left = 0;
     g_clip.top = 0;
     g_clip.right = g_pw;
@@ -3454,16 +3401,16 @@ static void DrawAll(void)
     DrawSidebar();
 }
 
-/* ------------------------------------------------------------------ */
-/* 操作                                                                  */
-/* ------------------------------------------------------------------ */
+
+
+
 static void Redraw(void)
 {
     if (g_set)
         InvalidateRect(g_set, NULL, FALSE);
 }
 
-/* ---- 検索欄の入力 ---- */
+
 static void SqChanged(void)
 {
     g_sqCur = 0;
@@ -3471,7 +3418,7 @@ static void SqChanged(void)
     if (g_sqLen == 0)
     {
         g_sqResN = 0;
-        g_sqDirty = TRUE; /* 次に検索するときは、索引をつくり直す */
+        g_sqDirty = TRUE; 
     }
     else
     {
@@ -3528,7 +3475,7 @@ static void SqPaste(HWND hwnd)
     }
     CloseClipboard();
 }
-/* 検索結果へ移動: ページを開き、その行までスクロールして、行を光らせる */
+
 static void SqGo(int e)
 {
     if (e < 0 || e >= g_sqN)
@@ -3540,7 +3487,7 @@ static void SqGo(int e)
         g_page = p;
         g_focusId = W_NONE;
     }
-    g_contentH = g_sqContentH[p]; /* 描く前でも、行き先を正しく丸められるように */
+    g_contentH = g_sqContentH[p]; 
     int vh = WIN_H - FOOT_H - HEAD_H, mx = g_contentH - vh;
     g_scroll[p] = ClampInt(q->y - 16, 0, mx < 0 ? 0 : mx);
     if (q->rh >= 0)
@@ -3568,7 +3515,7 @@ static void SetPage(int p)
     Redraw();
 }
 
-/* ドック/ランチャーの有効・無効 (両方無効でもよい。その場合もタスクトレイから設定を開ける) */
+
 static void ToggleFeature(int which)
 {
     BOOL d = g_dockOn, l = g_lnOn;
@@ -3664,7 +3611,7 @@ static void SetSlider(int id, int value, BOOL commit)
         Calendar_SetOpacity(value);
         break;
     }
-    if (commit && id <= W_SL_OPACITY) /* ドックのスライダーだけ、ドックの設定を保存する */
+    if (commit && id <= W_SL_OPACITY) 
         Dock_SaveSettings();
     Redraw();
 }
@@ -3728,7 +3675,7 @@ static void SliderFromX(const Hit *h, int px, BOOL commit)
     SetSlider(h->id, mn + (int)(t * (mx - mn) + 0.5f), commit);
 }
 
-/* ランチャーのショートカットキーに選べるキー (単独で押せる、ふだん使わないキー) */
+
 static const int kHotkeys[] = {VK_F1, VK_F2, VK_F3, VK_F4, VK_F5, VK_F6, VK_F7,
                                VK_F8, VK_F9, VK_F10, VK_F11, VK_F12, VK_PAUSE, VK_SCROLL};
 #define N_HOTKEYS ((int)(sizeof(kHotkeys) / sizeof(kHotkeys[0])))
@@ -3769,7 +3716,7 @@ static void ShowDropdown(HWND hwnd, const Hit *h)
         for (int i = 0; i < n; i++)
         {
             if (i == 1 || i == 6)
-                AppendMenuW(m, MF_SEPARATOR, 0, NULL); /* 標準 / モダン5種 / ドックと同じ3種 */
+                AppendMenuW(m, MF_SEPARATOR, 0, NULL); 
             AppendMenuW(m, MF_STRING | (i == g_lnDesign ? MF_CHECKED : 0), (UINT_PTR)(i + 1), Launcher_DesignName(i));
         }
     }
@@ -4117,7 +4064,7 @@ static void Activate(HWND hwnd, const Hit *h)
         Redraw();
         break;
     case W_BTN_DEL:
-        SearchBar_Remove(h->arg); /* 内部で表示も更新される */
+        SearchBar_Remove(h->arg); 
         Redraw();
         break;
     case W_BTN_MOVE:
@@ -4149,7 +4096,7 @@ static void Activate(HWND hwnd, const Hit *h)
         break;
     }
     case W_BTN_PFDEL:
-        PhotoFrame_Remove(h->arg); /* 内部で表示も更新される */
+        PhotoFrame_Remove(h->arg); 
         Redraw();
         break;
     case W_TG_CLOCK:
@@ -4421,7 +4368,7 @@ static void Activate(HWND hwnd, const Hit *h)
         Redraw();
         break;
     case W_BTN_CCSEARCH:
-        EnableWindow(hwnd, FALSE); /* ダイアログの間は設定画面を触れないように */
+        EnableWindow(hwnd, FALSE); 
         Currency_SearchAdd(hwnd);
         EnableWindow(hwnd, TRUE);
         SetForegroundWindow(hwnd);
@@ -4482,7 +4429,7 @@ static void Activate(HWND hwnd, const Hit *h)
         Redraw();
         break;
     case W_BTN_STSEARCH:
-        EnableWindow(hwnd, FALSE); /* ダイアログの間は設定画面を触れないように */
+        EnableWindow(hwnd, FALSE); 
         Stock_SearchAdd(hwnd);
         EnableWindow(hwnd, TRUE);
         SetForegroundWindow(hwnd);
@@ -4512,12 +4459,12 @@ static void Activate(HWND hwnd, const Hit *h)
     }
 }
 
-/* Tab / Shift+Tab でフォーカスを移動 */
+
 static void FocusMove(int dir)
 {
     if (g_nhit <= 0)
         return;
-    /* サイドバーで、見えている範囲の先に項目があるときは、1つ送ってそこへ移る */
+    
     if (g_kbd && g_focusId == W_NAV)
     {
         int n = g_focusArg + dir;
@@ -4541,7 +4488,7 @@ static void FocusMove(int dir)
         {
             g_focusId = g_hit[i].id;
             g_focusArg = g_hit[i].arg;
-            /* スクロール領域内の部品は見える位置までスクロール */
+            
             if (g_hit[i].content)
             {
                 int top = (int)(g_hit[i].r.top / g_dpi), bot = (int)(g_hit[i].r.bottom / g_dpi);
@@ -4575,7 +4522,7 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     {
     case WM_CREATE:
     {
-        g_set = hwnd; /* ApplyTheme() でタイトルバーの色を変えるため、ここで先に入れておく */
+        g_set = hwnd; 
         RECT rc;
         GetClientRect(hwnd, &rc);
         g_pw = rc.right;
@@ -4636,7 +4583,7 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 float d = g_at[i] - g_av[i];
                 if (fabsf(d) > (i >= SCROLL_ANIM ? 0.4f : 0.003f))
                 {
-                    g_av[i] += d * (i >= SCROLL_ANIM ? 0.22f : 0.42f); /* スクロールはゆっくり減速 */
+                    g_av[i] += d * (i >= SCROLL_ANIM ? 0.22f : 0.42f); 
                     any = TRUE;
                 }
                 else
@@ -4744,7 +4691,7 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             g_dragSlider = FALSE;
             if (GetCapture() == hwnd)
                 ReleaseCapture();
-            SetSlider(g_dragId, SliderGet(g_dragId), TRUE); /* 確定して保存 */
+            SetSlider(g_dragId, SliderGet(g_dragId), TRUE); 
             g_pressId = W_NONE;
             return 0;
         }
@@ -4755,7 +4702,7 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         g_pressId = W_NONE;
         if (h && h->en && h->id == id && h->arg == arg)
         {
-            Hit copy = *h; /* Activate 中に g_hit が組み替わっても安全なようにコピー */
+            Hit copy = *h; 
             Activate(hwnd, &copy);
         }
         return 0;
@@ -4772,10 +4719,10 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     case WM_MOUSEWHEEL:
     {
         int d = GET_WHEEL_DELTA_WPARAM(wp);
-        POINT pt = {GET_X_LPARAM(lp), GET_Y_LPARAM(lp)}; /* ホイールの座標は画面基準 */
+        POINT pt = {GET_X_LPARAM(lp), GET_Y_LPARAM(lp)}; 
         ScreenToClient(hwnd, &pt);
         if (pt.x < S(SIDE_W))
-        { /* サイドバーの上では、項目の一覧 (検索中は結果の一覧) を送る */
+        { 
             if (g_sqLen > 0)
             {
                 int tot = g_sqResN * SQ_ROW_PITCH - (SQ_ROW_PITCH - SQ_ROW_H);
@@ -4810,7 +4757,7 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
         }
         if (!g_sqFocus)
-        { /* 検索欄を選んでいなくても、文字を打てば検索が始まる (スペースは除く) */
+        { 
             if (c == 32 || (GetKeyState(VK_CONTROL) & 0x8000))
                 return 0;
             g_sqFocus = TRUE;
@@ -4821,7 +4768,7 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     }
 
     case WM_IME_STARTCOMPOSITION:
-    { /* 日本語の変換中の文字を、検索欄のキャレットの位置に出す */
+    { 
         g_sqFocus = TRUE;
         HIMC imc = ImmGetContext(hwnd);
         if (imc)
@@ -4841,13 +4788,13 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             ImmReleaseContext(hwnd, imc);
         }
         Redraw();
-        break; /* 変換中の窓の表示は、既定の処理に任せる */
+        break; 
     }
 
     case WM_KEYDOWN:
     {
         if ((GetKeyState(VK_CONTROL) & 0x8000) && wp == 'F')
-        { /* Ctrl+F で検索欄へ */
+        { 
             g_sqFocus = TRUE;
             g_sqCaret = g_sqLen;
             Redraw();
@@ -4899,7 +4846,7 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             case VK_DELETE:
                 SqDelete(g_sqCaret);
                 return 0;
-            case VK_SPACE: /* 文字として入る。ボタンの操作にはしない */
+            case VK_SPACE: 
                 return 0;
             case VK_TAB:
                 g_sqFocus = FALSE;
@@ -5014,8 +4961,8 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
 static void OpenSettingsWindow(int page)
 {
-    g_navSeen = -1; /* 開くときは、選んでいる項目が見える位置にする */
-    g_sqQ[0] = 0;   /* 検索欄は空にして開く */
+    g_navSeen = -1; 
+    g_sqQ[0] = 0;   
     g_sqLen = g_sqCaret = g_sqResN = 0;
     g_sqFocus = FALSE;
     g_sqDirty = TRUE;
@@ -5065,13 +5012,13 @@ static void OpenSettingsWindow(int page)
     SetForegroundWindow(g_set);
 }
 
-/* 他のウィジェットの子ウィンドウ (カレンダーのメモ編集など) を、アプリと同じテーマで描くための問い合わせ */
+
 BOOL Settings_IsDark(void) { return g_theme == 2 ? TRUE : (g_theme == 1 ? FALSE : SystemIsDark()); }
 
 void Settings_Open(void) { OpenSettingsWindow(-1); }
 void Settings_OpenPage(int page) { OpenSettingsWindow(page); }
 
-/* キー操作は SettingsProc が直接処理するので、ここでは何もしない (従来の呼び出し口を残してある) */
+
 BOOL Settings_PreTranslate(MSG *m)
 {
     (void)m;
@@ -5090,9 +5037,9 @@ void Settings_RefreshStock(void) { Redraw(); }
 void Settings_RefreshNews(void) { Redraw(); }
 void Settings_RefreshCalendar(void) { Redraw(); }
 
-/* ------------------------------------------------------------------ */
-/* タスクトレイ                                                          */
-/* ------------------------------------------------------------------ */
+
+
+
 static void AddTray(void)
 {
     NOTIFYICONDATAW nid;
@@ -5146,7 +5093,7 @@ static LRESULT CALLBACK HostProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     if (g_msgTaskbar && msg == g_msgTaskbar)
     {
         g_trayAdded = FALSE;
-        AddTray(); /* エクスプローラー再起動後にアイコンを戻す */
+        AddTray(); 
         return 0;
     }
     switch (msg)
@@ -5157,14 +5104,14 @@ static LRESULT CALLBACK HostProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         else if (LOWORD(lp) == WM_RBUTTONUP)
             ShowTrayMenu(hwnd);
         return 0;
-    case WM_SHOWSETTINGS: /* 2つ目のインスタンスから */
+    case WM_SHOWSETTINGS: 
         OpenSettingsWindow(-1);
         return 0;
     }
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
-/* ------------------------------------------------------------------ */
+
 static HFONT MakeFont(const LOGFONTW *base, int px, int weight)
 {
     LOGFONTW lf = *base;
@@ -5179,7 +5126,7 @@ BOOL Settings_Init(HINSTANCE hInst)
 {
     g_hInst = hInst;
 
-    /* 二重起動: 動作中のアプリの設定ウィンドウを開いて終了 */
+    
     g_mutex = CreateMutexW(NULL, FALSE, L"PromDockSingleton");
     if (GetLastError() == ERROR_ALREADY_EXISTS)
     {
@@ -5205,7 +5152,7 @@ BOOL Settings_Init(HINSTANCE hInst)
     else
         wcscpy(g_ini, L"settings.ini");
 
-    /* 作業領域が小さい画面 (低解像度・高DPI) でも設定ウィンドウが収まるように倍率を下げる */
+    
     {
         RECT wa;
         SystemParametersInfoW(SPI_GETWORKAREA, 0, &wa, 0);
@@ -5218,7 +5165,7 @@ BOOL Settings_Init(HINSTANCE hInst)
 
     g_icon = LoadAppIco(GetSystemMetrics(SM_CXICON));
     g_iconSm = LoadAppIco(GetSystemMetrics(SM_CXSMICON));
-    if (!g_icon) /* promdock.ico が埋め込まれていないときは内蔵アイコン */
+    if (!g_icon) 
         g_icon = MakeAppIcon();
     if (!g_iconSm)
         g_iconSm = g_icon;
@@ -5250,7 +5197,7 @@ BOOL Settings_Init(HINSTANCE hInst)
 
     if (g_first)
     {
-        /* 初回: 設定ウィンドウを先に出して、閉じるまで待つ */
+        
         OpenSettingsWindow(PAGE_GENERAL);
         MSG m;
         while (g_set && GetMessageW(&m, NULL, 0, 0) > 0)
@@ -5259,7 +5206,7 @@ BOOL Settings_Init(HINSTANCE hInst)
             DispatchMessageW(&m);
         }
         if (!g_accepted)
-        { /* 「終了」/ ×で閉じた -> 何も保存せず終了 (次回また初回設定が出る) */
+        { 
             Settings_Shutdown();
             return FALSE;
         }
@@ -5267,7 +5214,7 @@ BOOL Settings_Init(HINSTANCE hInst)
     }
 
     AddTray();
-    Wallpaper_Init(hInst); /* 動く壁紙 (有効なら開始) */
+    Wallpaper_Init(hInst); 
     return TRUE;
 }
 

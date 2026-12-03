@@ -95,6 +95,9 @@ void Viewfolder_Init(HINSTANCE hInst);
 void Viewfolder_Shutdown(void);
 void Currency_Init(HINSTANCE hInst);
 void Currency_Shutdown(void);
+/* stock.c (デスクトップに置ける株価) */
+void Stock_Init(HINSTANCE hInst);
+void Stock_Shutdown(void);
 
 void Notice_Init(HINSTANCE hInst);
 void Notice_Shutdown(void);
@@ -3577,6 +3580,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE hPrev, PWSTR cmdLine, int nShow)
     Weather_Init(hInst);
     News_Init(hInst);
     Currency_Init(hInst);
+    Stock_Init(hInst);
     Memo_Init(hInst);
     Viewfolder_Init(hInst);
     Notice_Init(hInst);
@@ -3612,6 +3616,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE hPrev, PWSTR cmdLine, int nShow)
     Notice_Shutdown();
     Viewfolder_Shutdown();
     Memo_Shutdown();
+    Stock_Shutdown();
     Currency_Shutdown();
     News_Shutdown();
     Weather_Shutdown();

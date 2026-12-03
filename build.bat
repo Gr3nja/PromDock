@@ -1,7 +1,7 @@
 @echo off
 rem ============================================================
 rem  PromDock build script (MSVC)
-rem    build.bat        : build  -> build\PromDock.exe (promdock.c + launcher.c + setting.c + searchbar.c + photoframe.c + clock.c + weather.c + wallpaper.c + sysmon.c + notice.c + currency.c + news.c + calendar.c を1つのexeに)
+rem    build.bat        : build  -> build\PromDock.exe (promdock.c + launcher.c + setting.c + searchbar.c + photoframe.c + clock.c + weather.c + wallpaper.c + sysmon.c + notice.c + currency.c + stock.c + news.c + calendar.c を1つのexeに)
 rem    build.bat run    : build and launch
 rem
 rem  Works in any of these situations:
@@ -82,6 +82,11 @@ if not exist "currency.c" (
     set "RC=1"
     goto :done
 )
+if not exist "stock.c" (
+    echo [ERROR] stock.c not found next to build.bat.
+    set "RC=1"
+    goto :done
+)
 if not exist "news.c" (
     echo [ERROR] news.c not found next to build.bat.
     set "RC=1"
@@ -146,7 +151,7 @@ if exist "promdock.ico" if exist "promdock.rc" (
 )
 
 echo Building PromDock ...
-cl /nologo /O2 /W3 /utf-8 /Fobuild\ /Febuild\PromDock.exe "%SRC%" launcher.c setting.c searchbar.c photoframe.c clock.c weather.c wallpaper.c sysmon.c notice.c memo.c viewfolder.c currency.c news.c calendar.c %RES% /link /SUBSYSTEM:WINDOWS
+cl /nologo /O2 /W3 /utf-8 /Fobuild\ /Febuild\PromDock.exe "%SRC%" launcher.c setting.c searchbar.c photoframe.c clock.c weather.c wallpaper.c sysmon.c notice.c memo.c viewfolder.c currency.c stock.c news.c calendar.c %RES% /link /SUBSYSTEM:WINDOWS
 if errorlevel 1 (
     echo.
     echo [ERROR] Build failed.

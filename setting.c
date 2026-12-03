@@ -22,6 +22,7 @@
  *     システムモニタ: CPU・メモリ・ディスク・ネットワークの使用状況 (デザイン・項目・更新間隔・大きさ・背景の濃さ・位置)  (保存先: sysmon.ini)
  *     メモ      : デスクトップの付箋メモ (書き込み・デザイン・色・文字の大きさ・背景の濃さ・位置とサイズ)  (保存先: memo.ini / 本文は memo.txt)
  *     壁紙      : 動く壁紙 (内蔵アニメ / 画像・GIF / 動画 mp4・フレームレート・速さ)  (保存先: wallpaper.ini / 実体は wallpaper.c)
+ *     株価      : デスクトップの株価 (デザイン・テーマ・表示する銘柄・期間・色・大きさ・背景の濃さ・位置)  (保存先: stock.ini)
  *     通貨      : デスクトップの仮想通貨レート (デザイン・テーマ・表示する通貨・メイン通貨・換算先・上昇下降の色・大きさ・背景の濃さ・位置)  (保存先: currency.ini)
  *
  *   - アプリ全体の設定は exe と同じフォルダの settings.ini に保存
@@ -37,7 +38,7 @@
  *     Settings_DockEnabled()      ... ドックが有効か
  *     Settings_LauncherEnabled()  ... ランチャーが有効か
  *     Settings_Open()             ... 設定ウィンドウを開く (最後に見ていたページ)
- *     Settings_OpenPage(page)     ... 指定ページで開く (0:全般 1:ドック 2:ランチャー 3:検索バー 4:画像・GIF追加 5:時計 6:天気 7:壁紙 8:システムモニタ 9:メモ 10:ビュー 11:通貨 12:ニュース 13:カレンダー)
+ *     Settings_OpenPage(page)     ... 指定ページで開く (0:全般 1:ドック 2:ランチャー 3:検索バー 4:画像・GIF追加 5:時計 6:天気 7:壁紙 8:システムモニタ 9:メモ 10:ビュー 11:通貨 12:ニュース 13:カレンダー 14:株価)
  *     Settings_PreTranslate(msg)  ... メッセージループで TranslateMessage の前に呼ぶ
  *     Settings_RefreshSearchBar() ... 検索バーの一覧・ボタン表示を更新 (searchbar.c から呼ばれる)
  *     Settings_RefreshPhotoFrame() ... 画像・GIF追加の一覧・ボタン表示を更新 (photoframe.c から呼ばれる)
@@ -46,6 +47,7 @@
  *     Settings_RefreshSysMon()     ... システムモニタページの表示を更新 (sysmon.c から呼ばれる)
  *     Settings_RefreshMemo()       ... メモページの表示を更新 (memo.c から呼ばれる)
  *     Settings_RefreshCurrency()   ... 通貨ページの表示を更新 (currency.c から呼ばれる)
+ *     Settings_RefreshStock()      ... 株価ページの表示を更新 (stock.c から呼ばれる)
  *     Settings_RefreshNews()       ... ニュースページの表示を更新 (news.c から呼ばれる)
  *     Settings_RefreshCalendar()   ... カレンダーページの表示を更新 (calendar.c から呼ばれる)
  *     Settings_Shutdown()         ... 終了時に1回
@@ -61,6 +63,7 @@
 #include <windowsx.h>
 #include <shellapi.h>
 #include <dwmapi.h>
+#include <imm.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -72,6 +75,7 @@
 #pragma comment(lib, "shell32.lib")
 #pragma comment(lib, "advapi32.lib")
 #pragma comment(lib, "dwmapi.lib")
+#pragma comment(lib, "imm32.lib")
 #endif
 
 #ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
@@ -301,6 +305,50 @@ void Currency_SetWidgetOn(BOOL on);
 void Currency_Refresh(void);
 void Currency_Status(wchar_t *out, int cch);
 
+/* stock.c (デスクトップ株価) */
+BOOL Stock_Enabled(void);
+void Stock_SetEnabled(BOOL on);
+int Stock_VariantCount(void);
+const wchar_t *Stock_VariantName(int i);
+int Stock_GetVariant(void);
+void Stock_SetVariant(int v);
+int Stock_ThemeCount(void);
+const wchar_t *Stock_ThemeName(int i);
+int Stock_GetTheme(void);
+void Stock_SetTheme(int t);
+int Stock_SymCount(void);
+const wchar_t *Stock_SymName(int i);
+const wchar_t *Stock_SymFullName(int i);
+BOOL Stock_SymSelected(int i);
+void Stock_SetSymSelected(int i, BOOL on);
+int Stock_GetMain(void);
+void Stock_SetMain(int i);
+int Stock_GetUpDown(void);
+void Stock_SetUpDown(int ud);
+int Stock_GetSize(void);
+void Stock_SetSize(int pct);
+int Stock_GetOpacity(void);
+void Stock_SetOpacity(int pct);
+BOOL Stock_Movable(void);
+void Stock_SetMovable(BOOL on);
+void Stock_ResetPosition(void);
+int Stock_RangeCount(void);
+const wchar_t *Stock_RangeName(int i);
+int Stock_GetRange(void);
+void Stock_SetRange(int r);
+BOOL Stock_SymIsCustom(int i);
+BOOL Stock_RemoveSym(int i);
+int Stock_SearchAdd(HWND owner);
+int Stock_WidgetCount(void);
+int Stock_GetSelected(void);
+void Stock_SetSelected(int i);
+int Stock_AddWidget(void);
+BOOL Stock_RemoveWidget(void);
+BOOL Stock_WidgetOn(void);
+void Stock_SetWidgetOn(BOOL on);
+void Stock_Refresh(void);
+void Stock_Status(wchar_t *out, int cch);
+
 /* news.c (デスクトップ ニュース) */
 BOOL News_Enabled(void);
 void News_SetEnabled(BOOL on);
@@ -392,6 +440,7 @@ void Settings_RefreshSysMon(void);
 void Settings_RefreshMemo(void);
 void Settings_RefreshViewfolder(void);
 void Settings_RefreshCurrency(void);
+void Settings_RefreshStock(void);
 void Settings_RefreshNews(void);
 void Settings_RefreshCalendar(void);
 
@@ -400,7 +449,8 @@ void Settings_RefreshCalendar(void);
 
 #define TIMER_ANIM 1
 #define TIMER_NOTICE 2
-#define SB_LIMIT 8 /* searchbar.c の SB_MAX と同じ */
+#define TIMER_FLASH 3 /* 検索で飛んだ行を光らせる */
+#define SB_LIMIT 8    /* searchbar.c の SB_MAX と同じ */
 
 /* ---- レイアウト (96DPI 基準の論理ピクセル) ---- */
 #define WIN_W 880
@@ -411,6 +461,13 @@ void Settings_RefreshCalendar(void);
 #define CX (SIDE_W + 36)
 #define CW (WIN_W - SIDE_W - 72)
 #define RH 64
+/* サイドバー: 項目は余裕のある大きさで並べ、縦に収まらない分はなめらかにスクロールする */
+#define NAV_TOP 116                                              /* 1つ目の項目の y (その上に、アプリ名と検索欄がある) */
+#define SQ_TOP 72                                                /* 検索欄の y (アプリ名との間に余白をあける) */
+#define NAV_PITCH 42                                             /* 項目の間隔 */
+#define NAV_H 38                                                 /* 項目1つの高さ */
+#define NAV_VIEW_H (WIN_H - NAV_TOP - 8)                         /* 項目を並べる領域の高さ */
+#define NAV_TOTAL (PAGE_COUNT * NAV_PITCH - (NAV_PITCH - NAV_H)) /* 全項目の高さ */
 
 /* ---- 部品の ID (アニメーション配列の添字にもなるので 64 未満) ---- */
 enum
@@ -449,6 +506,8 @@ enum
     W_SL_NWOPA,    /* ニュース: 背景の濃さ */
     W_SL_CALSIZE,  /* カレンダー: 大きさ */
     W_SL_CALOPA,   /* カレンダー: 背景の濃さ */
+    W_SL_STSIZE,   /* 株価: 大きさ */
+    W_SL_STOPA,    /* 株価: 背景の濃さ */
     W_SL_CCSIZE,   /* 通貨: 大きさ */
     W_SL_CCOPA,    /* 通貨: 背景の濃さ (スライダーはここまで) */
     W_STP_COLS,
@@ -531,6 +590,22 @@ enum
     W_TG_CCWON,        /* 通貨: このウィジェットを表示 */
     W_BTN_CCWADD,      /* 通貨: ウィジェットを複製して追加 */
     W_BTN_CCWDEL,      /* 通貨: このウィジェットを削除 */
+    W_TG_ST,           /* 株価: 表示 */
+    W_TG_STSYM,        /* 株価: 表示する株価 (arg = 株価の番号) */
+    W_DD_STVAR,        /* 株価: デザイン */
+    W_DD_STMAIN,       /* 株価: メイン株価 */
+    W_SEG_STTHEME,     /* 株価: テーマ */
+    W_SEG_STUD,        /* 株価: 上昇・下降の色 */
+    W_BTN_STREFRESH,   /* 株価: 今すぐ更新 */
+    W_TG_STMOVE,       /* 株価: ドラッグ移動 */
+    W_BTN_STRESET,     /* 株価: 位置のリセット */
+    W_SEG_STRANGE,     /* 株価: チャートの期間 */
+    W_BTN_STSEARCH,    /* 株価: 検索して追加 */
+    W_BTN_STDEL,       /* 株価: 追加した株価を削除 (arg = 株価の番号) */
+    W_SEG_STWSEL,      /* 株価: 編集するウィジェット (arg = 番号) */
+    W_TG_STWON,        /* 株価: このウィジェットを表示 */
+    W_BTN_STWADD,      /* 株価: ウィジェットを複製して追加 */
+    W_BTN_STWDEL,      /* 株価: このウィジェットを削除 */
     W_TG_NEWS,         /* ニュース: 表示 */
     W_DD_NWSRC,        /* ニュース: 配信元 */
     W_SEG_NWCNT,       /* ニュース: 見出しの件数 */
@@ -549,6 +624,10 @@ enum
     W_BTN_CALCLEAR,    /* カレンダー: 色・メモをすべて消す */
     W_BTN_OK,
     W_BTN_EXIT,
+    W_NAVSCROLL, /* サイドバー: 上下の矢印 (arg = 0:上 1:下) */
+    W_SQFIELD,   /* サイドバー: 検索欄 */
+    W_SQCLEAR,   /* サイドバー: 検索欄の ✕ */
+    W_SQRES,     /* サイドバー: 検索結果 (arg = 結果の番号) */
     W_COUNT
 };
 
@@ -568,6 +647,7 @@ enum
     PAGE_CURRENCY,
     PAGE_NEWS,
     PAGE_CALENDAR,
+    PAGE_STOCK,
     PAGE_COUNT
 };
 
@@ -619,9 +699,12 @@ static int g_oy; /* 描画時に y へ加える論理オフセット (スクロ�
 
 /* UI の状態 */
 static int g_page = PAGE_GENERAL;
+static int g_navTop;       /* サイドバーのスクロール位置の行き先 (px) */
+static int g_navSeen = -1; /* 前回描いたときのページ (変わったら、その項目が見える位置へ送る) */
+static int g_navWheel;     /* ホイールの回転の端数 (タッチパッド用) */
 static int g_scroll[PAGE_COUNT];
 static int g_contentH;
-static Hit g_hit[160];
+static Hit g_hit[256]; /* 検索結果の分も入るよう、余裕をもたせる */
 static int g_nhit;
 static int g_hoverId, g_hoverArg, g_pressId, g_pressArg, g_focusId, g_focusArg;
 static BOOL g_kbd, g_tracking, g_dragSlider;
@@ -633,7 +716,11 @@ static DWORD g_noticeTick;
 static BOOL g_noticeWarn;
 
 /* アニメーション (トグルのノブ) */
-#define ANIM_N (W_COUNT + 8 + 32) /* W_COUNT+8 以降は、arg つきトグル (通貨の一覧) 用 */
+#define NAV_ANIM (W_COUNT + 8 + 32)             /* サイドバー用: NAV_ANIM+項目番号 = ホバー, NAV_ANIM+PAGE_COUNT = 選択ハイライトの位置 */
+#define SCROLL_ANIM (NAV_ANIM + PAGE_COUNT + 1) /* SCROLL_ANIM+ページ = なめらかスクロールの表示位置 (px) */
+#define NAV_SCR_ANIM (SCROLL_ANIM + PAGE_COUNT) /* サイドバーのなめらかスクロールの表示位置 (px) */
+#define SQ_SCR_ANIM (NAV_SCR_ANIM + 1)          /* 検索結果のなめらかスクロールの表示位置 (px) */
+#define ANIM_N (SQ_SCR_ANIM + 1)                /* W_COUNT+8 以降は、arg つきトグル (通貨の一覧) 用 */
 static float g_av[ANIM_N], g_at[ANIM_N];
 static BOOL g_ainit[ANIM_N];
 
@@ -925,8 +1012,11 @@ static void StrokeRRd(float L, float T, float R, float B, float rad, float t, ui
 }
 
 /* 太さ th の線 (両端は丸) */
+static BOOL g_sqCollect; /* 検索の索引づくり中は、何も描かない */
 static void LineD(float ax, float ay, float bx, float by, float th, uint32_t c, float alpha)
 {
+    if (g_sqCollect)
+        return;
     float r = th * 0.5f;
     int x0 = (int)floorf(fminf(ax, bx) - r) - 1, x1 = (int)ceilf(fmaxf(ax, bx) + r) + 1;
     int y0 = (int)floorf(fminf(ay, by) - r) - 1, y1 = (int)ceilf(fmaxf(ay, by) + r) + 1;
@@ -1187,6 +1277,12 @@ static void SliderRange(int id, int *mn, int *mx, int *step)
     case W_SL_VFOPA:
         *mn = 30, *mx = 100, *step = 5;
         break;
+    case W_SL_STSIZE:
+        *mn = 60, *mx = 200, *step = 10;
+        break;
+    case W_SL_STOPA:
+        *mn = 30, *mx = 100, *step = 5;
+        break;
     case W_SL_CCSIZE:
         *mn = 60, *mx = 200, *step = 10;
         break;
@@ -1237,11 +1333,104 @@ static void Slider(int id, int x, int y, int w, int value, const wchar_t *label,
 /* ------------------------------------------------------------------ */
 /* ページ共通の部品 (セクション / カード / 行)                              */
 /* ------------------------------------------------------------------ */
+/* ------------------------------------------------------------------ */
+/* 設定の検索: 各ページの見出し・行 (Section / RowText) を、描画の空打ちで集める       */
+/* ------------------------------------------------------------------ */
+#define SQ_MAX 1200
+#define SQ_RES 48
+#define SQ_ROW_PITCH 52
+#define SQ_ROW_H 48
+typedef struct
+{
+    short page;
+    int y, rh; /* 行の上端 (論理) と高さ。rh<0:ページ自体 / rh=0:見出し */
+    wchar_t title[56], desc[80], sec[40];
+    wchar_t ft[56], fd[80], fs[40]; /* 検索用に正規化したもの */
+} SqEntry;
+static SqEntry g_sq[SQ_MAX];
+static int g_sqN, g_sqPage;
+static BOOL g_sqDirty = TRUE, g_sqFocus;
+static wchar_t g_sqSecNow[40];
+static wchar_t g_sqFPage[PAGE_COUNT][24];
+static int g_sqContentH[PAGE_COUNT];
+static wchar_t g_sqQ[64];
+static int g_sqLen, g_sqCaret;
+static int g_sqRes[SQ_RES], g_sqResN, g_sqCur, g_sqTop;
+static int g_sqCaretX, g_sqCaretY; /* 変換中の文字の窓を出す位置 (クライアント座標 px) */
+static int g_flashPage = -1, g_flashY;
+static DWORD g_flashTick;
+
+/* 全角英数→半角、大文字→小文字、カタカナ→ひらがな */
+static wchar_t SqFoldCh(wchar_t c)
+{
+    if (c >= 0xFF01 && c <= 0xFF5E)
+        c = (wchar_t)(c - 0xFEE0);
+    if (c >= L'A' && c <= L'Z')
+        return (wchar_t)(c + 32);
+    if (c >= 0x30A1 && c <= 0x30F6)
+        return (wchar_t)(c - 0x60);
+    return c;
+}
+static void SqFold(const wchar_t *src, wchar_t *o, int cch)
+{
+    int k = 0;
+    for (; src && src[k] && k < cch - 1; k++)
+        o[k] = SqFoldCh(src[k]);
+    o[k] = 0;
+}
+static void SqAdd(const wchar_t *title, const wchar_t *desc, const wchar_t *sec, int y, int rh)
+{
+    if (!title || !title[0] || g_sqN >= SQ_MAX)
+        return;
+    SqEntry *e = &g_sq[g_sqN++];
+    e->page = (short)g_sqPage;
+    e->y = y;
+    e->rh = rh;
+    wcsncpy(e->title, title, 55);
+    e->title[55] = 0;
+    wcsncpy(e->desc, desc ? desc : L"", 79);
+    e->desc[79] = 0;
+    wcsncpy(e->sec, sec ? sec : L"", 39);
+    e->sec[39] = 0;
+    SqFold(e->title, e->ft, 56);
+    SqFold(e->desc, e->fd, 80);
+    SqFold(e->sec, e->fs, 40);
+}
+/* 光らせる強さ 0..1 (行へ飛んだ直後だけ、ふわっと2回脈打って消える) */
+static float SqFlashAlpha(void)
+{
+    if (g_flashPage < 0)
+        return 0.0f;
+    DWORD t = GetTickCount() - g_flashTick;
+    if (t > 1800)
+    {
+        g_flashPage = -1;
+        return 0.0f;
+    }
+    float fade = 1.0f - t / 1800.0f;
+    float pulse = 0.5f + 0.5f * cosf(t * 0.0105f);
+    return fade * (0.35f + 0.65f * pulse);
+}
+
 static int g_y; /* コンテンツのカーソル (論理) */
 static int g_cardTop, g_cardH;
 
 static void Section(const wchar_t *t)
 {
+    if (g_sqCollect)
+    {
+        wcsncpy(g_sqSecNow, t, 39);
+        g_sqSecNow[39] = 0;
+        SqAdd(t, NULL, L"", g_y, 0);
+        g_y += 32;
+        return;
+    }
+    if (g_flashPage == g_page && g_flashY == g_y)
+    {
+        float fa = SqFlashAlpha();
+        if (fa > 0)
+            RR(CX, g_y, CW, 28, 8, g_pal->accent, 0.22f * fa);
+    }
     Txt(t, CX + 4, g_y + 2, CW, 24, g_fSec, g_pal->text, FL_L);
     g_y += 32;
 }
@@ -1259,6 +1448,17 @@ static void CardEnd(void) { g_y = g_cardTop + g_cardH + 22; }
 static void RowText(int i, int rh, const wchar_t *title, const wchar_t *desc, int reserve, BOOL en)
 {
     int top = g_cardTop + i * rh;
+    if (g_sqCollect)
+    {
+        SqAdd(title, desc, g_sqSecNow, top, rh);
+        return;
+    }
+    if (g_flashPage == g_page && g_flashY == top)
+    {
+        float fa = SqFlashAlpha();
+        if (fa > 0)
+            RR(CX + 6, top + 3, CW - 12, rh - 6, 9, g_pal->accent, 0.22f * fa);
+    }
     if (i > 0)
         RR(CX + 18, top, CW - 36, 1, 0, g_pal->sep, 1.0f);
     int w = CW - 36 - reserve - 12;
@@ -1315,7 +1515,7 @@ static void PageGeneral(void)
     }
 
     Section(L"機能");
-    CardBegin(RH * 13);
+    CardBegin(RH * 14);
     {
         RowText(0, RH, L"ドック", L"画面の端にアプリを並べて、ワンクリックで起動・切り替え", 150, TRUE);
         int t = RowTop(0, RH);
@@ -1384,6 +1584,11 @@ static void PageGeneral(void)
         t = RowTop(12, RH);
         Toggle(W_TG_CAL, RightX(44), t + (RH - 24) / 2, Calendar_Enabled(), TRUE);
         Button(W_GOTO, PAGE_CALENDAR, RightX(44) - 12 - 88, t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, TRUE);
+
+        RowText(13, RH, L"株価", L"デスクトップに置く、日本株・米国株や指数の価格とチャート", 150, TRUE);
+        t = RowTop(13, RH);
+        Toggle(W_TG_ST, RightX(44), t + (RH - 24) / 2, Stock_Enabled(), TRUE);
+        Button(W_GOTO, PAGE_STOCK, RightX(44) - 12 - 88, t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, TRUE);
     }
     CardEnd();
 
@@ -2300,6 +2505,166 @@ static void PageCurrency(void)
     Hint(L"レートは CoinGecko (coingecko.com) から、5年・全期間のチャートは CryptoCompare から、インターネット経由で取得します (価格は5分ごとに更新。1か月以上のチャートは古くなったときだけ取り直します) (無料枠の制限があるため、手動更新は15秒に1回まで)。表示は情報提供のみで、投資の助言ではありません。デスクトップのレートを右クリックしても設定を変えられます。");
 }
 
+/* 株価のアイコン (右肩上がりの折れ線) */
+static void StockGlyph(float cx, float cy, uint32_t c)
+{
+    Ln(cx - 8, cy - 7, cx - 8, cy + 7, 1.6f, c, 1.0f);
+    Ln(cx - 8, cy + 7, cx + 8, cy + 7, 1.6f, c, 1.0f);
+    Ln(cx - 5, cy + 3, cx - 1, cy - 2, 1.8f, c, 1.0f);
+    Ln(cx - 1, cy - 2, cx + 2, cy + 1, 1.8f, c, 1.0f);
+    Ln(cx + 2, cy + 1, cx + 7, cy - 6, 1.8f, c, 1.0f);
+}
+
+static void PageStock(void)
+{
+    BOOL master = Stock_Enabled();
+    BOOL on = master && Stock_WidgetOn(); /* 編集中のウィジェットが表示されているか */
+    int var = Stock_GetVariant();
+    int nw = Stock_WidgetCount(), sel = Stock_GetSelected();
+    Section(L"株価");
+    CardBegin(RH);
+    {
+        RowText(0, RH, L"デスクトップに株価を表示", L"オンにすると、株価と値動きがデスクトップに現れます (全ウィジェットまとめて)", 60, TRUE);
+        Toggle(W_TG_ST, RightX(44), RowTop(0, RH) + (RH - 24) / 2, master, TRUE);
+    }
+    CardEnd();
+
+    Section(L"ウィジェット (最大8個を同時に表示)");
+    CardBegin(RH * 3);
+    {
+        static const wchar_t *const wl[8] = {L"1", L"2", L"3", L"4", L"5", L"6", L"7", L"8"};
+        int sw = nw * 52;
+        RowText(0, RH, L"編集するウィジェット", L"番号を選ぶと、下の設定がそのウィジェットだけに効きます (右クリックしたウィジェットも選ばれます)", sw + 10, master);
+        Segmented(W_SEG_STWSEL, RightX(sw), RowTop(0, RH) + (RH - 34) / 2, sw, wl, nw, sel, master);
+
+        wchar_t d[96];
+        _snwprintf(d, 96, L"ウィジェット %d を、デスクトップに出す / 消す", sel + 1);
+        d[95] = 0;
+        RowText(1, RH, L"このウィジェットを表示", d, 60, master);
+        Toggle(W_TG_STWON, RightX(44), RowTop(1, RH) + (RH - 24) / 2, Stock_WidgetOn(), master);
+
+        _snwprintf(d, 96, L"いま %d 個 / 最大 8 個。「追加」は編集中のウィジェットを複製します", nw);
+        d[95] = 0;
+        RowText(2, RH, L"ウィジェットの数", d, 220, master);
+        Button(W_BTN_STWDEL, 0, RightX(100), RowTop(2, RH) + (RH - 34) / 2, 100, 34, L"削除", 0, master && nw > 1);
+        Button(W_BTN_STWADD, 0, RightX(100) - 110, RowTop(2, RH) + (RH - 34) / 2, 100, 34, L"追加", 0, master && nw < 8);
+    }
+    CardEnd();
+
+    wchar_t sh[64];
+    _snwprintf(sh, 64, L"デザイン (ウィジェット %d)", sel + 1);
+    sh[63] = 0;
+    Section(sh);
+    CardBegin(RH * 6);
+    {
+        static const wchar_t *const vd[] = {
+            L"メイン銘柄1つの価格・増減率・選んだ期間のチャートを、カードにまとめて表示します",
+            L"選んだ銘柄 (最大5つ) の価格と増減率を、縦のリストで表示します",
+            L"リストに加えて、銘柄ごとに選んだ期間の小さなチャートを表示します (最大5つ)",
+            L"メイン銘柄1つの選んだ期間のチャートと、当日の高値/安値を大きく表示します",
+            L"選んだ銘柄 (最大4つ) を、横一列に並べて表示します",
+            L"メイン銘柄1つの価格と増減率だけを、小さな帯で表示します",
+            L"背景なしで、メイン銘柄1つの価格を大きく表示します",
+            L"背景なしで、選んだ銘柄 (最大6つ) を並べて表示します"};
+        RowText(0, RH, L"デザイン", L"8種類から選べます", 270, on);
+        Dropdown(W_DD_STVAR, RightX(260), RowTop(0, RH) + (RH - 34) / 2, 260, Stock_VariantName(var), on);
+
+        RowText(1, RH, L"このデザインの表示内容", vd[ClampInt(var, 0, 7)], 0, on);
+
+        BOOL themed = var <= 5; /* 細字・ボードは背景なし */
+        static const wchar_t *const th[4] = {L"スタンダード", L"ネオン", L"オーロラ", L"ノワール"};
+        RowText(2, RH, L"テーマ (背景の配色)", themed ? L"背景があるデザインに適用されます" : L"このデザインは背景がないため、テーマは使いません", 400, on);
+        Segmented(W_SEG_STTHEME, RightX(390), RowTop(2, RH) + (RH - 34) / 2, 390, th, 4, Stock_GetTheme(), on && themed);
+
+        static const wchar_t *const rg[6] = {L"1日", L"5日", L"1か月", L"1年", L"5年", L"全期間"};
+        RowText(3, RH, L"チャートの期間", L"カード・ウォッチ・チャート(大)で使います", 480, on);
+        Segmented(W_SEG_STRANGE, RightX(470), RowTop(3, RH) + (RH - 34) / 2, 470, rg, 6, Stock_GetRange(), on);
+
+        wchar_t lb[16];
+        _snwprintf(lb, 16, L"%d%%", Stock_GetSize());
+        lb[15] = 0;
+        RowText(4, RH, L"大きさ", L"株価ウィジェット全体の大きさ", 300, on);
+        Slider(W_SL_STSIZE, RightX(290), RowTop(4, RH) + (RH - 32) / 2, 290, Stock_GetSize(), lb, on);
+
+        _snwprintf(lb, 16, L"%d%%", Stock_GetOpacity());
+        lb[15] = 0;
+        RowText(5, RH, L"背景の濃さ", L"背景があるデザインで有効です (薄くすると透けます)", 300, on);
+        Slider(W_SL_STOPA, RightX(290), RowTop(5, RH) + (RH - 32) / 2, 290, Stock_GetOpacity(), lb, on);
+    }
+    CardEnd();
+
+    Section(L"表示内容");
+    CardBegin(RH * 2);
+    {
+        static const wchar_t *const ud[2] = {L"上昇=緑 下降=赤", L"上昇=赤 下降=緑"};
+        RowText(0, RH, L"上昇・下降の色", L"日本の株式アプリのように、上昇を赤にもできます", 360, on);
+        Segmented(W_SEG_STUD, RightX(340), RowTop(0, RH) + (RH - 34) / 2, 340, ud, 2, Stock_GetUpDown(), on);
+
+        int mi = Stock_GetMain();
+        wchar_t lb[64];
+        _snwprintf(lb, 64, L"%s  %s", Stock_SymName(mi), Stock_SymFullName(mi));
+        lb[63] = 0;
+        RowText(1, RH, L"メイン銘柄", L"カード・チャート・ミニ・細字など、1銘柄だけ見せるデザインで表示します", 250, on);
+        Dropdown(W_DD_STMAIN, RightX(240), RowTop(1, RH) + (RH - 34) / 2, 240, lb, on);
+    }
+    CardEnd();
+
+    Section(L"銘柄の追加");
+    CardBegin(RH);
+    {
+        wchar_t d[96];
+        _snwprintf(d, 96, L"証券コードや会社名で検索して、一覧に加えます (いま %d 銘柄 / 最大 30)", Stock_SymCount());
+        d[95] = 0;
+        RowText(0, RH, L"銘柄を検索して追加", d, 150, TRUE);
+        Button(W_BTN_STSEARCH, 0, RightX(130), RowTop(0, RH) + (RH - 34) / 2, 130, 34, L"検索して追加…", 0, TRUE);
+    }
+    CardEnd();
+
+    Section(L"表示する銘柄 (複数表示のデザイン)");
+    int nc = Stock_SymCount();
+    CardBegin(RH * nc);
+    {
+        for (int i = 0; i < nc; i++)
+        {
+            wchar_t t[64];
+            _snwprintf(t, 64, L"%s  %s", Stock_SymName(i), Stock_SymFullName(i));
+            t[63] = 0;
+            BOOL cu = Stock_SymIsCustom(i);
+            RowText(i, RH, t, i == Stock_GetMain() ? L"メイン銘柄でもあります" : (cu ? L"検索して追加した銘柄" : L""), cu ? 150 : 60, on);
+            ToggleA(W_TG_STSYM, i, RightX(44), RowTop(i, RH) + (RH - 24) / 2, Stock_SymSelected(i), on);
+            if (cu)
+                Button(W_BTN_STDEL, i, RightX(44) - 12 - 76, RowTop(i, RH) + (RH - 32) / 2, 76, 32, L"削除", 0, TRUE);
+        }
+    }
+    CardEnd();
+    Hint(L"何も選ばないときは、メイン銘柄だけを表示します。リストやボードなどは、一覧の上から順に、最大件数まで並びます。追加した銘柄は「削除」で一覧から外せます (標準の12銘柄は外せません)。");
+
+    Section(L"更新");
+    CardBegin(RH);
+    {
+        wchar_t st[96];
+        Stock_Status(st, 96);
+        RowText(0, RH, L"株価データ", st, 140, on);
+        Button(W_BTN_STREFRESH, 0, RightX(130), RowTop(0, RH) + (RH - 34) / 2, 130, 34, L"今すぐ更新", 0, on);
+    }
+    CardEnd();
+
+    Section(L"配置");
+    CardBegin(RH * 2);
+    {
+        BOOL mv = Stock_Movable();
+        RowText(0, RH, L"ドラッグで移動できるようにする",
+                mv ? L"オフにすると、株価を誤って動かさなくなります" : L"オンにすると、株価をドラッグで好きな場所へ置けます", 60,
+                TRUE);
+        Toggle(W_TG_STMOVE, RightX(44), RowTop(0, RH) + (RH - 24) / 2, mv, TRUE);
+
+        RowText(1, RH, L"位置をリセット", L"編集中のウィジェットを初期位置 (画面の左下) に戻します", 140, on);
+        Button(W_BTN_STRESET, 0, RightX(130), RowTop(1, RH) + (RH - 34) / 2, 130, 34, L"初期位置に戻す", 0, on);
+    }
+    CardEnd();
+    Hint(L"株価は Yahoo Finance からインターネット経由で取得し、5分ごとに更新します (手動更新は15秒に1回まで)。公式の API ではないため取得できなくなることがあり、遅れのある値の場合もあります。価格は各銘柄の取引通貨で表示します。情報提供のみで、投資の助言ではありません。");
+}
+
 /* 壁紙のアイコン (モニター + 波) */
 static void WallpaperGlyph(float cx, float cy, uint32_t c, uint32_t bg)
 {
@@ -2532,7 +2897,7 @@ static void PageCalendar(void)
 /* ------------------------------------------------------------------ */
 /* サイドバー / ヘッダー / フッター / 全体                                  */
 /* ------------------------------------------------------------------ */
-static const wchar_t *const kNavName[PAGE_COUNT] = {L"全般", L"ドック", L"ランチャー", L"検索バー", L"画像・GIF追加", L"時計", L"天気", L"壁紙（試験的）", L"システムモニタ", L"メモ", L"ビュー", L"通貨", L"ニュース", L"カレンダー"};
+static const wchar_t *const kNavName[PAGE_COUNT] = {L"全般", L"ドック", L"ランチャー", L"検索バー", L"画像・GIF追加", L"時計", L"天気", L"壁紙（試験的）", L"システムモニタ", L"メモ", L"ビュー", L"通貨", L"ニュース", L"カレンダー", L"株価"};
 static const wchar_t *const kPageSub[PAGE_COUNT] = {
     L"使う機能の切り替えと、アプリ全体の設定です。",
     L"画面の端に置く、アプリのランチバーの設定です。",
@@ -2547,9 +2912,10 @@ static const wchar_t *const kPageSub[PAGE_COUNT] = {
     L"デスクトップに置く、ファイルをまとめるビュー (フォルダー) を管理します。",
     L"デスクトップに置く、仮想通貨のレート (価格・値動き・チャート) の設定です。",
     L"デスクトップに置く、最新ニュースの見出し一覧の設定です。",
-    L"デスクトップに置く、月のカレンダー (日本の祝日つき) の設定です。"};
+    L"デスクトップに置く、月のカレンダー (日本の祝日つき) の設定です。",
+    L"デスクトップに置く、株価 (価格・値動き・チャート) の設定です。"};
 
-static void NavIcon(int page, float cx, float cy, uint32_t c)
+static void NavIcon(int page, float cx, float cy, uint32_t c, uint32_t bg)
 {
     switch (page)
     {
@@ -2579,38 +2945,341 @@ static void NavIcon(int page, float cx, float cy, uint32_t c)
         PicGlyph(cx, cy, c);
         break;
     case PAGE_CLOCK:
-        ClockGlyph(cx, cy, c, g_pal->side);
+        ClockGlyph(cx, cy, c, bg);
         break;
     case PAGE_WEATHER:
-        WeatherGlyph(cx, cy, c, g_pal->side);
+        WeatherGlyph(cx, cy, c, bg);
         break;
     case PAGE_WALLPAPER:
-        WallpaperGlyph(cx, cy, c, g_pal->side);
+        WallpaperGlyph(cx, cy, c, bg);
         break;
     case PAGE_SYSMON:
-        SysMonGlyph(cx, cy, c, g_pal->side);
+        SysMonGlyph(cx, cy, c, bg);
         break;
     case PAGE_MEMO:
-        MemoGlyph(cx, cy, c, g_pal->side);
+        MemoGlyph(cx, cy, c, bg);
         break;
     case PAGE_VIEW:
-        ViewGlyph(cx, cy, c, g_pal->side);
+        ViewGlyph(cx, cy, c, bg);
         break;
     case PAGE_CURRENCY:
-        CurrencyGlyph(cx, cy, c, g_pal->side);
+        CurrencyGlyph(cx, cy, c, bg);
+        break;
+    case PAGE_STOCK:
+        StockGlyph(cx, cy, c);
         break;
     case PAGE_NEWS:
-        NewsGlyph(cx, cy, c, g_pal->side);
+        NewsGlyph(cx, cy, c, bg);
         break;
     case PAGE_CALENDAR:
-        CalendarGlyph(cx, cy, c, g_pal->side);
+        CalendarGlyph(cx, cy, c, bg);
         break;
     default: /* 虫眼鏡 */
         Dot(cx - 2, cy - 2, 6.2f, c, 1.0f);
-        Dot(cx - 2, cy - 2, 4.4f, g_pal->side, 1.0f);
+        Dot(cx - 2, cy - 2, 4.4f, bg, 1.0f);
         Ln(cx + 2.6f, cy + 2.6f, cx + 8, cy + 8, 2.0f, c, 1.0f);
         break;
     }
+}
+
+static void DrawPageBody(int p)
+{
+    switch (p)
+    {
+    case PAGE_GENERAL:
+        PageGeneral();
+        break;
+    case PAGE_DOCK:
+        PageDock();
+        break;
+    case PAGE_LAUNCHER:
+        PageLauncher();
+        break;
+    case PAGE_PHOTO:
+        PagePhoto();
+        break;
+    case PAGE_CLOCK:
+        PageClock();
+        break;
+    case PAGE_WEATHER:
+        PageWeather();
+        break;
+    case PAGE_WALLPAPER:
+        PageWallpaper();
+        break;
+    case PAGE_SYSMON:
+        PageSysMon();
+        break;
+    case PAGE_MEMO:
+        PageMemo();
+        break;
+    case PAGE_VIEW:
+        PageViewfolder();
+        break;
+    case PAGE_CURRENCY:
+        PageCurrency();
+        break;
+    case PAGE_STOCK:
+        PageStock();
+        break;
+    case PAGE_NEWS:
+        PageNews();
+        break;
+    case PAGE_CALENDAR:
+        PageCalendar();
+        break;
+    default:
+        PageSearch();
+        break;
+    }
+}
+
+/* すべてのページを「描かずに」なぞって、検索用の索引をつくる */
+static void SqBuild(void)
+{
+    RECT sc = g_clip;
+    int so = g_oy, sg = g_y, sct = g_cardTop, sch = g_cardH, sn = g_nhit;
+    BOOL sic = g_inContent;
+    g_sqN = 0;
+    g_sqCollect = TRUE;
+    g_clip.left = g_clip.top = g_clip.right = g_clip.bottom = 0;
+    g_oy = 0;
+    g_inContent = TRUE;
+    for (int p = 0; p < PAGE_COUNT; p++)
+    {
+        g_sqPage = p;
+        g_sqSecNow[0] = 0;
+        SqFold(kNavName[p], g_sqFPage[p], 24);
+        SqAdd(kNavName[p], kPageSub[p], L"", 0, -1);
+        g_y = 4;
+        DrawPageBody(p);
+        g_sqContentH[p] = g_y + 8;
+    }
+    g_sqCollect = FALSE;
+    g_sqDirty = FALSE;
+    g_clip = sc;
+    g_oy = so;
+    g_y = sg;
+    g_cardTop = sct;
+    g_cardH = sch;
+    g_nhit = sn;
+    g_inContent = sic;
+}
+
+/* 入力された言葉(スペース区切りは AND)で索引をしぼり、点数順に並べる */
+static void SqSearch(void)
+{
+    g_sqResN = 0;
+    wchar_t fq[64];
+    SqFold(g_sqQ, fq, 64);
+    wchar_t *terms[8];
+    int nt = 0;
+    wchar_t *p = fq;
+    while (*p && nt < 8)
+    {
+        while (*p == L' ' || *p == 0x3000)
+            p++;
+        if (!*p)
+            break;
+        terms[nt++] = p;
+        while (*p && *p != L' ' && *p != 0x3000)
+            p++;
+        if (*p)
+            *p++ = 0;
+    }
+    if (!nt)
+        return;
+    int score[SQ_RES];
+    for (int i = 0; i < g_sqN; i++)
+    {
+        const SqEntry *e = &g_sq[i];
+        int sc = 0;
+        BOOL ok = TRUE;
+        for (int t = 0; t < nt && ok; t++)
+        {
+            int v = 0;
+            if (wcsstr(e->ft, terms[t]))
+                v = wcsncmp(e->ft, terms[t], wcslen(terms[t])) == 0 ? 8 : 6;
+            else if (e->fs[0] && wcsstr(e->fs, terms[t]))
+                v = 3;
+            else if (wcsstr(g_sqFPage[e->page], terms[t]))
+                v = 2;
+            else if (wcsstr(e->fd, terms[t]))
+                v = 1;
+            if (!v)
+                ok = FALSE;
+            sc += v;
+        }
+        if (!ok)
+            continue;
+        if (e->rh < 0)
+            sc += 2; /* ページそのものは少し上に */
+        int pos = g_sqResN;
+        while (pos > 0 && score[pos - 1] < sc)
+            pos--;
+        if (pos >= SQ_RES)
+            continue;
+        int last = g_sqResN < SQ_RES ? g_sqResN : SQ_RES - 1;
+        for (int k = last; k > pos; k--)
+        {
+            g_sqRes[k] = g_sqRes[k - 1];
+            score[k] = score[k - 1];
+        }
+        g_sqRes[pos] = i;
+        score[pos] = sc;
+        if (g_sqResN < SQ_RES)
+            g_sqResN++;
+    }
+}
+
+/* n 番目の項目がサイドバーの見える範囲に入るよう、スクロールの行き先を決める */
+static void NavReveal(int n)
+{
+    int t = n * NAV_PITCH, b = t + NAV_H, viewH = NAV_VIEW_H;
+    int maxScr = NAV_TOTAL > viewH ? NAV_TOTAL - viewH : 0;
+    if (t - 4 < g_navTop)
+        g_navTop = t - 4;
+    else if (b + 4 > g_navTop + viewH)
+        g_navTop = b + 4 - viewH;
+    g_navTop = ClampInt(g_navTop, 0, maxScr);
+}
+
+/* 検索結果の cur 番目が見えるようにする */
+static void SqRevealRes(void)
+{
+    int viewH = NAV_VIEW_H, total = g_sqResN * SQ_ROW_PITCH - (SQ_ROW_PITCH - SQ_ROW_H);
+    int maxScr = total > viewH ? total - viewH : 0;
+    int t = g_sqCur * SQ_ROW_PITCH, b = t + SQ_ROW_H;
+    if (t - 4 < g_sqTop)
+        g_sqTop = t - 4;
+    else if (b + 4 > g_sqTop + viewH)
+        g_sqTop = b + 4 - viewH;
+    g_sqTop = ClampInt(g_sqTop, 0, maxScr);
+}
+
+/* 項目の上下の端を、サイドバーの背景色へ溶かす (スクロールできる側だけ) */
+static void NavFade(int y, int dir)
+{
+    for (int k = 0; k < 14; k++)
+        RR(0, dir > 0 ? y + k : y - k, SIDE_W - 1, 1, 0, g_pal->side, 1.0f - k / 14.0f);
+}
+
+/* 端のぼかしと、右の細いスクロール位置バー */
+static void NavScrollDeco(float sc, int maxScr, int viewH, int total, int listT, int listB)
+{
+    if (maxScr <= 0)
+        return;
+    if (sc > 1.0f)
+        NavFade(listT, 1);
+    if (sc < maxScr - 1.0f)
+        NavFade(listB - 1, -1);
+    float th = fmaxf(28.0f, (float)viewH * viewH / total);
+    float ty = NAV_TOP + (viewH - th) * sc / (float)maxScr;
+    FillRRd(F(SIDE_W - 8), ty * g_dpi, F(SIDE_W - 5), (ty + th) * g_dpi, 1.5f * g_dpi, g_pal->sub, 0.45f);
+}
+
+/* 検索欄 */
+static void DrawSearchField(void)
+{
+    int x = 14, y = SQ_TOP, w = SIDE_W - 28, h = 32;
+    BOOL hv = IsHover(W_SQFIELD, 0);
+    uint32_t fb = (hv && !g_sqFocus) ? g_pal->fieldHover : g_pal->field;
+    RR(x, y, w, h, 10, fb, 1.0f);
+    if (g_sqFocus)
+        RRs(x, y, w, h, 10, 1.5f, g_pal->accent, 1.0f);
+    else
+        RRs(x, y, w, h, 10, 1.0f, g_pal->border, 1.0f);
+
+    /* 虫眼鏡 */
+    float mx = (float)(x + 18), my = y + h * 0.5f;
+    uint32_t ic = g_sqFocus ? g_pal->accent : g_pal->sub;
+    Dot(mx - 1.5f, my - 1.5f, 5.2f, ic, 1.0f);
+    Dot(mx - 1.5f, my - 1.5f, 3.6f, fb, 1.0f);
+    Ln(mx + 2.4f, my + 2.4f, mx + 6.5f, my + 6.5f, 1.7f, ic, 1.0f);
+
+    int tx = x + 34, tw = w - 34 - (g_sqLen > 0 ? 30 : 10);
+    SIZE a = {0, 0};
+    SelectObject(g_mem, g_fBody);
+    if (g_sqCaret > 0)
+        GetTextExtentPoint32W(g_mem, g_sqQ, g_sqCaret, &a);
+    int offDev = a.cx > S(tw) ? a.cx - S(tw) : 0; /* 長いときは、キャレットが見えるよう左へ送る */
+    RECT keep = g_clip;
+    if (g_clip.left < S(tx))
+        g_clip.left = S(tx);
+    if (g_clip.right > S(tx + tw))
+        g_clip.right = S(tx + tw);
+    if (g_sqLen == 0)
+        Txt(L"設定を検索", tx, y, tw, h, g_fBody, g_pal->sub, FL_L);
+    else
+        Txt(g_sqQ, tx - (int)(offDev / g_dpi + 0.5f), y, 1200, h, g_fBody, g_pal->text, DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
+    g_sqCaretX = S(tx) + a.cx - offDev;
+    g_sqCaretY = S(y + 6);
+    if (g_sqFocus)
+        FillRRd((float)g_sqCaretX, (float)S(y + 7), (float)g_sqCaretX + fmaxf(1.0f, g_dpi), (float)S(y + h - 7), 0, g_pal->text, 1.0f);
+    g_clip = keep;
+
+    AddHit(x, y, g_sqLen > 0 ? w - 32 : w, h, W_SQFIELD, 0, TRUE, FALSE, 10);
+    if (g_sqLen > 0)
+    { /* ✕ (入力を消す) */
+        float cx = (float)(x + w - 18);
+        BOOL ch = IsHover(W_SQCLEAR, 0);
+        Dot(cx, my, 8.0f, g_pal->sub, ch ? 0.5f : 0.28f);
+        Ln(cx - 2.8f, my - 2.8f, cx + 2.8f, my + 2.8f, 1.6f, g_pal->text, 0.85f);
+        Ln(cx + 2.8f, my - 2.8f, cx - 2.8f, my + 2.8f, 1.6f, g_pal->text, 0.85f);
+        AddHit(x + w - 32, y + 4, 28, 24, W_SQCLEAR, 0, TRUE, FALSE, 12);
+    }
+}
+
+/* 検索結果の一覧 (項目の一覧の代わりに出す) */
+static void DrawSearchResults(int listT, int listB, int viewH, uint32_t selBg)
+{
+    int x = 14, w = SIDE_W - 28, h = SQ_ROW_H;
+    if (g_sqResN == 0)
+    {
+        Txt(L"見つかりませんでした", 14, NAV_TOP + 22, w, 24, g_fBody, g_pal->text, FL_C);
+        Txt(L"別の言葉でお試しください", 14, NAV_TOP + 48, w, 20, g_fSmall, g_pal->sub, FL_C);
+        return;
+    }
+    int total = g_sqResN * SQ_ROW_PITCH - (SQ_ROW_PITCH - SQ_ROW_H);
+    int maxScr = total > viewH ? total - viewH : 0;
+    g_sqTop = ClampInt(g_sqTop, 0, maxScr);
+    float sc = Clampf(AnimVal(SQ_SCR_ANIM, (float)g_sqTop), 0.0f, (float)maxScr);
+    int scI = (int)(sc + 0.5f);
+    for (int i = 0; i < g_sqResN; i++)
+    {
+        int y = NAV_TOP + i * SQ_ROW_PITCH - scI;
+        if (y + h < listT || y > listB)
+            continue;
+        const SqEntry *e = &g_sq[g_sqRes[i]];
+        BOOL cur = i == g_sqCur, hv = IsHover(W_SQRES, i);
+        uint32_t bg = g_pal->side;
+        if (cur)
+        {
+            RR(x, y, w, h, 10, selBg, 1.0f);
+            RR(x + 4, y + h / 2 - 9, 3, 18, 2, g_pal->accent, 1.0f);
+            bg = selBg;
+        }
+        else if (hv)
+        {
+            RR(x, y, w, h, 10, g_pal->fieldHover, 0.75f);
+            bg = Mix(g_pal->side, g_pal->fieldHover, 0.75f);
+        }
+        NavIcon(e->page, (float)(x + 26), (float)y + h * 0.5f, cur ? g_pal->accent : g_pal->sub, bg);
+        Txt(e->title, x + 46, y + 5, w - 52, 22, cur ? g_fSec : g_fBody, g_pal->text, FL_L);
+        wchar_t sub[112];
+        if (e->rh < 0)
+            _snwprintf(sub, 112, L"ページ");
+        else if (e->rh == 0 || !e->sec[0])
+            _snwprintf(sub, 112, L"%ls", kNavName[e->page]);
+        else
+            _snwprintf(sub, 112, L"%ls › %ls", kNavName[e->page], e->sec);
+        sub[111] = 0;
+        Txt(sub, x + 46, y + 27, w - 52, 16, g_fSmall, g_pal->sub, FL_L);
+        int hy = y < NAV_TOP ? NAV_TOP : y, hb = y + h > listB ? listB : y + h;
+        if (hb - hy >= 10)
+            AddHit(x, hy, w, hb - hy, W_SQRES, i, TRUE, FALSE, 10);
+    }
+    NavScrollDeco(sc, maxScr, viewH, total, listT, listB);
 }
 
 static void DrawSidebar(void)
@@ -2625,26 +3294,71 @@ static void DrawSidebar(void)
     FillRRd(0, 0, F(SIDE_W), (float)g_ph, 0, g_pal->side, 1.0f);
     RR(SIDE_W - 1, 0, 1, WIN_H, 0, g_pal->border, 0.8f);
 
-    /* 左上のロゴ (青と白のマーク) は表示しない */
-    Txt(L"PromDock", 24, 24, SIDE_W - 48, 34, g_fApp, g_pal->text, FL_L);
+    /* いちばん上: アプリ名 + 小さな「設定」(ロゴのマークは表示しない) */
+    Txt(L"PromDock", 24, 12, SIDE_W - 48, 30, g_fApp, g_pal->text, FL_L);
+    Txt(L"設定", 24, 14, SIDE_W - 48, 26, g_fSmall, g_pal->sub, FL_R);
+    DrawSearchField();
+
+    /* ページが切り替わったときだけ、選んだ項目が見える位置へ送る (ホイールでの移動は邪魔しない) */
+    int viewH = NAV_VIEW_H, total = NAV_TOTAL;
+    int maxScr = total > viewH ? total - viewH : 0;
+    if (g_page != g_navSeen)
+    {
+        NavReveal(g_page);
+        g_navSeen = g_page;
+    }
+    g_navTop = ClampInt(g_navTop, 0, maxScr);
+    float sc = Clampf(AnimVal(NAV_SCR_ANIM, (float)g_navTop), 0.0f, (float)maxScr);
+    int scI = (int)(sc + 0.5f);
+
+    /* 項目を並べる領域 (はみ出した項目はここで切る) */
+    int listT = NAV_TOP - 6, listB = NAV_TOP + viewH;
+    if (g_clip.top < S(listT))
+        g_clip.top = S(listT);
+    if (g_clip.bottom > S(listB))
+        g_clip.bottom = S(listB);
+    uint32_t selBg = Mix(g_pal->side, g_pal->accent, g_dark ? 0.20f : 0.11f);
+
+    if (g_sqLen > 0)
+    {
+        DrawSearchResults(listT, listB, viewH, selBg);
+        g_clip = save;
+        return;
+    }
+
+    /* 選択ハイライト: 項目の間をなめらかにスライドする淡いアクセント色のピル + 左のインジケーター */
+    float pos = AnimVal(NAV_ANIM + PAGE_COUNT, (float)g_page);
+    {
+        float py = (float)NAV_TOP + pos * NAV_PITCH - (float)scI;
+        FillRRd(F(14), py * g_dpi, F(SIDE_W - 14), (py + NAV_H) * g_dpi, F(10), selBg, 1.0f);
+        FillRRd(F(14 + 4), (py + NAV_H / 2 - 9) * g_dpi, F(14 + 4 + 3), (py + NAV_H / 2 + 9) * g_dpi, F(2),
+                g_pal->accent, 1.0f);
+    }
 
     for (int i = 0; i < PAGE_COUNT; i++)
     {
-        int y = 80 + i * 38, x = 14, w = SIDE_W - 28, h = 35;
+        int y = NAV_TOP + i * NAV_PITCH - scI, x = 14, w = SIDE_W - 28, h = NAV_H;
+        if (y + h < listT || y > listB)
+            continue;
         BOOL sel = i == g_page;
-        BOOL hv = IsHover(W_NAV, i);
-        if (sel)
-        {
-            RR(x, y, w, h, 10, g_pal->card, 1.0f);
-            RRs(x, y, w, h, 10, 1.0f, g_pal->border, 0.9f);
-            RR(x + 1, y + 9, 4, 17, 2, g_pal->accent, 1.0f);
-        }
-        else if (hv)
-            RR(x, y, w, h, 10, g_pal->fieldHover, 0.7f);
-        NavIcon(i, (float)(x + 30), (float)(y + 17.5f), sel ? g_pal->accent : g_pal->sub);
-        Txt(kNavName[i], x + 54, y, w - 60, h, g_fBody, sel ? g_pal->text : g_pal->text, FL_L);
-        AddHit(x, y, w, h, W_NAV, i, TRUE, FALSE, 10);
+        float hv = AnimVal(NAV_ANIM + i, IsHover(W_NAV, i) ? 1.0f : 0.0f);
+        float sa = Clampf(1.0f - fabsf(pos - (float)i), 0.0f, 1.0f); /* ハイライトがどれだけ重なっているか */
+        float ha = hv * (1.0f - sa);
+        uint32_t base = Mix(g_pal->side, g_pal->fieldHover, 0.75f * ha);
+        uint32_t bg = Mix(base, selBg, sa); /* アイコンの抜き色に使う、いまの背景色 */
+        if (ha > 0.01f)
+            RR(x, y, w, h, 10, g_pal->fieldHover, 0.75f * ha);
+        int nx = (int)(2.0f * ha + 0.5f); /* ホバー時にほんの少し右へ寄る */
+        float act = hv > sa ? hv : sa;
+        NavIcon(i, (float)(x + 30 + nx), (float)y + NAV_H * 0.5f, Mix(g_pal->sub, g_pal->accent, sa), bg);
+        Txt(kNavName[i], x + 54 + nx, y, w - 60 - nx, h, sel ? g_fSec : g_fBody,
+            Mix(g_pal->sub, g_pal->text, 0.62f + 0.38f * act), FL_L);
+        /* 当たり判定は、見えている部分だけ */
+        int hy = y < NAV_TOP ? NAV_TOP : y, hb = y + h > listB ? listB : y + h;
+        if (hb - hy >= 10)
+            AddHit(x, hy, w, hb - hy, W_NAV, i, TRUE, FALSE, 10);
     }
+    NavScrollDeco(sc, maxScr, viewH, total, listT, listB);
     g_clip = save;
 }
 
@@ -2683,6 +3397,8 @@ static void DrawFooter(void)
         Button(W_BTN_OK, 0, WIN_W - 36 - 112, y + (FOOT_H - 38) / 2, 112, 38, L"閉じる", 1, TRUE);
 }
 
+static float g_scrollShown; /* いま画面に出ているスクロール位置 (g_scroll[] は行き先) */
+
 static void DrawScrollbar(int vh)
 {
     int mx = g_contentH - vh;
@@ -2691,7 +3407,7 @@ static void DrawScrollbar(int vh)
     g_oy = 0;
     float trackT = (float)HEAD_H, trackH = (float)vh;
     float th = fmaxf(36.0f, trackH * vh / (float)g_contentH);
-    float ty = trackT + (trackH - th) * g_scroll[g_page] / (float)mx;
+    float ty = trackT + (trackH - th) * Clampf(g_scrollShown, 0, (float)mx) / (float)mx;
     FillRRd(F(WIN_W - 12), ty * g_dpi, F(WIN_W - 8), (ty + th) * g_dpi, 2 * g_dpi, g_pal->sub, 0.45f);
 }
 
@@ -2712,60 +3428,18 @@ static void DrawAll(void)
     if (maxScroll < 0)
         maxScroll = 0;
     g_scroll[g_page] = ClampInt(g_scroll[g_page], 0, maxScroll);
+    g_scrollShown = AnimVal(SCROLL_ANIM + g_page, (float)g_scroll[g_page]);
+    g_scrollShown = Clampf(g_scrollShown, 0.0f, (float)maxScroll);
 
     /* コンテンツ (スクロール領域) */
     g_clip.left = S(SIDE_W);
     g_clip.top = S(HEAD_H);
     g_clip.right = g_pw;
     g_clip.bottom = S(WIN_H - FOOT_H);
-    g_oy = HEAD_H - g_scroll[g_page];
+    g_oy = HEAD_H - (int)(g_scrollShown + 0.5f);
     g_inContent = TRUE;
     g_y = 4;
-    switch (g_page)
-    {
-    case PAGE_GENERAL:
-        PageGeneral();
-        break;
-    case PAGE_DOCK:
-        PageDock();
-        break;
-    case PAGE_LAUNCHER:
-        PageLauncher();
-        break;
-    case PAGE_PHOTO:
-        PagePhoto();
-        break;
-    case PAGE_CLOCK:
-        PageClock();
-        break;
-    case PAGE_WEATHER:
-        PageWeather();
-        break;
-    case PAGE_WALLPAPER:
-        PageWallpaper();
-        break;
-    case PAGE_SYSMON:
-        PageSysMon();
-        break;
-    case PAGE_MEMO:
-        PageMemo();
-        break;
-    case PAGE_VIEW:
-        PageViewfolder();
-        break;
-    case PAGE_CURRENCY:
-        PageCurrency();
-        break;
-    case PAGE_NEWS:
-        PageNews();
-        break;
-    case PAGE_CALENDAR:
-        PageCalendar();
-        break;
-    default:
-        PageSearch();
-        break;
-    }
+    DrawPageBody(g_page);
     g_contentH = g_y + 8;
     g_inContent = FALSE;
 
@@ -2787,6 +3461,104 @@ static void Redraw(void)
 {
     if (g_set)
         InvalidateRect(g_set, NULL, FALSE);
+}
+
+/* ---- 検索欄の入力 ---- */
+static void SqChanged(void)
+{
+    g_sqCur = 0;
+    g_sqTop = 0;
+    if (g_sqLen == 0)
+    {
+        g_sqResN = 0;
+        g_sqDirty = TRUE; /* 次に検索するときは、索引をつくり直す */
+    }
+    else
+    {
+        if (g_sqDirty)
+            SqBuild();
+        SqSearch();
+    }
+    Redraw();
+}
+static void SqInsert(const wchar_t *t, int n)
+{
+    for (int k = 0; k < n && g_sqLen < 62; k++)
+    {
+        if (t[k] < 32)
+            continue;
+        memmove(&g_sqQ[g_sqCaret + 1], &g_sqQ[g_sqCaret], (size_t)(g_sqLen - g_sqCaret + 1) * sizeof(wchar_t));
+        g_sqQ[g_sqCaret++] = t[k];
+        g_sqLen++;
+    }
+    SqChanged();
+}
+static void SqDelete(int at)
+{
+    if (at < 0 || at >= g_sqLen)
+        return;
+    memmove(&g_sqQ[at], &g_sqQ[at + 1], (size_t)(g_sqLen - at) * sizeof(wchar_t));
+    g_sqLen--;
+    if (g_sqCaret > at)
+        g_sqCaret--;
+    SqChanged();
+}
+static void SqClear(void)
+{
+    g_sqQ[0] = 0;
+    g_sqLen = g_sqCaret = 0;
+    SqChanged();
+}
+static void SqPaste(HWND hwnd)
+{
+    if (!OpenClipboard(hwnd))
+        return;
+    HANDLE hd = GetClipboardData(CF_UNICODETEXT);
+    if (hd)
+    {
+        const wchar_t *p = (const wchar_t *)GlobalLock(hd);
+        if (p)
+        {
+            int n = 0;
+            while (p[n] && p[n] != L'\r' && p[n] != L'\n' && n < 62)
+                n++;
+            SqInsert(p, n);
+            GlobalUnlock(hd);
+        }
+    }
+    CloseClipboard();
+}
+/* 検索結果へ移動: ページを開き、その行までスクロールして、行を光らせる */
+static void SqGo(int e)
+{
+    if (e < 0 || e >= g_sqN)
+        return;
+    const SqEntry *q = &g_sq[e];
+    int p = q->page;
+    if (p != g_page)
+    {
+        g_page = p;
+        g_focusId = W_NONE;
+    }
+    g_contentH = g_sqContentH[p]; /* 描く前でも、行き先を正しく丸められるように */
+    int vh = WIN_H - FOOT_H - HEAD_H, mx = g_contentH - vh;
+    g_scroll[p] = ClampInt(q->y - 16, 0, mx < 0 ? 0 : mx);
+    if (q->rh >= 0)
+    {
+        g_flashPage = p;
+        g_flashY = q->y;
+        g_flashTick = GetTickCount();
+        if (g_set)
+            SetTimer(g_set, TIMER_FLASH, 33, NULL);
+    }
+    else
+        g_flashPage = -1;
+    Redraw();
+}
+static void SqOpenCur(void)
+{
+    if (g_sqCur >= 0 && g_sqCur < g_sqResN)
+        SqGo(g_sqRes[g_sqCur]);
 }
 
 static void SetPage(int p)
@@ -2867,6 +3639,12 @@ static void SetSlider(int id, int value, BOOL commit)
     case W_SL_VFOPA:
         Viewfolder_SetOpacity(value);
         break;
+    case W_SL_STSIZE:
+        Stock_SetSize(value);
+        break;
+    case W_SL_STOPA:
+        Stock_SetOpacity(value);
+        break;
     case W_SL_CCSIZE:
         Currency_SetSize(value);
         break;
@@ -2921,6 +3699,10 @@ static int SliderGet(int id)
         return Memo_GetOpacity();
     case W_SL_VFOPA:
         return Viewfolder_GetOpacity();
+    case W_SL_STSIZE:
+        return Stock_GetSize();
+    case W_SL_STOPA:
+        return Stock_GetOpacity();
     case W_SL_CCSIZE:
         return Currency_GetSize();
     case W_SL_CCOPA:
@@ -3033,6 +3815,23 @@ static void ShowDropdown(HWND hwnd, const Hit *h)
             AppendMenuW(m, MF_STRING | (i == Currency_GetMain() ? MF_CHECKED : 0), (UINT_PTR)(i + 1), t);
         }
     }
+    else if (h->id == W_DD_STVAR)
+    {
+        n = Stock_VariantCount();
+        for (int i = 0; i < n; i++)
+            AppendMenuW(m, MF_STRING | (i == Stock_GetVariant() ? MF_CHECKED : 0), (UINT_PTR)(i + 1), Stock_VariantName(i));
+    }
+    else if (h->id == W_DD_STMAIN)
+    {
+        n = Stock_SymCount();
+        for (int i = 0; i < n; i++)
+        {
+            wchar_t t[64];
+            _snwprintf(t, 64, L"%s  %s", Stock_SymName(i), Stock_SymFullName(i));
+            t[63] = 0;
+            AppendMenuW(m, MF_STRING | (i == Stock_GetMain() ? MF_CHECKED : 0), (UINT_PTR)(i + 1), t);
+        }
+    }
     else if (h->id == W_DD_NWSRC)
     {
         n = News_SourceCount();
@@ -3121,6 +3920,10 @@ static void ShowDropdown(HWND hwnd, const Hit *h)
         Currency_SetVariant(i);
     else if (h->id == W_DD_CCMAIN)
         Currency_SetMain(i);
+    else if (h->id == W_DD_STVAR)
+        Stock_SetVariant(i);
+    else if (h->id == W_DD_STMAIN)
+        Stock_SetMain(i);
     else if (h->id == W_DD_NWSRC)
         News_SetSource(i);
     else if (h->id == W_DD_NWCARD)
@@ -3150,6 +3953,19 @@ static void Activate(HWND hwnd, const Hit *h)
         return;
     switch (h->id)
     {
+    case W_SQFIELD:
+        g_sqFocus = TRUE;
+        g_sqCaret = g_sqLen;
+        Redraw();
+        break;
+    case W_SQCLEAR:
+        g_sqFocus = TRUE;
+        SqClear();
+        break;
+    case W_SQRES:
+        g_sqCur = h->arg;
+        SqOpenCur();
+        break;
     case W_NAV:
     case W_GOTO:
         SetPage(h->arg);
@@ -3265,6 +4081,8 @@ static void Activate(HWND hwnd, const Hit *h)
     case W_DD_CLVAR:
     case W_DD_CCVAR:
     case W_DD_CCMAIN:
+    case W_DD_STVAR:
+    case W_DD_STMAIN:
     case W_DD_NWSRC:
     case W_DD_NWCARD:
     case W_DD_NWSHAPE:
@@ -3617,6 +4435,67 @@ static void Activate(HWND hwnd, const Hit *h)
         Currency_ResetPosition();
         Notice(L"レートを初期位置に戻しました。", FALSE);
         break;
+    case W_TG_ST:
+        Stock_SetEnabled(!Stock_Enabled());
+        Redraw();
+        break;
+    case W_TG_STSYM:
+        Stock_SetSymSelected(h->arg, !Stock_SymSelected(h->arg));
+        Redraw();
+        break;
+    case W_SEG_STTHEME:
+        Stock_SetTheme(h->arg);
+        Redraw();
+        break;
+    case W_SEG_STUD:
+        Stock_SetUpDown(h->arg);
+        Redraw();
+        break;
+    case W_BTN_STREFRESH:
+        Stock_Refresh();
+        Notice(L"株価を更新しています… (連続の更新は15秒に1回までです)", FALSE);
+        Redraw();
+        break;
+    case W_TG_STMOVE:
+        Stock_SetMovable(!Stock_Movable());
+        Redraw();
+        break;
+    case W_SEG_STRANGE:
+        Stock_SetRange(h->arg);
+        Redraw();
+        break;
+    case W_SEG_STWSEL:
+        Stock_SetSelected(h->arg);
+        Redraw();
+        break;
+    case W_TG_STWON:
+        Stock_SetWidgetOn(!Stock_WidgetOn());
+        Redraw();
+        break;
+    case W_BTN_STWADD:
+        if (Stock_AddWidget() < 0)
+            Notice(L"ウィジェットは8個までです。", FALSE);
+        Redraw();
+        break;
+    case W_BTN_STWDEL:
+        Stock_RemoveWidget();
+        Redraw();
+        break;
+    case W_BTN_STSEARCH:
+        EnableWindow(hwnd, FALSE); /* ダイアログの間は設定画面を触れないように */
+        Stock_SearchAdd(hwnd);
+        EnableWindow(hwnd, TRUE);
+        SetForegroundWindow(hwnd);
+        Redraw();
+        break;
+    case W_BTN_STDEL:
+        Stock_RemoveSym(h->arg);
+        Redraw();
+        break;
+    case W_BTN_STRESET:
+        Stock_ResetPosition();
+        Notice(L"株価を初期位置に戻しました。", FALSE);
+        break;
     case W_BTN_OK:
         if (g_first)
         {
@@ -3638,6 +4517,19 @@ static void FocusMove(int dir)
 {
     if (g_nhit <= 0)
         return;
+    /* サイドバーで、見えている範囲の先に項目があるときは、1つ送ってそこへ移る */
+    if (g_kbd && g_focusId == W_NAV)
+    {
+        int n = g_focusArg + dir;
+        if (n >= 0 && n < PAGE_COUNT &&
+            (n * NAV_PITCH - 4 < g_navTop || n * NAV_PITCH + NAV_H + 4 > g_navTop + NAV_VIEW_H))
+        {
+            NavReveal(n);
+            g_focusArg = n;
+            Redraw();
+            return;
+        }
+    }
     int cur = -1;
     for (int i = 0; i < g_nhit; i++)
         if (g_hit[i].id == g_focusId && g_hit[i].arg == g_focusArg)
@@ -3654,10 +4546,11 @@ static void FocusMove(int dir)
             {
                 int top = (int)(g_hit[i].r.top / g_dpi), bot = (int)(g_hit[i].r.bottom / g_dpi);
                 int vt = HEAD_H, vb = WIN_H - FOOT_H;
+                int shown = (int)(g_av[SCROLL_ANIM + g_page] + 0.5f);
                 if (top < vt + 4)
-                    g_scroll[g_page] -= (vt + 4 - top);
+                    g_scroll[g_page] = shown - (vt + 4 - top);
                 else if (bot > vb - 4)
-                    g_scroll[g_page] += (bot - (vb - 4));
+                    g_scroll[g_page] = shown + (bot - (vb - 4));
                 if (g_scroll[g_page] < 0)
                     g_scroll[g_page] = 0;
             }
@@ -3725,7 +4618,7 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             BitBlt(dc, 0, 0, g_pw, g_ph, g_mem, 0, 0, SRCCOPY);
             BOOL anim = FALSE;
             for (int i = 0; i < ANIM_N; i++)
-                if (g_ainit[i] && fabsf(g_at[i] - g_av[i]) > 0.003f)
+                if (g_ainit[i] && fabsf(g_at[i] - g_av[i]) > (i >= SCROLL_ANIM ? 0.4f : 0.003f))
                     anim = TRUE;
             if (anim)
                 SetTimer(hwnd, TIMER_ANIM, 16, NULL);
@@ -3741,9 +4634,9 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             for (int i = 0; i < ANIM_N; i++)
             {
                 float d = g_at[i] - g_av[i];
-                if (fabsf(d) > 0.003f)
+                if (fabsf(d) > (i >= SCROLL_ANIM ? 0.4f : 0.003f))
                 {
-                    g_av[i] += d * 0.42f;
+                    g_av[i] += d * (i >= SCROLL_ANIM ? 0.22f : 0.42f); /* スクロールはゆっくり減速 */
                     any = TRUE;
                 }
                 else
@@ -3751,6 +4644,12 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             }
             if (!any)
                 KillTimer(hwnd, TIMER_ANIM);
+            InvalidateRect(hwnd, NULL, FALSE);
+        }
+        else if (wp == TIMER_FLASH)
+        {
+            if (SqFlashAlpha() <= 0.0f)
+                KillTimer(hwnd, TIMER_FLASH);
             InvalidateRect(hwnd, NULL, FALSE);
         }
         else if (wp == TIMER_NOTICE)
@@ -3806,7 +4705,7 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     case WM_SETCURSOR:
         if (LOWORD(lp) == HTCLIENT && g_hoverId != W_NONE)
         {
-            SetCursor(LoadCursor(NULL, IDC_HAND));
+            SetCursor(LoadCursor(NULL, g_hoverId == W_SQFIELD ? IDC_IBEAM : IDC_HAND));
             return TRUE;
         }
         break;
@@ -3816,6 +4715,7 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         SetFocus(hwnd);
         g_kbd = FALSE;
         Hit *h = HitAt(GET_X_LPARAM(lp), GET_Y_LPARAM(lp));
+        g_sqFocus = h && h->en && (h->id == W_SQFIELD || h->id == W_SQRES || h->id == W_SQCLEAR);
         if (h && h->en)
         {
             g_pressId = h->id;
@@ -3872,6 +4772,25 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     case WM_MOUSEWHEEL:
     {
         int d = GET_WHEEL_DELTA_WPARAM(wp);
+        POINT pt = {GET_X_LPARAM(lp), GET_Y_LPARAM(lp)}; /* ホイールの座標は画面基準 */
+        ScreenToClient(hwnd, &pt);
+        if (pt.x < S(SIDE_W))
+        { /* サイドバーの上では、項目の一覧 (検索中は結果の一覧) を送る */
+            if (g_sqLen > 0)
+            {
+                int tot = g_sqResN * SQ_ROW_PITCH - (SQ_ROW_PITCH - SQ_ROW_H);
+                int mxr = tot > NAV_VIEW_H ? tot - NAV_VIEW_H : 0;
+                g_sqTop = ClampInt(g_sqTop - d * 64 / 120, 0, mxr);
+                g_hoverId = W_NONE;
+                Redraw();
+                return 0;
+            }
+            int maxScr = NAV_TOTAL > NAV_VIEW_H ? NAV_TOTAL - NAV_VIEW_H : 0;
+            g_navTop = ClampInt(g_navTop - d * 64 / 120, 0, maxScr);
+            g_hoverId = W_NONE;
+            Redraw();
+            return 0;
+        }
         g_scroll[g_page] -= d * 64 / 120;
         int mx = g_contentH - (WIN_H - FOOT_H - HEAD_H);
         g_scroll[g_page] = ClampInt(g_scroll[g_page], 0, mx < 0 ? 0 : mx);
@@ -3879,8 +4798,116 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     }
 
+    case WM_CHAR:
+    {
+        wchar_t c = (wchar_t)wp;
+        if (c < 32 || c == 127)
+        {
+            if (g_sqFocus && c == 8 && g_sqCaret > 0)
+                SqDelete(g_sqCaret - 1);
+            else if (g_sqFocus && c == 0x16)
+                SqPaste(hwnd);
+            return 0;
+        }
+        if (!g_sqFocus)
+        { /* 検索欄を選んでいなくても、文字を打てば検索が始まる (スペースは除く) */
+            if (c == 32 || (GetKeyState(VK_CONTROL) & 0x8000))
+                return 0;
+            g_sqFocus = TRUE;
+            g_sqCaret = g_sqLen;
+        }
+        SqInsert(&c, 1);
+        return 0;
+    }
+
+    case WM_IME_STARTCOMPOSITION:
+    { /* 日本語の変換中の文字を、検索欄のキャレットの位置に出す */
+        g_sqFocus = TRUE;
+        HIMC imc = ImmGetContext(hwnd);
+        if (imc)
+        {
+            COMPOSITIONFORM cf;
+            memset(&cf, 0, sizeof(cf));
+            cf.dwStyle = CFS_POINT;
+            cf.ptCurrentPos.x = g_sqCaretX;
+            cf.ptCurrentPos.y = g_sqCaretY;
+            ImmSetCompositionWindow(imc, &cf);
+            CANDIDATEFORM cd;
+            memset(&cd, 0, sizeof(cd));
+            cd.dwStyle = CFS_CANDIDATEPOS;
+            cd.ptCurrentPos.x = g_sqCaretX;
+            cd.ptCurrentPos.y = g_sqCaretY + S(26);
+            ImmSetCandidateWindow(imc, &cd);
+            ImmReleaseContext(hwnd, imc);
+        }
+        Redraw();
+        break; /* 変換中の窓の表示は、既定の処理に任せる */
+    }
+
     case WM_KEYDOWN:
     {
+        if ((GetKeyState(VK_CONTROL) & 0x8000) && wp == 'F')
+        { /* Ctrl+F で検索欄へ */
+            g_sqFocus = TRUE;
+            g_sqCaret = g_sqLen;
+            Redraw();
+            return 0;
+        }
+        if (g_sqFocus)
+        {
+            switch (wp)
+            {
+            case VK_ESCAPE:
+                if (g_sqLen)
+                    SqClear();
+                else
+                {
+                    g_sqFocus = FALSE;
+                    Redraw();
+                }
+                return 0;
+            case VK_RETURN:
+                SqOpenCur();
+                return 0;
+            case VK_UP:
+            case VK_DOWN:
+                if (g_sqResN > 0)
+                {
+                    g_sqCur = ClampInt(g_sqCur + (wp == VK_UP ? -1 : 1), 0, g_sqResN - 1);
+                    SqRevealRes();
+                    Redraw();
+                }
+                return 0;
+            case VK_LEFT:
+                if (g_sqCaret > 0)
+                    g_sqCaret--;
+                Redraw();
+                return 0;
+            case VK_RIGHT:
+                if (g_sqCaret < g_sqLen)
+                    g_sqCaret++;
+                Redraw();
+                return 0;
+            case VK_HOME:
+                g_sqCaret = 0;
+                Redraw();
+                return 0;
+            case VK_END:
+                g_sqCaret = g_sqLen;
+                Redraw();
+                return 0;
+            case VK_DELETE:
+                SqDelete(g_sqCaret);
+                return 0;
+            case VK_SPACE: /* 文字として入る。ボタンの操作にはしない */
+                return 0;
+            case VK_TAB:
+                g_sqFocus = FALSE;
+                break;
+            default:
+                break;
+            }
+        }
         switch (wp)
         {
         case VK_TAB:
@@ -3916,10 +4943,13 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 SetSlider(h->id, SliderGet(h->id) + d * st, TRUE);
             }
             else if (h->id == W_SEG_CCTHEME || h->id == W_SEG_CCVS || h->id == W_SEG_CCUD || h->id == W_SEG_CCRANGE ||
-                     h->id == W_SEG_CCWSEL)
+                     h->id == W_SEG_CCWSEL || h->id == W_SEG_STTHEME || h->id == W_SEG_STUD || h->id == W_SEG_STRANGE ||
+                     h->id == W_SEG_STWSEL)
             {
-                int n = h->id == W_SEG_CCTHEME ? Currency_ThemeCount()
-                                               : (h->id == W_SEG_CCRANGE ? Currency_RangeCount() : (h->id == W_SEG_CCWSEL ? Currency_WidgetCount() : 2));
+                int n = h->id == W_SEG_STTHEME ? Stock_ThemeCount() : h->id == W_SEG_STRANGE ? Stock_RangeCount()
+                                                                  : h->id == W_SEG_STWSEL    ? Stock_WidgetCount()
+                                                                  : h->id == W_SEG_CCTHEME   ? Currency_ThemeCount()
+                                                                                             : (h->id == W_SEG_CCRANGE ? Currency_RangeCount() : (h->id == W_SEG_CCWSEL ? Currency_WidgetCount() : 2));
                 int a = ClampInt(h->arg + d, 0, n - 1);
                 Hit copy = *h;
                 copy.arg = a;
@@ -3963,6 +4993,7 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     case WM_DESTROY:
         KillTimer(hwnd, TIMER_ANIM);
         KillTimer(hwnd, TIMER_NOTICE);
+        KillTimer(hwnd, TIMER_FLASH);
         if (g_mem && g_oldBmp)
             SelectObject(g_mem, g_oldBmp);
         if (g_dib)
@@ -3983,6 +5014,12 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
 static void OpenSettingsWindow(int page)
 {
+    g_navSeen = -1; /* 開くときは、選んでいる項目が見える位置にする */
+    g_sqQ[0] = 0;   /* 検索欄は空にして開く */
+    g_sqLen = g_sqCaret = g_sqResN = 0;
+    g_sqFocus = FALSE;
+    g_sqDirty = TRUE;
+    g_flashPage = -1;
     if (page >= 0)
         g_page = ClampInt(page, 0, PAGE_COUNT - 1);
     if (g_set)
@@ -4049,6 +5086,7 @@ void Settings_RefreshSysMon(void) { Redraw(); }
 void Settings_RefreshMemo(void) { Redraw(); }
 void Settings_RefreshViewfolder(void) { Redraw(); }
 void Settings_RefreshCurrency(void) { Redraw(); }
+void Settings_RefreshStock(void) { Redraw(); }
 void Settings_RefreshNews(void) { Redraw(); }
 void Settings_RefreshCalendar(void) { Redraw(); }
 

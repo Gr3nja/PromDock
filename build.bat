@@ -1,7 +1,7 @@
 @echo off
 rem ============================================================
 rem  PromDock build script (MSVC)
-rem    build.bat        : build  -> build\PromDock.exe (promdock.c + launcher.c + setting.c + searchbar.c + photoframe.c + clock.c + weather.c + wallpaper.c + sysmon.c + notice.c + currency.c + stock.c + news.c + calendar.c を1つのexeに)
+rem    build.bat        : build  -> build\PromDock.exe (promdock.c + launcher.c + setting.c + searchbar.c + photoframe.c + clock.c + weather.c + wallpaper.c + sysmon.c + notice.c + memo.c + viewfolder.c + currency.c + stock.c + news.c + calendar.c を1つのexeに)
 rem    build.bat run    : build and launch
 rem
 rem  Works in any of these situations:
@@ -9,6 +9,9 @@ rem    1) Run inside "x64 Native Tools Command Prompt for VS"
 rem       (cl.exe is already on PATH -> compiles right away)
 rem    2) Double-click / plain cmd: Visual Studio or Build Tools is
 rem       located automatically (vswhere, then common install paths)
+rem
+rem  NOPAUSE: set NOPAUSE=1 before calling to skip the final pause
+rem           (make_installer.bat does this)
 rem ============================================================
 setlocal
 cd /d "%~dp0"
@@ -164,9 +167,9 @@ echo [OK] build\PromDock.exe
 if /i "%~1"=="run" start "" "build\PromDock.exe"
 
 :done
-rem --- keep the window open when launched by double-click ---
+rem --- keep the window open when launched by double-click (skipped if NOPAUSE is set) ---
 echo %cmdcmdline% | find /i "/c" >nul
-if not errorlevel 1 pause
+if not errorlevel 1 if not defined NOPAUSE pause
 endlocal & exit /b %RC%
 
 rem ------------------------------------------------------------

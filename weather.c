@@ -8,7 +8,8 @@
  *       天気データは Open-Meteo (https://open-meteo.com / 無料・APIキー不要) から WinHTTP で取得
  *       取得は別スレッド。30分ごとに自動更新 (失敗したら2分後に再試行)。前回の結果は weather.ini にキャッシュ
  *   - 場所: ドロップダウンから都市を選ぶ / 「緯度・経度を指定…」で好きな場所を指定
- *   - デザイン (variant): 0:カード / 1:細字(大・背景なし) / 2:予報(5日) / 3:縦並び / 4:ミニ / 5:週間 / 6:スカイ(青) / 7:アイコン(大・背景なし) / 8:巨大(気温のみ・背景なし)
+ *   - デザイン (variant): 0:カード / 1:細字(大・背景なし) / 2:予報(5日) / 3:縦並び / 4:ミニ / 5:週間 / 6:スカイ(青) / 7:アイコン(大・背景なし) / 8:巨大(気温のみ・背景なし) /
+ *       9:ネオン / 10:オーロラ / 11:ノワール (ドック (promdock.c) と同じ配色のカード)
  *       天気アイコンは画像を使わず、コードで描画 (晴れ・月・くもり・霧・雨・雪・雷雨)
  *   - 気温の単位: ℃ / ℉
  *   - 検索バー・画像・時計と同じく、最奥 (壁紙のすぐ上=デスクトップの上) に置く。ドラッグ移動可 (ロック可)、位置は自動保存
@@ -16,7 +17,7 @@
  *   - 設定は exe と同じフォルダの weather.ini に保存
  *       [Weather]
  *       enabled=1
- *       variant=0      (0〜8)
+ *       variant=0      (0〜11)
  *       city=2         (都市の番号。最後の番号 = 緯度・経度の指定)
  *       lat=35.6895    (city が「指定」のときの緯度・経度)
  *       lon=139.6917
@@ -101,8 +102,9 @@ static const wchar_t *const WX_FONTS[] = {L"Hiragino Maru Gothic ProN", L"ヒラ
 #define POS_AUTO 0x7fffffff
 #define FETCH_OK_MS (30 * 60 * 1000)
 #define FETCH_RETRY_MS (2 * 60 * 1000)
-#define N_VARIANTS 9
-#define DEF_CITY 2 /* 東京 */
+#define N_VARIANTS 12
+#define VAR_THEME0 9 /* 9〜11: ネオン / オーロラ / ノワール */
+#define DEF_CITY 2   /* 東京 */
 #define PI_F 3.14159265f
 
 #define MENU_UNIT_C 1
@@ -197,6 +199,7 @@ static BOOL g_failed, g_fetching;
 
 static int ClampI(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
 static float Clamp01(float x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }
+static float Lerpf(float a, float b, float t) { return a + (b - a) * t; }
 static int S(float v) { return (int)(v * g_dpi + 0.5f); }
 static float U(float v) { return v * g_dpi * g_size / 100.0f; } /* 大きさ(%) を反映した 論理px -> デバイスpx */
 static int Ui(float v) { return (int)(U(v) + 0.5f); }
@@ -751,7 +754,7 @@ static void RebuildFonts(void)
 {
     FreeFonts();
     const wchar_t *name = PickFontName();
-    static const float kBig[N_VARIANTS] = {44, 62, 34, 40, 28, 30, 44, 44, 96};
+    static const float kBig[N_VARIANTS] = {44, 62, 34, 40, 28, 30, 44, 44, 96, 44, 44, 44};
     float big = kBig[g_var];
     float mid = (g_var == 1 || g_var == 8) ? 15.0f : 14.0f;
     g_fBig = MkFont(Ui(big), FW_LIGHT, name);
@@ -805,6 +808,62 @@ static void DrawBgC(float rad, float alpha, float cr, float cg, float cb)
 }
 
 static void DrawBg(float rad, float alpha) { DrawBgC(rad, alpha, 28, 28, 32); }
+
+/* ------------------------------------------------------------------ */
+/* ドックと同じ配色のデザイン (ネオン / オーロラ / ノワール)                  */
+/*   塗り・枠線は promdock.c の g_themes と同じ値 (clock.c / sysmon.c と共通)。 */
+/* ------------------------------------------------------------------ */
+typedef struct
+{
+    float f0[4], f1[4];           /* 塗り (r,g,b,a): f0 = 左上(または上) / f1 = 右下(または下) */
+    BOOL diag;                    /* TRUE: 斜めにグラデーション / FALSE: 上→下 */
+    float b0[4], b1[4];           /* 枠線の色 */
+    float bw, shine, glow, rad;   /* 枠線の太さ / 上半分の光沢 / 枠線の内側の発光 / 角丸 (論理px) */
+    float txt[3], acc[3], dat[3]; /* 気温・天気 / 場所の名前 / 湿度・最高最低 などの文字色 */
+} WxTheme;
+
+static const WxTheme kTh[3] = {
+    /* 9: ネオン (濃い紺 + マゼンタ→シアンに発光する枠線) */
+    {{12, 10, 26, 0.86f}, {12, 10, 26, 0.86f}, TRUE, {255, 64, 200, 1.0f}, {64, 220, 255, 1.0f}, 1.6f, 0.05f, 0.30f, 16.0f, {228, 248, 255}, {90, 245, 255}, {150, 225, 255}},
+    /* 10: オーロラ (紫→ピンクのグラデーション + 光沢 + 白い細い縁) */
+    {{110, 90, 255, 0.62f}, {255, 110, 180, 0.62f}, TRUE, {255, 255, 255, 0.40f}, {255, 255, 255, 0.40f}, 1.0f, 0.18f, 0.0f, 20.0f, {255, 255, 255}, {255, 242, 214}, {255, 255, 255}},
+    /* 11: ノワール (黒 + シャンパンゴールドの細い縁・文字。角はほぼ直角) */
+    {{6, 6, 7, 0.95f}, {14, 14, 15, 0.95f}, FALSE, {196, 164, 104, 0.35f}, {222, 190, 130, 0.85f}, 1.0f, 0.0f, 0.0f, 5.0f, {240, 230, 210}, {222, 190, 130}, {222, 190, 130}},
+};
+
+/* 窓全体をテーマで塗る。「背景の濃さ」は塗りの濃さに掛かる (78% が基準) */
+static void DrawThemeBg(const WxTheme *T, float rad)
+{
+    float mul = g_opa / 78.0f;
+    float bw = fmaxf(1.0f, U(T->bw)), gr = U(10.0f);
+    for (int y = 0; y < g_H; y++)
+        for (int x = 0; x < g_W; x++)
+        {
+            float px = x + 0.5f, py = y + 0.5f;
+            float d = RRectDist(px, py, 0, 0, (float)g_W, (float)g_H, rad);
+            float cov = Clamp01(0.5f - d);
+            if (cov <= 0)
+                continue;
+            float t = T->diag ? Clamp01((px / g_W + py / g_H) * 0.5f) : Clamp01(py / g_H);
+            float fa = Lerpf(T->f0[3], T->f1[3], t) * mul;
+            if (fa > 1.0f)
+                fa = 1.0f;
+            BlendPx(x, y, Lerpf(T->f0[0], T->f1[0], t), Lerpf(T->f0[1], T->f1[1], t), Lerpf(T->f0[2], T->f1[2], t),
+                    fa * cov);
+            if (T->shine > 0 && py < g_H * 0.5f)
+                BlendPx(x, y, 255, 255, 255, T->shine * (1.0f - py / (g_H * 0.5f)) * cov);
+            float cr = Lerpf(T->b0[0], T->b1[0], t), cg = Lerpf(T->b0[1], T->b1[1], t),
+                  cb = Lerpf(T->b0[2], T->b1[2], t), ca = Lerpf(T->b0[3], T->b1[3], t);
+            if (T->glow > 0)
+            {
+                float k = Clamp01(1.0f + d / gr); /* d は内側で負。縁に近いほど 1 */
+                BlendPx(x, y, cr, cg, cb, T->glow * k * k * cov);
+            }
+            float bd = Clamp01(0.5f - (fabsf(d + bw * 0.5f) - bw * 0.5f));
+            if (bd > 0)
+                BlendPx(x, y, cr, cg, cb, ca * bd);
+        }
+}
 
 /* 背景のないデザインでも全面をつかめるように、ほぼ透明 (alpha=1) で全体を塗る */
 static void HitFill(void)
@@ -994,7 +1053,8 @@ static void DrawWxIcon(int kind, BOOL night, float cx, float cy, float s)
 /* ------------------------------------------------------------------ */
 static const wchar_t *const kWeekday[7] = {L"日", L"月", L"火", L"水", L"木", L"金", L"土"};
 static const wchar_t *const kVarNames[N_VARIANTS] = {L"カード", L"細字 (大)", L"予報 (5日)", L"縦並び", L"ミニ",
-                                                     L"週間", L"スカイ (青)", L"アイコン (大)", L"巨大 (気温のみ)"};
+                                                     L"週間", L"スカイ (青)", L"アイコン (大)", L"巨大 (気温のみ)",
+                                                     L"ネオン", L"オーロラ", L"ノワール"};
 
 static int Disp(double c)
 {
@@ -1057,14 +1117,35 @@ static BOOL NoData(BOOL shadow)
     return TRUE;
 }
 
-static void RenderCard(BOOL sky)
+/* カード。sky: スカイ(青) / th >= 0: 0:ネオン 1:オーロラ 2:ノワール */
+static void RenderCard(BOOL sky, int th)
 {
-    const float gr = 214, gg = 184, gb = 132; /* 控えめなシャンパンゴールド */
-    if (sky)
+    const WxTheme *T = th >= 0 ? &kTh[th] : NULL;
+    float lc[3] = {214, 184, 132}; /* 場所 (控えめなシャンパンゴールド) */
+    float tc[3] = {248, 248, 250}; /* 気温 */
+    float wc[3] = {238, 238, 240}; /* 天気の名前 */
+    float dc[3] = {238, 238, 240}; /* 湿度・最高/最低 */
+    float dA1 = 0.55f, dA2 = 0.7f;
+    if (T)
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            lc[i] = T->acc[i];
+            tc[i] = wc[i] = T->txt[i];
+            dc[i] = T->dat[i];
+        }
+        dA1 = 0.68f;
+        dA2 = 0.82f;
+        DrawThemeBg(T, T->rad * U(1.0f));
+    }
+    else if (sky)
+    {
         DrawBgC(U(16), g_opa / 100.0f, 58, 108, 182);
+        lc[0] = lc[1] = lc[2] = 255;
+    }
     else
         DrawBg(U(16), g_opa / 100.0f);
-    Txt(g_fSm, LocName(), U(16), U(18), 0, sky ? 255 : gr, sky ? 255 : gg, sky ? 255 : gb, 0.92f, FALSE);
+    Txt(g_fSm, LocName(), U(16), U(18), 0, lc[0], lc[1], lc[2], 0.92f, FALSE);
     if (NoData(FALSE))
         return;
     int kind;
@@ -1073,18 +1154,18 @@ static void RenderCard(BOOL sky)
     DrawWxIcon(kind, !g_data.isDay, U(50), U(64), U(62));
     wchar_t t[64];
     FmtTemp(g_data.temp, t, 64);
-    Txt(g_fBig, t, U(94), U(60), 0, 248, 248, 250, 0.97f, FALSE);
-    Txt(g_fMid, lab, U(96), U(90), 0, 238, 238, 240, 0.75f, FALSE);
+    Txt(g_fBig, t, U(94), U(60), 0, tc[0], tc[1], tc[2], 0.97f, FALSE);
+    Txt(g_fMid, lab, U(96), U(90), 0, wc[0], wc[1], wc[2], T ? 0.85f : 0.75f, FALSE);
 
     _snwprintf(t, 64, L"湿度 %d%%", g_data.hum);
     t[63] = 0;
-    Txt(g_fSm, t, U(16), U(108), 0, 238, 238, 240, 0.55f, FALSE);
+    Txt(g_fSm, t, U(16), U(108), 0, dc[0], dc[1], dc[2], dA1, FALSE);
     wchar_t hi[16], lo[16];
     FmtTemp(g_data.dmax[0], hi, 16);
     FmtTemp(g_data.dmin[0], lo, 16);
     _snwprintf(t, 64, L"最高 %s  最低 %s", hi, lo);
     t[63] = 0;
-    Txt(g_fSm, t, g_W - U(16), U(108), 2, 238, 238, 240, 0.7f, FALSE);
+    Txt(g_fSm, t, g_W - U(16), U(108), 2, dc[0], dc[1], dc[2], dA2, FALSE);
 }
 
 static void RenderBig(void)
@@ -1297,7 +1378,7 @@ static void WeatherRender(void)
         RenderWeek();
         break;
     case 6:
-        RenderCard(TRUE);
+        RenderCard(TRUE, -1);
         break;
     case 7:
         RenderIconBig();
@@ -1305,8 +1386,13 @@ static void WeatherRender(void)
     case 8:
         RenderHuge();
         break;
+    case 9:
+    case 10:
+    case 11:
+        RenderCard(FALSE, g_var - VAR_THEME0); /* ネオン / オーロラ / ノワール */
+        break;
     default:
-        RenderCard(FALSE);
+        RenderCard(FALSE, -1);
         break;
     }
     POINT src = {0, 0};

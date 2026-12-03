@@ -15,7 +15,7 @@
  *   - 時計・天気と同じく、最前面ではなく最奥 (壁紙のすぐ上=デスクトップの上) に置く
  *   - ドラッグで好きな場所に移動できる (アプリ設定でロックも可能)。位置は自動保存
  *   - 右クリック: デザイン / 項目の表示 / 更新間隔 / ドラッグ移動 / 消す / アプリ設定
- *   - 負荷が高いほど色が変わる (青 → 黄 → 赤。ネオン・オーロラ・ノワールはそれぞれの配色で変わる)
+ *   - 負荷が高いほど色が変わる (青 → 黄 → 赤)。ネオン・オーロラ・ノワールは負荷で変えず、バーは枠線と同じ色
  *   - 設定は exe と同じフォルダの sysmon.ini に保存
  *       [SysMon]
  *       enabled=1
@@ -545,24 +545,23 @@ static void DrawBg(float rad, float alpha)
 /* ------------------------------------------------------------------ */
 typedef struct
 {
-    float f0[4], f1[4];            /* 塗り (r,g,b,a): f0 = 左上(または上) / f1 = 右下(または下) */
-    BOOL diag;                     /* TRUE: 斜めにグラデーション / FALSE: 上→下 */
-    float b0[4], b1[4];            /* 枠線の色 */
-    float bw, shine, glow, rad;    /* 枠線の太さ / 上半分の光沢 / 枠線の内側の発光 / 角丸 (論理px) */
-    float lbl[3], val[3];          /* 項目名 / 値の文字色 */
-    float low[3], mid[3], high[3]; /* 負荷が 低 / 中 (70%〜) / 高 (90%〜) のときの色 */
-    float trk[4];                  /* バーの土台 (r,g,b,a) */
-    float barH;                    /* バーの太さ (論理px) */
-    BOOL barGlow;                  /* バーを発光させる */
+    float f0[4], f1[4];         /* 塗り (r,g,b,a): f0 = 左上(または上) / f1 = 右下(または下) */
+    BOOL diag;                  /* TRUE: 斜めにグラデーション / FALSE: 上→下 */
+    float b0[4], b1[4];         /* 枠線の色 */
+    float bw, shine, glow, rad; /* 枠線の太さ / 上半分の光沢 / 枠線の内側の発光 / 角丸 (論理px) */
+    float lbl[3], val[3];       /* 項目名 / 値の文字色 */
+    float trk[4];               /* バーの土台 (r,g,b,a) */
+    float barH;                 /* バーの太さ (論理px) */
+    BOOL barGlow;               /* バーを発光させる */
 } SmTheme;
 
 static const SmTheme kTh[3] = {
     /* 9: ネオン (濃い紺 + マゼンタ→シアンに発光する枠線。バーは発光するシアン) */
-    {{12, 10, 26, 0.86f}, {12, 10, 26, 0.86f}, TRUE, {255, 64, 200, 1.0f}, {64, 220, 255, 1.0f}, 1.6f, 0.05f, 0.30f, 16.0f, {228, 248, 255}, {150, 225, 255}, {90, 245, 255}, {255, 64, 200}, {255, 120, 80}, {150, 90, 255, 0.22f}, 5.0f, TRUE},
+    {{12, 10, 26, 0.86f}, {12, 10, 26, 0.86f}, TRUE, {255, 64, 200, 1.0f}, {64, 220, 255, 1.0f}, 1.6f, 0.05f, 0.30f, 16.0f, {228, 248, 255}, {150, 225, 255}, {150, 90, 255, 0.22f}, 5.0f, TRUE},
     /* 10: オーロラ (紫→ピンクのグラデーション + 光沢 + 白い細い縁) */
-    {{110, 90, 255, 0.62f}, {255, 110, 180, 0.62f}, TRUE, {255, 255, 255, 0.40f}, {255, 255, 255, 0.40f}, 1.0f, 0.18f, 0.0f, 20.0f, {255, 255, 255}, {255, 255, 255}, {255, 255, 255}, {255, 226, 120}, {255, 84, 104}, {255, 255, 255, 0.22f}, 6.0f, FALSE},
+    {{110, 90, 255, 0.62f}, {255, 110, 180, 0.62f}, TRUE, {255, 255, 255, 0.40f}, {255, 255, 255, 0.40f}, 1.0f, 0.18f, 0.0f, 20.0f, {255, 255, 255}, {255, 255, 255}, {255, 255, 255, 0.22f}, 6.0f, FALSE},
     /* 11: ノワール (黒 + シャンパンゴールドの細い縁・文字。バーは細いゴールドの線) */
-    {{6, 6, 7, 0.95f}, {14, 14, 15, 0.95f}, FALSE, {196, 164, 104, 0.35f}, {222, 190, 130, 0.85f}, 1.0f, 0.0f, 0.0f, 5.0f, {222, 190, 130}, {240, 230, 210}, {222, 190, 130}, {240, 150, 70}, {255, 98, 98}, {222, 190, 130, 0.18f}, 3.0f, FALSE},
+    {{6, 6, 7, 0.95f}, {14, 14, 15, 0.95f}, FALSE, {196, 164, 104, 0.35f}, {222, 190, 130, 0.85f}, 1.0f, 0.0f, 0.0f, 5.0f, {222, 190, 130}, {240, 230, 210}, {222, 190, 130, 0.18f}, 3.0f, FALSE},
 };
 
 static const SmTheme *ThemeOf(void) { return g_var >= VAR_THEME0 ? &kTh[g_var - VAR_THEME0] : NULL; }
@@ -601,12 +600,24 @@ static void DrawThemeBg(const SmTheme *T, float rad)
         }
 }
 
-static void ThemeLoadColor(const SmTheme *T, float f, float *r, float *g, float *b)
+/* バーの塗り: 枠線と同じ色 (b0 → b1 のグラデーション)。gL〜gR がバー全体の幅で、塗った分だけ見える。
+ * ネオン・オーロラ・ノワールでは負荷が高くても色は変えない */
+static void FillRRectGrad(float L, float T, float R, float B, float rad, const SmTheme *Th, float gL, float gR, float a)
 {
-    const float *c = f < 0.70f ? T->low : (f < 0.90f ? T->mid : T->high);
-    *r = c[0];
-    *g = c[1];
-    *b = c[2];
+    if (R <= L || B <= T)
+        return;
+    int x0 = ClampI((int)L - 1, 0, g_W), x1 = ClampI((int)R + 2, 0, g_W);
+    int y0 = ClampI((int)T - 1, 0, g_H), y1 = ClampI((int)B + 2, 0, g_H);
+    for (int y = y0; y < y1; y++)
+        for (int x = x0; x < x1; x++)
+        {
+            float cov = Clamp01(0.5f - RRectDist(x + 0.5f, y + 0.5f, L, T, R, B, rad));
+            if (cov <= 0)
+                continue;
+            float t = gR > gL ? Clamp01((x + 0.5f - gL) / (gR - gL)) : 0.0f;
+            BlendPx(x, y, Lerpf(Th->b0[0], Th->b1[0], t), Lerpf(Th->b0[1], Th->b1[1], t), Lerpf(Th->b0[2], Th->b1[2], t),
+                    a * cov);
+        }
 }
 
 static void HitFill(void)
@@ -615,7 +626,7 @@ static void HitFill(void)
         g_bits[i] = 0x01000000u; /* 完全に透明な所はクリックが通り抜けるので、ほぼ透明で塗る */
 }
 
-/* 負荷に応じた色: 低 = 青 / 高 = 黄 / 危険 = 赤 */
+/* 負荷に応じた色: 低 = 青 / 高 = 黄 / 危険 = 赤 (ネオン・オーロラ・ノワール以外のデザイン) */
 static void LoadColor(float f, float *r, float *g, float *b)
 {
     if (f < 0.70f)
@@ -925,7 +936,7 @@ static void RenderBars(const SmTheme *T)
         wchar_t v[96];
         ItemValue(i, v, 96);
         float lh = (float)TextH(g_fBold);
-        float f = ItemFrac(i), r, g, b;
+        float f = ItemFrac(i), r = 255, g = 255, b = 255;
         float bhgt = (T ? T->barH : 6.0f) * sc;
         if (T)
         {
@@ -942,9 +953,7 @@ static void RenderBars(const SmTheme *T)
             FillRRect(L, Tp, R, B, bhgt * 0.5f, T->trk[0], T->trk[1], T->trk[2], T->trk[3]);
         else
             FillRRect(L, Tp, R, B, 3.0f * sc, 255, 255, 255, 0.16f);
-        if (T)
-            ThemeLoadColor(T, i == 3 ? 0.0f : f, &r, &g, &b);
-        else
+        if (!T)
             LoadColor(i == 3 ? 0.0f : f, &r, &g, &b);
         float fw = (R - L) * f;
         if (fw > 0)
@@ -952,8 +961,11 @@ static void RenderBars(const SmTheme *T)
             float rr = T ? bhgt * 0.5f : 3.0f * sc;
             float R2 = L + (fw < bhgt ? bhgt : fw);
             if (T && T->barGlow) /* ネオン: バーのまわりをにじませる */
-                FillRRect(L - 2.0f * sc, Tp - 2.5f * sc, R2 + 2.0f * sc, B + 2.5f * sc, rr + 2.5f * sc, r, g, b, 0.22f);
-            FillRRect(L, Tp, R2, B, rr, r, g, b, 1.0f);
+                FillRRectGrad(L - 2.0f * sc, Tp - 2.5f * sc, R2 + 2.0f * sc, B + 2.5f * sc, rr + 2.5f * sc, T, L, R, 0.22f);
+            if (T)
+                FillRRectGrad(L, Tp, R2, B, rr, T, L, R, 1.0f);
+            else
+                FillRRect(L, Tp, R2, B, rr, r, g, b, 1.0f);
         }
         k++;
     }

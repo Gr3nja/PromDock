@@ -14,7 +14,7 @@
  *   - 濃いチャコールの半透明 + 白い文字 + 控えめな金色 (AM/PM) の落ち着いた見た目。アナログの針 (秒針も) は白
  *   - スタイルごとにデザインを選べる (variant)
  *       デジタル : 0:カード / 1:細字(大・日付なし) / 2:縦並び / 3:分を小さく / 4:7セグ /
- *                  5:ネオン / 6:オーロラ / 7:ノワール
+ *                  5:ネオン / 6:オーロラ / 7:ノワール / 8:フリップ / 9:ロック画面 / 10:すりガラス / 11:ロック画面(太字)
  *       アナログ : 0:カード / 1:リング / 2:波形ライト / 3:波形ダーク / 4:波形白枠 / 5:石(明) / 6:石(暗) /
  *                  7:ネオン / 8:オーロラ / 9:ノワール
  *       (ネオン・オーロラ・ノワールはドック (promdock.c) と同じ配色)
@@ -22,7 +22,7 @@
  *       [Clock]
  *       enabled=1
  *       style=0        (0:デジタル / 1:アナログ)
- *       variant_digital=0   (0〜7)
+ *       variant_digital=0   (0〜11)
  *       variant_analog=0    (0〜9)
  *       h24=1
  *       seconds=1
@@ -98,7 +98,7 @@ static const wchar_t *const CK_FONTS[] = {L"Hiragino Maru Gothic ProN", L"ヒラ
 #define TIMER_TICK 1 /* 時刻が変わったか見張る */
 #define TIMER_Z 2    /* 最奥の位置を保つための見張り */
 #define POS_AUTO 0x7fffffff
-#define N_VAR_DIGITAL 8
+#define N_VAR_DIGITAL 12
 #define N_VAR_ANALOG 10
 #define MENU_STYLE_DIGITAL 1
 #define MENU_STYLE_ANALOG 2
@@ -387,6 +387,34 @@ static void RebuildFonts(void)
         tpx = 84;
         spx = 38;
         dpx = 16;
+    }
+    else if (var == 8) /* フリップ */
+    {
+        tpx = 60;
+        tw = FW_BOLD;
+        dpx = 15;
+        dw = FW_NORMAL;
+    }
+    else if (var == 9) /* ロック画面 */
+    {
+        tpx = 92;
+        tw = FW_NORMAL;
+        dpx = 17;
+        dw = FW_NORMAL;
+    }
+    else if (var == 10) /* すりガラス */
+    {
+        tpx = 100;
+        tw = FW_LIGHT;
+        dpx = 15;
+        dw = FW_NORMAL;
+    }
+    else if (var == 11) /* ロック画面 (太字) */
+    {
+        tpx = 92;
+        tw = FW_BOLD;
+        dpx = 17;
+        dw = FW_SEMIBOLD;
     }
     g_fTime = MkFont(S(tpx * sc), tw, name);
     g_fDate = MkFont(S(dpx * sc), dw, name);
@@ -714,7 +742,8 @@ static void Seg7Metrics(float *dh, float *dw, float *t, float *sp, float *colW)
 /* ------------------------------------------------------------------ */
 static const wchar_t *const kWeekday[7] = {L"日", L"月", L"火", L"水", L"木", L"金", L"土"};
 static const wchar_t *const kVarDigital[N_VAR_DIGITAL] = {L"カード", L"細字 (大)", L"縦並び", L"分を小さく",
-                                                          L"7セグ", L"ネオン", L"オーロラ", L"ノワール"};
+                                                          L"7セグ", L"ネオン", L"オーロラ", L"ノワール",
+                                                          L"フリップ", L"ロック画面", L"すりガラス", L"ロック画面 (太字)"};
 static const wchar_t *const kVarAnalog[N_VAR_ANALOG] = {L"カード", L"リング", L"波形 (ライト)",
                                                         L"波形 (ダーク)", L"波形 (白い枠)", L"コンクリート (明)",
                                                         L"コンクリート (暗)", L"ネオン", L"オーロラ",
@@ -736,7 +765,31 @@ static void CalcSize(int *w, int *h)
         return;
     }
     int var = g_vr[0];
-    if (var == 0 || var >= 5) /* カード / ネオン・オーロラ・ノワール */
+    if (var == 8) /* フリップ: 2桁ずつのカードを並べる */
+    {
+        int pad = S(14 * sc), gapC = S(8 * sc), gap = S(8 * sc);
+        int digH = g_digBot - g_digTop + 1;
+        int n = g_sec ? 3 : 2;
+        int cardW = 2 * g_digitW + S(22 * sc), cardH = digH + S(30 * sc);
+        int cw = n * cardW + (n - 1) * gapC;
+        int dateW = g_date ? DateMaxW() + (g_h24 ? 0 : S(40 * sc)) : 0;
+        *w = (cw > dateW ? cw : dateW) + 2 * pad;
+        *h = cardH + (g_date ? gap + TextH(g_fDate) : 0) + 2 * pad;
+        return;
+    }
+    if (var >= 9) /* ロック画面 / すりガラス / ロック画面(太字): 背景なしの大きな数字 + 上に日付 */
+    {
+        int pad = S(14 * sc), gap = S(8 * sc);
+        int digH = g_digBot - g_digTop + 1;
+        int dh = g_date ? TextH(g_fDate) + (var == 10 ? S(10 * sc) : 0) : 0;
+        int dateW = g_date ? DateMaxW() + (var == 10 ? S(36 * sc) : 0) : 0;
+        int apW = g_h24 ? 0 : S(6 * sc) + TextW(g_fAp, L"PM");
+        int cw = 4 * g_digitW + g_adv[10] + apW;
+        *w = (cw > dateW ? cw : dateW) + 2 * pad;
+        *h = digH + (g_date ? dh + gap : 0) + 2 * pad;
+        return;
+    }
+    if (var == 0 || (var >= 5 && var <= 7)) /* カード / ネオン・オーロラ・ノワール */
     {
         *w = S(264 * sc);
         *h = S((g_date ? 112 : 84) * sc);
@@ -822,7 +875,7 @@ static void UpdateApMask(BOOL pm)
 /* 秒の表示が時計の見た目に影響するか (縦並び・分を小さく・7セグ は秒を使わない) */
 static BOOL ShowsSeconds(void)
 {
-    if (g_style == 0 && g_vr[0] >= 2 && g_vr[0] <= 4)
+    if (g_style == 0 && ((g_vr[0] >= 2 && g_vr[0] <= 4) || g_vr[0] >= 9))
         return FALSE;
     return g_sec;
 }
@@ -845,7 +898,7 @@ static void RenderDigital(const SYSTEMTIME *st, int th)
         for (int i = 0; i < 3; i++)
         {
             dc[i] = T->txt[i];
-            cc[i] = th == 0 ? T->sec[i] : T->txt[i]; /* ネオンはコロンだけマゼンタ */
+            cc[i] = T->txt[i]; /* コロンも数字と同じ色 */
             dt[i] = T->dat[i];
         }
         dtA = 0.72f;
@@ -1033,33 +1086,40 @@ static void RenderAnalogTheme(const SYSTEMTIME *st, int th)
 
     DrawThemeBg(T, R); /* W = H なので rad = R で円になる */
 
+    /* 目盛り・日付・針の色。ネオンは枠と中心の点以外はすべて白 */
+    float tk[3] = {T->acc[0], T->acc[1], T->acc[2]}, dtc[3] = {T->dat[0], T->dat[1], T->dat[2]};
+    float sec[3] = {T->sec[0], T->sec[1], T->sec[2]};
+    if (th == 0)
+        for (int i = 0; i < 3; i++)
+            tk[i] = dtc[i] = sec[i] = 255;
+
     for (int i = 0; i < 12; i++)
     {
         BOOL major = (i % 3) == 0;
         float a = i * 30.0f * rad, sx = sinf(a), sy = -cosf(a);
         float r0 = R * (major ? 0.75f : 0.82f), r1 = R * 0.88f;
         DrawSeg(cx + sx * r0, cy + sy * r0, cx + sx * r1, cy + sy * r1,
-                major ? fmaxf(1.6f, 2.2f * d) : fmaxf(1.0f, 1.2f * d), T->acc[0], T->acc[1], T->acc[2],
+                major ? fmaxf(1.6f, 2.2f * d) : fmaxf(1.0f, 1.2f * d), tk[0], tk[1], tk[2],
                 major ? 0.95f : 0.55f);
     }
     if (g_date)
     {
         UpdateDateMask(st);
-        BlitMask(&g_mDate, (int)(cx - g_mDate.w * 0.5f), (int)(cy + R * 0.42f - g_mDate.h * 0.5f + 0.5f), T->dat[0],
-                 T->dat[1], T->dat[2], 0.72f);
+        BlitMask(&g_mDate, (int)(cx - g_mDate.w * 0.5f), (int)(cy + R * 0.42f - g_mDate.h * 0.5f + 0.5f), dtc[0],
+                 dtc[1], dtc[2], 0.72f);
     }
-    if (th == 0) /* ネオン: 針のまわりをうっすら発光 */
+    if (th == 0) /* ネオン: 針のまわりをうっすら白く発光 */
     {
-        Hand(cx, cy, ha, R * 0.42f, 3.6f * d + 5.0f * d, 150, 90, 255, 0.22f);
-        Hand(cx, cy, ma, R * 0.66f, 2.6f * d + 5.0f * d, 150, 90, 255, 0.22f);
+        Hand(cx, cy, ha, R * 0.42f, 3.6f * d + 5.0f * d, 255, 255, 255, 0.14f);
+        Hand(cx, cy, ma, R * 0.66f, 2.6f * d + 5.0f * d, 255, 255, 255, 0.14f);
     }
     Hand(cx, cy, ha, R * 0.42f, 3.6f * d, T->txt[0], T->txt[1], T->txt[2], 0.97f);
     Hand(cx, cy, ma, R * 0.66f, 2.6f * d, T->txt[0], T->txt[1], T->txt[2], 0.97f);
     if (g_sec)
     {
         if (th == 0)
-            Hand(cx, cy, sa, R * 0.74f, fmaxf(1.2f, 1.3f * d) + 4.0f * d, T->sec[0], T->sec[1], T->sec[2], 0.20f);
-        Hand(cx, cy, sa, R * 0.74f, fmaxf(1.2f, 1.3f * d), T->sec[0], T->sec[1], T->sec[2], 0.95f);
+            Hand(cx, cy, sa, R * 0.74f, fmaxf(1.2f, 1.3f * d) + 4.0f * d, sec[0], sec[1], sec[2], 0.14f);
+        Hand(cx, cy, sa, R * 0.74f, fmaxf(1.2f, 1.3f * d), sec[0], sec[1], sec[2], 0.95f);
     }
     DrawDot(cx, cy, 3.4f * d, T->sec[0], T->sec[1], T->sec[2], 1.0f);
 }
@@ -1287,6 +1347,190 @@ static void RenderSeg7(const SYSTEMTIME *st)
         BlitMask(&g_mAp, (int)(x + gap), (int)(y + dh) - 1 - g_mAp.bot, gr, gg, gb, 0.92f);
 }
 
+/* ------------------------------------------------------------------ */
+/* フリップ / ロック画面 / すりガラス                                       */
+/* ------------------------------------------------------------------ */
+/* 輪郭だけ光るガラス風の文字: 内側を薄く塗り、縁 (k px) を明るくする */
+static void BlitMaskGlass(const Mask *m, int dx, int dy, int k, float r, float g, float bl, float fillA, float edgeA)
+{
+    if (!m->p)
+        return;
+    for (int y = 0; y < m->h; y++)
+    {
+        int py = dy + y;
+        if (py < 0 || py >= g_H)
+            continue;
+        for (int x = 0; x < m->w; x++)
+        {
+            int px = dx + x;
+            if (px < 0 || px >= g_W)
+                continue;
+            int v = m->p[y * m->w + x];
+            if (!v)
+                continue;
+            int mn = v, nb;
+            nb = x - k >= 0 ? m->p[y * m->w + x - k] : 0;
+            if (nb < mn)
+                mn = nb;
+            nb = x + k < m->w ? m->p[y * m->w + x + k] : 0;
+            if (nb < mn)
+                mn = nb;
+            nb = y - k >= 0 ? m->p[(y - k) * m->w + x] : 0;
+            if (nb < mn)
+                mn = nb;
+            nb = y + k < m->h ? m->p[(y + k) * m->w + x] : 0;
+            if (nb < mn)
+                mn = nb;
+            float a = fillA * v / 255.0f + edgeA * (v - mn) / 255.0f;
+            if (a > 1.0f)
+                a = 1.0f;
+            BlendPx(px, py, r, g, bl, a);
+        }
+    }
+}
+
+/* g_glyph の文字列を描く。mode 0:そのまま / 1:影付き / 2:ガラス (輪郭) */
+static void DrawGlyphsEx(const wchar_t *s, int x, int top, float r, float g, float bl, float a, int mode)
+{
+    int k = (int)fmaxf(1.0f, 1.8f * g_dpi * g_size / 100.0f);
+    for (; *s; s++)
+    {
+        BOOL colon = *s == L':';
+        int idx = colon ? 10 : (*s - L'0');
+        int cell = colon ? g_adv[10] : g_digitW;
+        int px = x + (cell - g_adv[idx]) / 2 - 1, py = top - g_digTop;
+        if (mode == 2)
+            BlitMaskGlass(&g_glyph[idx], px, py, k, r, g, bl, 0.20f * a, 0.85f * a);
+        else if (mode == 1)
+            BlitMaskS(&g_glyph[idx], px, py, r, g, bl, a);
+        else
+            BlitMask(&g_glyph[idx], px, py, r, g, bl, a);
+        x += cell;
+    }
+}
+
+/* 角丸四角を塗る (fa) + 縁取り (ba)。bw は縁の太さ(px) */
+static void FillRRect(float L, float T, float R, float B, float rad, float r, float g, float bl, float fa, float ba,
+                      float bw)
+{
+    int x0 = ClampI((int)floorf(L) - 1, 0, g_W), x1 = ClampI((int)ceilf(R) + 1, 0, g_W);
+    int y0 = ClampI((int)floorf(T) - 1, 0, g_H), y1 = ClampI((int)ceilf(B) + 1, 0, g_H);
+    for (int y = y0; y < y1; y++)
+        for (int x = x0; x < x1; x++)
+        {
+            float d = RRectDist(x + 0.5f, y + 0.5f, L, T, R, B, rad);
+            float cov = Clamp01(0.5f - d);
+            if (cov <= 0)
+                continue;
+            if (fa > 0)
+                BlendPx(x, y, r, g, bl, fa * cov);
+            if (ba > 0)
+            {
+                float ring = Clamp01(0.5f - (fabsf(d + bw * 0.5f) - bw * 0.5f));
+                BlendPx(x, y, 255, 255, 255, ba * ring);
+            }
+        }
+}
+
+/* 8: フリップ (2桁ずつのカード。中央に分割線) */
+static void RenderFlip(const SYSTEMTIME *st)
+{
+    float sc = g_size / 100.0f;
+    DrawBg(20.0f * g_dpi * sc, g_opa / 100.0f);
+    int hr = st->wHour;
+    BOOL pm = hr >= 12;
+    if (!g_h24)
+    {
+        hr %= 12;
+        if (hr == 0)
+            hr = 12;
+        UpdateApMask(pm);
+    }
+    wchar_t part[3][4];
+    _snwprintf(part[0], 4, L"%02d", hr);
+    _snwprintf(part[1], 4, L"%02d", st->wMinute);
+    _snwprintf(part[2], 4, L"%02d", st->wSecond);
+    int n = g_sec ? 3 : 2;
+    int pad = S(14 * sc), gapC = S(8 * sc), gap = S(8 * sc);
+    int digH = g_digBot - g_digTop + 1;
+    int cardW = 2 * g_digitW + S(22 * sc), cardH = digH + S(30 * sc);
+    int cw = n * cardW + (n - 1) * gapC;
+    int x0 = (g_W - cw) / 2, y0 = pad;
+    float lh = fmaxf(1.0f, 1.6f * g_dpi * sc);
+    for (int i = 0; i < n; i++)
+    {
+        float L = (float)(x0 + i * (cardW + gapC)), T = (float)y0;
+        FillRRect(L, T, L + cardW, T + cardH, (float)S(10 * sc), 52, 52, 56, 0.88f, 0, 0);
+        DrawGlyphsEx(part[i], (int)L + (cardW - CellsW(part[i])) / 2, y0 + (cardH - digH) / 2, 248, 248, 250, 0.97f, 0);
+        /* 中央の分割線 (数字の上にも重なる) */
+        float my = T + cardH * 0.5f;
+        for (int y = (int)(my - lh); y <= (int)(my + lh); y++)
+            for (int x = (int)L + 1; x < (int)L + cardW - 1; x++)
+            {
+                float dy = fabsf(y + 0.5f - my);
+                float cov = Clamp01(lh * 0.5f + 0.5f - dy);
+                BlendPx(x, y, 8, 8, 10, 0.62f * cov);
+            }
+    }
+    if (g_date)
+    {
+        UpdateDateMask(st);
+        int dy = y0 + cardH + gap;
+        BlitMask(&g_mDate, (g_W - g_mDate.w) / 2, dy, 238, 238, 240, 0.80f);
+        if (!g_h24)
+            BlitMask(&g_mAp, g_W - pad - g_mAp.w, dy, 214, 184, 132, 0.92f);
+    }
+}
+
+/* 9: ロック画面 / 10: すりガラス / 11: ロック画面 (太字) */
+static void RenderLock(const SYSTEMTIME *st, int var)
+{
+    float sc = g_size / 100.0f;
+    int pad = S(14 * sc), gap = S(8 * sc);
+    int digH = g_digBot - g_digTop + 1;
+    HitFill();
+    int hr = st->wHour;
+    BOOL pm = hr >= 12;
+    if (!g_h24)
+    {
+        hr %= 12;
+        if (hr == 0)
+            hr = 12;
+        UpdateApMask(pm);
+    }
+    wchar_t ts[12];
+    _snwprintf(ts, 12, g_h24 ? L"%02d:%02d" : L"%d:%02d", hr, st->wMinute);
+    ts[11] = 0;
+
+    float tr = 255, tg = 255, tb = 255; /* ロック画面系 (9, 10, 11) はすべて真っ白 */
+    int y = pad;
+    if (g_date)
+    {
+        UpdateDateMask(st);
+        int dh = TextH(g_fDate);
+        if (var == 10) /* 日付を薄い枠 (ピル) で囲む */
+        {
+            int pillH = dh + S(10 * sc), pillW = g_mDate.w + S(36 * sc);
+            float L = (g_W - pillW) * 0.5f;
+            FillRRect(L, (float)y, L + pillW, (float)(y + pillH), pillH * 0.5f, 255, 255, 255, 0.10f, 0.50f,
+                      fmaxf(1.0f, 1.2f * g_dpi * sc));
+            BlitMask(&g_mDate, (g_W - g_mDate.w) / 2, y + (pillH - g_mDate.h) / 2, 255, 255, 255, 0.92f);
+            y += pillH + gap;
+        }
+        else
+        {
+            BlitMaskS(&g_mDate, (g_W - g_mDate.w) / 2, y, tr, tg, tb, 1.0f);
+            y += dh + gap;
+        }
+    }
+    int tw = CellsW(ts), gp = S(6 * sc);
+    int total = tw + (g_h24 ? 0 : gp + g_mAp.w);
+    int x = (g_W - total) / 2;
+    DrawGlyphsEx(ts, x, y, tr, tg, tb, 1.0f, var == 10 ? 2 : 1);
+    if (!g_h24)
+        BlitMaskS(&g_mAp, x + tw + gp, y + digH - 1 - g_mAp.bot, 255, 255, 255, 0.95f);
+}
+
 static void ClockRender(void)
 {
     if (!g_hwnd || !g_bits)
@@ -1298,10 +1542,14 @@ static void ClockRender(void)
         RenderAnalog(&st);
     else if (g_vr[0] == 0)
         RenderDigital(&st, -1);
-    else if (g_vr[0] >= 5)
+    else if (g_vr[0] >= 5 && g_vr[0] <= 7)
         RenderDigital(&st, g_vr[0] - 5); /* 5:ネオン 6:オーロラ 7:ノワール */
     else if (g_vr[0] == 4)
         RenderSeg7(&st);
+    else if (g_vr[0] == 8)
+        RenderFlip(&st);
+    else if (g_vr[0] >= 9)
+        RenderLock(&st, g_vr[0]);
     else
         RenderDigitalFree(&st);
 

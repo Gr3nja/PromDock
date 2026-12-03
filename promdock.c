@@ -77,6 +77,9 @@ void PhotoFrame_Shutdown(void);
 /* clock.c (デスクトップに置ける時計) */
 void Clock_Init(HINSTANCE hInst);
 void Clock_Shutdown(void);
+/* calendar.c (デスクトップに置ける月のカレンダー) */
+void Calendar_Init(HINSTANCE hInst);
+void Calendar_Shutdown(void);
 void SysMon_Init(HINSTANCE hInst);
 void SysMon_Shutdown(void);
 /* memo.c (デスクトップに置けるメモ帳) */
@@ -85,6 +88,13 @@ void Memo_Shutdown(void);
 /* weather.c (デスクトップに置ける天気・気温) */
 void Weather_Init(HINSTANCE hInst);
 void Weather_Shutdown(void);
+/* news.c (デスクトップに置けるニュース) */
+void News_Init(HINSTANCE hInst);
+void News_Shutdown(void);
+void Viewfolder_Init(HINSTANCE hInst);
+void Viewfolder_Shutdown(void);
+void Currency_Init(HINSTANCE hInst);
+void Currency_Shutdown(void);
 
 void Notice_Init(HINSTANCE hInst);
 void Notice_Shutdown(void);
@@ -3562,9 +3572,13 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE hPrev, PWSTR cmdLine, int nShow)
     SearchBar_Init(hInst);
     PhotoFrame_Init(hInst);
     Clock_Init(hInst);
+    Calendar_Init(hInst);
     SysMon_Init(hInst);
     Weather_Init(hInst);
+    News_Init(hInst);
+    Currency_Init(hInst);
     Memo_Init(hInst);
+    Viewfolder_Init(hInst);
     Notice_Init(hInst);
     LoadConfig(); /* ドックの数・設定・アイコン一覧を読む */
     for (int di = 0; di < g_nDocks; di++)
@@ -3596,9 +3610,13 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE hPrev, PWSTR cmdLine, int nShow)
     free(g_lblMask);
     DestroyGhost();
     Notice_Shutdown();
+    Viewfolder_Shutdown();
     Memo_Shutdown();
+    Currency_Shutdown();
+    News_Shutdown();
     Weather_Shutdown();
     SysMon_Shutdown();
+    Calendar_Shutdown();
     Clock_Shutdown();
     PhotoFrame_Shutdown();
     SearchBar_Shutdown();

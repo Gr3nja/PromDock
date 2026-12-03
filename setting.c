@@ -22,6 +22,7 @@
  *     システムモニタ: CPU・メモリ・ディスク・ネットワークの使用状況 (デザイン・項目・更新間隔・大きさ・背景の濃さ・位置)  (保存先: sysmon.ini)
  *     メモ      : デスクトップの付箋メモ (書き込み・デザイン・色・文字の大きさ・背景の濃さ・位置とサイズ)  (保存先: memo.ini / 本文は memo.txt)
  *     壁紙      : 動く壁紙 (内蔵アニメ / 画像・GIF / 動画 mp4・フレームレート・速さ)  (保存先: wallpaper.ini / 実体は wallpaper.c)
+ *     通貨      : デスクトップの仮想通貨レート (デザイン・テーマ・表示する通貨・メイン通貨・換算先・上昇下降の色・大きさ・背景の濃さ・位置)  (保存先: currency.ini)
  *
  *   - アプリ全体の設定は exe と同じフォルダの settings.ini に保存
  *       [PromDock]
@@ -36,7 +37,7 @@
  *     Settings_DockEnabled()      ... ドックが有効か
  *     Settings_LauncherEnabled()  ... ランチャーが有効か
  *     Settings_Open()             ... 設定ウィンドウを開く (最後に見ていたページ)
- *     Settings_OpenPage(page)     ... 指定ページで開く (0:全般 1:ドック 2:ランチャー 3:検索バー 4:画像・GIF追加 5:時計 6:天気 7:壁紙 8:システムモニタ 9:メモ)
+ *     Settings_OpenPage(page)     ... 指定ページで開く (0:全般 1:ドック 2:ランチャー 3:検索バー 4:画像・GIF追加 5:時計 6:天気 7:壁紙 8:システムモニタ 9:メモ 10:ビュー 11:通貨 12:ニュース 13:カレンダー)
  *     Settings_PreTranslate(msg)  ... メッセージループで TranslateMessage の前に呼ぶ
  *     Settings_RefreshSearchBar() ... 検索バーの一覧・ボタン表示を更新 (searchbar.c から呼ばれる)
  *     Settings_RefreshPhotoFrame() ... 画像・GIF追加の一覧・ボタン表示を更新 (photoframe.c から呼ばれる)
@@ -44,6 +45,9 @@
  *     Settings_RefreshWeather()    ... 天気ページの表示を更新 (weather.c から呼ばれる)
  *     Settings_RefreshSysMon()     ... システムモニタページの表示を更新 (sysmon.c から呼ばれる)
  *     Settings_RefreshMemo()       ... メモページの表示を更新 (memo.c から呼ばれる)
+ *     Settings_RefreshCurrency()   ... 通貨ページの表示を更新 (currency.c から呼ばれる)
+ *     Settings_RefreshNews()       ... ニュースページの表示を更新 (news.c から呼ばれる)
+ *     Settings_RefreshCalendar()   ... カレンダーページの表示を更新 (calendar.c から呼ばれる)
  *     Settings_Shutdown()         ... 終了時に1回
  */
 #define _CRT_SECURE_NO_WARNINGS
@@ -210,6 +214,21 @@ void Memo_ResetPosition(void);
 void Memo_Edit(void);
 int Memo_Length(void);
 
+/* viewfolder.c (デスクトップに置けるビュー: Fences のようなフォルダー) */
+BOOL Viewfolder_Enabled(void);
+void Viewfolder_SetEnabled(BOOL on);
+int Viewfolder_Count(void);
+void Viewfolder_Name(int i, wchar_t *out, int cch);
+void Viewfolder_Detail(int i, wchar_t *out, int cch);
+BOOL Viewfolder_Remove(int i, HWND owner);
+BOOL Viewfolder_AddFromSettings(HWND owner, BOOL folder);
+int Viewfolder_GetOpacity(void);
+void Viewfolder_SetOpacity(int pct);
+int Viewfolder_GetDesign(void);
+void Viewfolder_SetDesign(int d);
+int Viewfolder_DesignCount(void);
+const wchar_t *Viewfolder_DesignName(int i);
+
 /* weather.c (デスクトップ天気) */
 BOOL Weather_Enabled(void);
 void Weather_SetEnabled(BOOL on);
@@ -235,6 +254,100 @@ void Weather_SetMovable(BOOL on);
 void Weather_ResetPosition(void);
 void Weather_Refresh(void);
 void Weather_Status(wchar_t *out, int cch);
+
+/* currency.c (デスクトップ仮想通貨レート) */
+BOOL Currency_Enabled(void);
+void Currency_SetEnabled(BOOL on);
+int Currency_VariantCount(void);
+const wchar_t *Currency_VariantName(int i);
+int Currency_GetVariant(void);
+void Currency_SetVariant(int v);
+int Currency_ThemeCount(void);
+const wchar_t *Currency_ThemeName(int i);
+int Currency_GetTheme(void);
+void Currency_SetTheme(int t);
+int Currency_CoinCount(void);
+const wchar_t *Currency_CoinName(int i);
+const wchar_t *Currency_CoinFullName(int i);
+BOOL Currency_CoinSelected(int i);
+void Currency_SetCoinSelected(int i, BOOL on);
+int Currency_GetMain(void);
+void Currency_SetMain(int i);
+int Currency_GetVs(void);
+void Currency_SetVs(int vs);
+int Currency_GetUpDown(void);
+void Currency_SetUpDown(int ud);
+int Currency_GetSize(void);
+void Currency_SetSize(int pct);
+int Currency_GetOpacity(void);
+void Currency_SetOpacity(int pct);
+BOOL Currency_Movable(void);
+void Currency_SetMovable(BOOL on);
+void Currency_ResetPosition(void);
+int Currency_RangeCount(void);
+const wchar_t *Currency_RangeName(int i);
+int Currency_GetRange(void);
+void Currency_SetRange(int r);
+BOOL Currency_CoinIsCustom(int i);
+BOOL Currency_RemoveCoin(int i);
+int Currency_SearchAdd(HWND owner);
+int Currency_WidgetCount(void);
+int Currency_GetSelected(void);
+void Currency_SetSelected(int i);
+int Currency_AddWidget(void);
+BOOL Currency_RemoveWidget(void);
+BOOL Currency_WidgetOn(void);
+void Currency_SetWidgetOn(BOOL on);
+void Currency_Refresh(void);
+void Currency_Status(wchar_t *out, int cch);
+
+/* news.c (デスクトップ ニュース) */
+BOOL News_Enabled(void);
+void News_SetEnabled(BOOL on);
+int News_SourceCount(void);
+const wchar_t *News_SourceName(int i);
+int News_GetSource(void);
+void News_SetSource(int i);
+int News_GetCountIdx(void);
+void News_SetCountIdx(int i);
+int News_GetSize(void);
+void News_SetSize(int pct);
+int News_GetOpacity(void);
+void News_SetOpacity(int pct);
+BOOL News_Movable(void);
+void News_SetMovable(BOOL on);
+void News_ResetPosition(void);
+void News_Refresh(void);
+void News_Status(wchar_t *out, int cch);
+BOOL News_GetThumbs(void);
+void News_SetThumbs(BOOL on);
+int News_ThumbShapeCount(void);
+const wchar_t *News_ThumbShapeName(int i);
+int News_GetThumbShape(void);
+void News_SetThumbShape(int i);
+int News_CardStyleCount(void);
+const wchar_t *News_CardStyleName(int i);
+int News_GetCardStyle(void);
+void News_SetCardStyle(int i);
+
+/* calendar.c (デスクトップ カレンダー) */
+BOOL Calendar_Enabled(void);
+void Calendar_SetEnabled(BOOL on);
+int Calendar_VariantCount(void);
+const wchar_t *Calendar_VariantName(int i);
+int Calendar_GetVariant(void);
+void Calendar_SetVariant(int v);
+int Calendar_GetWeekStart(void);
+void Calendar_SetWeekStart(int ws);
+BOOL Calendar_GetHolidays(void);
+void Calendar_SetHolidays(BOOL on);
+int Calendar_GetSize(void);
+void Calendar_SetSize(int pct);
+int Calendar_GetOpacity(void);
+void Calendar_SetOpacity(int pct);
+BOOL Calendar_Movable(void);
+void Calendar_SetMovable(BOOL on);
+void Calendar_ResetPosition(void);
 
 /* wallpaper.c (動く壁紙) */
 void Wallpaper_Init(HINSTANCE hInst);
@@ -275,6 +388,10 @@ void Settings_RefreshClock(void);
 void Settings_RefreshWeather(void);
 void Settings_RefreshSysMon(void);
 void Settings_RefreshMemo(void);
+void Settings_RefreshViewfolder(void);
+void Settings_RefreshCurrency(void);
+void Settings_RefreshNews(void);
+void Settings_RefreshCalendar(void);
 
 #define WM_TRAY (WM_APP + 10)
 #define WM_SHOWSETTINGS (WM_APP + 11)
@@ -324,7 +441,14 @@ enum
     W_SL_SMSIZE,   /* システムモニタ: 大きさ */
     W_SL_SMOPA,    /* システムモニタ: 背景の濃さ */
     W_SL_MEMOSIZE, /* メモ: 文字の大きさ */
-    W_SL_MEMOOPA,  /* メモ: 背景の濃さ (スライダーはここまで) */
+    W_SL_MEMOOPA,  /* メモ: 背景の濃さ */
+    W_SL_VFOPA,    /* ビュー: 背景の濃さ */
+    W_SL_NWSIZE,   /* ニュース: 大きさ */
+    W_SL_NWOPA,    /* ニュース: 背景の濃さ */
+    W_SL_CALSIZE,  /* カレンダー: 大きさ */
+    W_SL_CALOPA,   /* カレンダー: 背景の濃さ */
+    W_SL_CCSIZE,   /* 通貨: 大きさ */
+    W_SL_CCOPA,    /* 通貨: 背景の濃さ (スライダーはここまで) */
     W_STP_COLS,
     W_STP_ROWS,
     W_DD_HOTKEY,
@@ -352,37 +476,74 @@ enum
     W_TG_CLDATE,
     W_TG_CLMOVE,
     W_BTN_CLRESET,
-    W_TG_WEATHER,    /* 天気: 表示 */
-    W_SEG_WVAR,      /* 天気: デザイン */
-    W_SEG_WUNIT,     /* 天気: 単位 (℃ / ℉) */
-    W_DD_WCITY,      /* 天気: 場所 */
-    W_DD_WVAR,       /* 天気: デザイン */
-    W_BTN_WCOORD,    /* 天気: 緯度・経度を入力 */
-    W_BTN_WREFRESH,  /* 天気: 今すぐ更新 */
-    W_TG_WMOVE,      /* 天気: ドラッグ移動 */
-    W_BTN_WRESET,    /* 天気: 位置のリセット */
-    W_TG_WALL,       /* 壁紙: 表示 */
-    W_DD_WALLKIND,   /* 壁紙: 種類 */
-    W_BTN_WALLFILE,  /* 壁紙: 画像・GIF を選ぶ */
-    W_BTN_WALLVIDEO, /* 壁紙: 動画を選ぶ */
-    W_SEG_WALLFPS,   /* 壁紙: フレームレート */
-    W_SEG_WALLSPD,   /* 壁紙: 速さ */
-    W_TG_SMON,       /* システムモニタ: 表示 */
-    W_DD_SMVAR,      /* システムモニタ: デザイン (ドロップダウン) */
-    W_DD_CLVAR,      /* 時計: デザイン (ドロップダウン。スタイルごと) */
-    W_SEG_SMINT,     /* システムモニタ: 更新間隔 */
-    W_TG_SMCPU,      /* システムモニタ: CPU */
-    W_TG_SMMEM,      /* システムモニタ: メモリ */
-    W_TG_SMDISK,     /* システムモニタ: ディスク */
-    W_TG_SMNET,      /* システムモニタ: ネットワーク */
-    W_TG_SMMOVE,     /* システムモニタ: ドラッグ移動 */
-    W_BTN_SMRESET,   /* システムモニタ: 位置のリセット */
-    W_TG_MEMO,       /* メモ: 表示 */
-    W_SEG_MEMODES,   /* メモ: デザイン */
-    W_SEG_MEMOCOL,   /* メモ: 色 */
-    W_BTN_MEMOEDIT,  /* メモ: 書き込む */
-    W_TG_MEMOMOVE,   /* メモ: ドラッグ移動・サイズ変更 */
-    W_BTN_MEMORESET, /* メモ: 位置のリセット */
+    W_TG_WEATHER,      /* 天気: 表示 */
+    W_SEG_WVAR,        /* 天気: デザイン */
+    W_SEG_WUNIT,       /* 天気: 単位 (℃ / ℉) */
+    W_DD_WCITY,        /* 天気: 場所 */
+    W_DD_WVAR,         /* 天気: デザイン */
+    W_BTN_WCOORD,      /* 天気: 緯度・経度を入力 */
+    W_BTN_WREFRESH,    /* 天気: 今すぐ更新 */
+    W_TG_WMOVE,        /* 天気: ドラッグ移動 */
+    W_BTN_WRESET,      /* 天気: 位置のリセット */
+    W_TG_WALL,         /* 壁紙: 表示 */
+    W_DD_WALLKIND,     /* 壁紙: 種類 */
+    W_BTN_WALLFILE,    /* 壁紙: 画像・GIF を選ぶ */
+    W_BTN_WALLVIDEO,   /* 壁紙: 動画を選ぶ */
+    W_SEG_WALLFPS,     /* 壁紙: フレームレート */
+    W_SEG_WALLSPD,     /* 壁紙: 速さ */
+    W_TG_SMON,         /* システムモニタ: 表示 */
+    W_DD_SMVAR,        /* システムモニタ: デザイン (ドロップダウン) */
+    W_DD_CLVAR,        /* 時計: デザイン (ドロップダウン。スタイルごと) */
+    W_SEG_SMINT,       /* システムモニタ: 更新間隔 */
+    W_TG_SMCPU,        /* システムモニタ: CPU */
+    W_TG_SMMEM,        /* システムモニタ: メモリ */
+    W_TG_SMDISK,       /* システムモニタ: ディスク */
+    W_TG_SMNET,        /* システムモニタ: ネットワーク */
+    W_TG_SMMOVE,       /* システムモニタ: ドラッグ移動 */
+    W_BTN_SMRESET,     /* システムモニタ: 位置のリセット */
+    W_TG_MEMO,         /* メモ: 表示 */
+    W_SEG_MEMODES,     /* メモ: デザイン */
+    W_SEG_MEMOCOL,     /* メモ: 色 */
+    W_BTN_MEMOEDIT,    /* メモ: 書き込む */
+    W_TG_MEMOMOVE,     /* メモ: ドラッグ移動・サイズ変更 */
+    W_BTN_MEMORESET,   /* メモ: 位置のリセット */
+    W_TG_VF,           /* ビュー: 表示 */
+    W_BTN_VFNEW,       /* ビュー: フォルダーを追加 */
+    W_BTN_VFNEWFOLDER, /* ビュー: 実際のフォルダーを表示するビューを追加 */
+    W_SEG_VFDES,       /* ビュー: デザイン */
+    W_BTN_VFDEL,       /* ビュー: 一覧から削除 (arg = 番号) */
+    W_TG_CC,           /* 通貨: 表示 */
+    W_TG_CCOIN,        /* 通貨: 表示する通貨 (arg = 通貨の番号) */
+    W_DD_CCVAR,        /* 通貨: デザイン */
+    W_DD_CCMAIN,       /* 通貨: メイン通貨 */
+    W_SEG_CCTHEME,     /* 通貨: テーマ */
+    W_SEG_CCVS,        /* 通貨: 換算先 (円 / ドル) */
+    W_SEG_CCUD,        /* 通貨: 上昇・下降の色 */
+    W_BTN_CCREFRESH,   /* 通貨: 今すぐ更新 */
+    W_TG_CCMOVE,       /* 通貨: ドラッグ移動 */
+    W_BTN_CCRESET,     /* 通貨: 位置のリセット */
+    W_SEG_CCRANGE,     /* 通貨: チャートの期間 */
+    W_BTN_CCSEARCH,    /* 通貨: 検索して追加 */
+    W_BTN_CCDEL,       /* 通貨: 追加した通貨を削除 (arg = 通貨の番号) */
+    W_SEG_CCWSEL,      /* 通貨: 編集するウィジェット (arg = 番号) */
+    W_TG_CCWON,        /* 通貨: このウィジェットを表示 */
+    W_BTN_CCWADD,      /* 通貨: ウィジェットを複製して追加 */
+    W_BTN_CCWDEL,      /* 通貨: このウィジェットを削除 */
+    W_TG_NEWS,         /* ニュース: 表示 */
+    W_DD_NWSRC,        /* ニュース: 配信元 */
+    W_SEG_NWCNT,       /* ニュース: 見出しの件数 */
+    W_DD_NWCARD,       /* ニュース: カードの形 */
+    W_TG_NWTHUMB,      /* ニュース: サムネイル画像を表示 */
+    W_DD_NWSHAPE,      /* ニュース: サムネイルの形 */
+    W_BTN_NWREFRESH,   /* ニュース: 今すぐ更新 */
+    W_TG_NWMOVE,       /* ニュース: ドラッグ移動 */
+    W_BTN_NWRESET,     /* ニュース: 位置のリセット */
+    W_TG_CAL,          /* カレンダー: 表示 */
+    W_DD_CALVAR,       /* カレンダー: デザイン */
+    W_SEG_CALWS,       /* カレンダー: 週の始まり (0:日曜 1:月曜) */
+    W_TG_CALHOL,       /* カレンダー: 祝日を色分け */
+    W_TG_CALMOVE,      /* カレンダー: ドラッグ移動 */
+    W_BTN_CALRESET,    /* カレンダー: 位置のリセット */
     W_BTN_OK,
     W_BTN_EXIT,
     W_COUNT
@@ -400,6 +561,10 @@ enum
     PAGE_WALLPAPER,
     PAGE_SYSMON,
     PAGE_MEMO,
+    PAGE_VIEW,
+    PAGE_CURRENCY,
+    PAGE_NEWS,
+    PAGE_CALENDAR,
     PAGE_COUNT
 };
 
@@ -465,8 +630,9 @@ static DWORD g_noticeTick;
 static BOOL g_noticeWarn;
 
 /* アニメーション (トグルのノブ) */
-static float g_av[W_COUNT + 8], g_at[W_COUNT + 8];
-static BOOL g_ainit[W_COUNT + 8];
+#define ANIM_N (W_COUNT + 8 + 32) /* W_COUNT+8 以降は、arg つきトグル (通貨の一覧) 用 */
+static float g_av[ANIM_N], g_at[ANIM_N];
+static BOOL g_ainit[ANIM_N];
 
 static int S(int v) { return (int)(v * g_dpi + 0.5f); }
 static float F(int v) { return v * g_dpi; }
@@ -880,6 +1046,21 @@ static void Toggle(int id, int x, int y, BOOL on, BOOL en)
     AddHit(x, y, 44, 24, id, 0, en, g_inContent, 12);
 }
 
+/* arg つきのトグル (同じ ID を並べる一覧用)。アニメーションは arg ごとに別のスロットを使う */
+static void ToggleA(int id, int arg, int x, int y, BOOL on, BOOL en)
+{
+    float t = AnimVal(W_COUNT + 8 + ClampInt(arg, 0, 31), on ? 1.0f : 0.0f);
+    float a = en ? 1.0f : 0.45f;
+    uint32_t col = Mix(g_pal->track, g_pal->accent, t);
+    RR(x, y, 44, 24, 12, col, a);
+    if (t < 0.99f)
+        RRs(x, y, 44, 24, 12, 1.0f, Mix(g_pal->sub, g_pal->accent, t), 0.5f * a * (1 - t));
+    float kx = 12.0f + 20.0f * t;
+    float kr = 7.0f + 1.0f * t;
+    Dot(x + kx, y + 12.0f, kr, g_pal->knob, a);
+    AddHit(x, y, 44, 24, id, arg, en, g_inContent, 12);
+}
+
 static void Segmented(int id, int x, int y, int w, const wchar_t *const *labels, int n, int sel, BOOL en)
 {
     float a = en ? 1.0f : 0.45f;
@@ -1000,6 +1181,27 @@ static void SliderRange(int id, int *mn, int *mx, int *step)
     case W_SL_MEMOOPA:
         *mn = 30, *mx = 100, *step = 5;
         break;
+    case W_SL_VFOPA:
+        *mn = 30, *mx = 100, *step = 5;
+        break;
+    case W_SL_CCSIZE:
+        *mn = 60, *mx = 200, *step = 10;
+        break;
+    case W_SL_CCOPA:
+        *mn = 30, *mx = 100, *step = 5;
+        break;
+    case W_SL_NWSIZE:
+        *mn = 60, *mx = 200, *step = 10;
+        break;
+    case W_SL_NWOPA:
+        *mn = 30, *mx = 100, *step = 5;
+        break;
+    case W_SL_CALSIZE:
+        *mn = 60, *mx = 200, *step = 10;
+        break;
+    case W_SL_CALOPA:
+        *mn = 30, *mx = 100, *step = 5;
+        break;
     default: /* W_SL_OPACITY */
         *mn = 30, *mx = 100, *step = 5;
         break;
@@ -1110,7 +1312,7 @@ static void PageGeneral(void)
     }
 
     Section(L"機能");
-    CardBegin(RH * 9);
+    CardBegin(RH * 13);
     {
         RowText(0, RH, L"ドック", L"画面の端にアプリを並べて、ワンクリックで起動・切り替え", 150, TRUE);
         int t = RowTop(0, RH);
@@ -1159,6 +1361,26 @@ static void PageGeneral(void)
         t = RowTop(8, RH);
         Toggle(W_TG_MEMO, RightX(44), t + (RH - 24) / 2, Memo_Enabled(), TRUE);
         Button(W_GOTO, PAGE_MEMO, RightX(44) - 12 - 88, t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, TRUE);
+
+        RowText(9, RH, L"ビュー", L"デスクトップに置く、ファイルをまとめる枠 (Fences のようなフォルダー)", 150, TRUE);
+        t = RowTop(9, RH);
+        Toggle(W_TG_VF, RightX(44), t + (RH - 24) / 2, Viewfolder_Enabled(), TRUE);
+        Button(W_GOTO, PAGE_VIEW, RightX(44) - 12 - 88, t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, TRUE);
+
+        RowText(10, RH, L"通貨レート", L"デスクトップに置く、ビットコインなど仮想通貨の価格とチャート", 150, TRUE);
+        t = RowTop(10, RH);
+        Toggle(W_TG_CC, RightX(44), t + (RH - 24) / 2, Currency_Enabled(), TRUE);
+        Button(W_GOTO, PAGE_CURRENCY, RightX(44) - 12 - 88, t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, TRUE);
+
+        RowText(11, RH, L"ニュース", L"デスクトップに置く、最新ニュースの見出し一覧 (Google ニュース・BBC など)", 150, TRUE);
+        t = RowTop(11, RH);
+        Toggle(W_TG_NEWS, RightX(44), t + (RH - 24) / 2, News_Enabled(), TRUE);
+        Button(W_GOTO, PAGE_NEWS, RightX(44) - 12 - 88, t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, TRUE);
+
+        RowText(12, RH, L"カレンダー", L"デスクトップに置く、月のカレンダー (日本の祝日つき)", 150, TRUE);
+        t = RowTop(12, RH);
+        Toggle(W_TG_CAL, RightX(44), t + (RH - 24) / 2, Calendar_Enabled(), TRUE);
+        Button(W_GOTO, PAGE_CALENDAR, RightX(44) - 12 - 88, t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, TRUE);
     }
     CardEnd();
 
@@ -1734,6 +1956,76 @@ static void PageMemo(void)
     Hint(L"デスクトップのメモをダブルクリックすると書き込めます (外をクリックするか Esc で終わります)。メモを右クリックしても、色や大きさを変えられます。");
 }
 
+/* ビューのアイコン (タイトルバー付きの枠 + 3つの点) */
+static void ViewGlyph(float cx, float cy, uint32_t c, uint32_t bg)
+{
+    (void)bg;
+    RRs((int)(cx - 9), (int)(cy - 8), 18, 16, 3, 1.6f, c, 1.0f);
+    Ln(cx - 9.0f, cy - 3.0f, cx + 9.0f, cy - 3.0f, 1.5f, c, 1.0f);
+    Dot(cx - 4.5f, cy + 2.5f, 1.5f, c, 1.0f);
+    Dot(cx, cy + 2.5f, 1.5f, c, 1.0f);
+    Dot(cx + 4.5f, cy + 2.5f, 1.5f, c, 1.0f);
+}
+
+static void PageViewfolder(void)
+{
+    BOOL on = Viewfolder_Enabled();
+    Section(L"ビュー");
+    CardBegin(RH);
+    {
+        RowText(0, RH, L"デスクトップにビューを表示", L"オフにすると、作ったビューをすべて隠します (登録した内容は残ります)", 60,
+                TRUE);
+        Toggle(W_TG_VF, RightX(44), RowTop(0, RH) + (RH - 24) / 2, on, TRUE);
+    }
+    CardEnd();
+
+    Section(L"ビューを追加");
+    CardBegin(RH * 2);
+    {
+        RowText(0, RH, L"フォルダー", L"ファイルやフォルダーをドロップして登録する、空のビューを作ります", 200, TRUE);
+        Button(W_BTN_VFNEW, 0, RightX(190), RowTop(0, RH) + (RH - 34) / 2, 190, 34, L"フォルダーを追加", 1, TRUE);
+
+        RowText(1, RH, L"実際のフォルダーの表示", L"実在するフォルダーを選んで、その中身をそのまま表示するビューを作ります", 200, TRUE);
+        Button(W_BTN_VFNEWFOLDER, 0, RightX(190), RowTop(1, RH) + (RH - 34) / 2, 190, 34, L"フォルダーを選んで表示", 0,
+               TRUE);
+    }
+    CardEnd();
+
+    Section(L"ビューの一覧");
+    {
+        int n = Viewfolder_Count();
+        CardBegin(RH * (n > 0 ? n : 1));
+        if (n == 0)
+            RowText(0, RH, L"まだビューがありません", L"上のボタンか、Ctrl+Alt+V (マウスの位置に作成) で追加できます", 0, FALSE);
+        for (int i = 0; i < n; i++)
+        {
+            wchar_t nm[64], dt[MAX_PATH + 32];
+            Viewfolder_Name(i, nm, 64);
+            Viewfolder_Detail(i, dt, MAX_PATH + 32);
+            RowText(i, RH, nm, dt, 100, TRUE);
+            Button(W_BTN_VFDEL, i, RightX(88), RowTop(i, RH) + (RH - 34) / 2, 88, 34, L"削除", 0, TRUE);
+        }
+        CardEnd();
+    }
+
+    Section(L"見た目");
+    CardBegin(RH * 2);
+    {
+        const wchar_t *const dl[4] = {Viewfolder_DesignName(0), Viewfolder_DesignName(1), Viewfolder_DesignName(2),
+                                      Viewfolder_DesignName(3)};
+        RowText(0, RH, L"デザイン", L"ネオン・オーロラ・ノワールはドックと同じ配色です (すべてのビューに適用)", 370, on);
+        Segmented(W_SEG_VFDES, RightX(360), RowTop(0, RH) + (RH - 34) / 2, 360, dl, 4, Viewfolder_GetDesign(), on);
+
+        wchar_t lb[16];
+        _snwprintf(lb, 16, L"%d%%", Viewfolder_GetOpacity());
+        lb[15] = 0;
+        RowText(1, RH, L"背景の濃さ", L"薄くすると透けます (すべてのビューに共通)", 300, on);
+        Slider(W_SL_VFOPA, RightX(290), RowTop(1, RH) + (RH - 32) / 2, 290, Viewfolder_GetOpacity(), lb, on);
+    }
+    CardEnd();
+    Hint(L"ビューはタイトルバーのドラッグで移動、右下の角で大きさを変えられます。ダブルクリックで巻き上げ、右クリックで名前の変更やビューごとのデザイン変更ができます。削除してもファイル自体は消えません。");
+}
+
 /* 天気のアイコン (太陽 + 雲)。bg は雲の縁を抜くための背景色 */
 static void WeatherGlyph(float cx, float cy, uint32_t c, uint32_t bg)
 {
@@ -1839,6 +2131,172 @@ static void PageWeather(void)
     Hint(L"天気は Open-Meteo (open-meteo.com) からインターネット経由で取得し、30分ごとに更新します。デスクトップの天気を右クリックしても、デザイン・場所・単位を変えられます。");
 }
 
+/* 通貨のアイコン (コイン + ¥ 風の縦棒) */
+static void CurrencyGlyph(float cx, float cy, uint32_t c, uint32_t bg)
+{
+    Dot(cx, cy, 9.5f, c, 1.0f);
+    Dot(cx, cy, 7.9f, bg, 1.0f);
+    Ln(cx - 3.6f, cy - 4.6f, cx, cy + 0.4f, 1.7f, c, 1.0f); /* Y の腕 */
+    Ln(cx + 3.6f, cy - 4.6f, cx, cy + 0.4f, 1.7f, c, 1.0f);
+    Ln(cx, cy + 0.4f, cx, cy + 5.2f, 1.7f, c, 1.0f); /* Y の軸 */
+    Ln(cx - 3.4f, cy + 1.2f, cx + 3.4f, cy + 1.2f, 1.4f, c, 1.0f);
+    Ln(cx - 3.4f, cy + 3.4f, cx + 3.4f, cy + 3.4f, 1.4f, c, 1.0f);
+}
+
+static void PageCurrency(void)
+{
+    BOOL master = Currency_Enabled();
+    BOOL on = master && Currency_WidgetOn(); /* 編集中のウィジェットが表示されているか */
+    int var = Currency_GetVariant();
+    int nw = Currency_WidgetCount(), sel = Currency_GetSelected();
+    Section(L"通貨レート");
+    CardBegin(RH);
+    {
+        RowText(0, RH, L"デスクトップに通貨レートを表示", L"オンにすると、仮想通貨の価格と値動きがデスクトップに現れます (全ウィジェットまとめて)", 60, TRUE);
+        Toggle(W_TG_CC, RightX(44), RowTop(0, RH) + (RH - 24) / 2, master, TRUE);
+    }
+    CardEnd();
+
+    Section(L"ウィジェット (最大8個を同時に表示)");
+    CardBegin(RH * 3);
+    {
+        static const wchar_t *const wl[8] = {L"1", L"2", L"3", L"4", L"5", L"6", L"7", L"8"};
+        int sw = nw * 52;
+        RowText(0, RH, L"編集するウィジェット", L"番号を選ぶと、下の設定がそのウィジェットだけに効きます (右クリックしたウィジェットも選ばれます)", sw + 10, master);
+        Segmented(W_SEG_CCWSEL, RightX(sw), RowTop(0, RH) + (RH - 34) / 2, sw, wl, nw, sel, master);
+
+        wchar_t d[96];
+        _snwprintf(d, 96, L"ウィジェット %d を、デスクトップに出す / 消す", sel + 1);
+        d[95] = 0;
+        RowText(1, RH, L"このウィジェットを表示", d, 60, master);
+        Toggle(W_TG_CCWON, RightX(44), RowTop(1, RH) + (RH - 24) / 2, Currency_WidgetOn(), master);
+
+        _snwprintf(d, 96, L"いま %d 個 / 最大 8 個。「追加」は編集中のウィジェットを複製します", nw);
+        d[95] = 0;
+        RowText(2, RH, L"ウィジェットの数", d, 220, master);
+        Button(W_BTN_CCWDEL, 0, RightX(100), RowTop(2, RH) + (RH - 34) / 2, 100, 34, L"削除", 0, master && nw > 1);
+        Button(W_BTN_CCWADD, 0, RightX(100) - 110, RowTop(2, RH) + (RH - 34) / 2, 100, 34, L"追加", 0, master && nw < 8);
+    }
+    CardEnd();
+
+    wchar_t sh[64];
+    _snwprintf(sh, 64, L"デザイン (ウィジェット %d)", sel + 1);
+    sh[63] = 0;
+    Section(sh);
+    CardBegin(RH * 6);
+    {
+        static const wchar_t *const vd[] = {
+            L"メイン通貨1つの価格・増減率・選んだ期間のチャートを、カードにまとめて表示します",
+            L"選んだ通貨 (最大5つ) の価格と増減率を、縦のリストで表示します",
+            L"リストに加えて、通貨ごとに選んだ期間の小さなチャートを表示します (最大5つ)",
+            L"メイン通貨1つの選んだ期間のチャートと、24時間の高値/安値を大きく表示します",
+            L"選んだ通貨 (最大4つ) を、横一列に並べて表示します",
+            L"メイン通貨1つの価格と増減率だけを、小さな帯で表示します",
+            L"背景なしで、メイン通貨1つの価格を大きく表示します",
+            L"背景なしで、選んだ通貨 (最大6つ) を並べて表示します"};
+        RowText(0, RH, L"デザイン", L"8種類から選べます", 270, on);
+        Dropdown(W_DD_CCVAR, RightX(260), RowTop(0, RH) + (RH - 34) / 2, 260, Currency_VariantName(var), on);
+
+        RowText(1, RH, L"このデザインの表示内容", vd[ClampInt(var, 0, 7)], 0, on);
+
+        BOOL themed = var <= 5; /* 細字・ボードは背景なし */
+        static const wchar_t *const th[4] = {L"スタンダード", L"ネオン", L"オーロラ", L"ノワール"};
+        RowText(2, RH, L"テーマ (背景の配色)", themed ? L"背景があるデザインに適用されます" : L"このデザインは背景がないため、テーマは使いません", 400, on);
+        Segmented(W_SEG_CCTHEME, RightX(390), RowTop(2, RH) + (RH - 34) / 2, 390, th, 4, Currency_GetTheme(), on && themed);
+
+        static const wchar_t *const rg[6] = {L"1日", L"7日", L"1か月", L"1年", L"5年", L"全期間"};
+        RowText(3, RH, L"チャートの期間", L"カード・ウォッチ・チャート(大)で使います", 480, on);
+        Segmented(W_SEG_CCRANGE, RightX(470), RowTop(3, RH) + (RH - 34) / 2, 470, rg, 6, Currency_GetRange(), on);
+
+        wchar_t lb[16];
+        _snwprintf(lb, 16, L"%d%%", Currency_GetSize());
+        lb[15] = 0;
+        RowText(4, RH, L"大きさ", L"レートウィジェット全体の大きさ", 300, on);
+        Slider(W_SL_CCSIZE, RightX(290), RowTop(4, RH) + (RH - 32) / 2, 290, Currency_GetSize(), lb, on);
+
+        _snwprintf(lb, 16, L"%d%%", Currency_GetOpacity());
+        lb[15] = 0;
+        RowText(5, RH, L"背景の濃さ", L"背景があるデザインで有効です (薄くすると透けます)", 300, on);
+        Slider(W_SL_CCOPA, RightX(290), RowTop(5, RH) + (RH - 32) / 2, 290, Currency_GetOpacity(), lb, on);
+    }
+    CardEnd();
+
+    Section(L"表示内容");
+    CardBegin(RH * 3);
+    {
+        static const wchar_t *const vs[2] = {L"円 (JPY)", L"ドル (USD)"};
+        RowText(0, RH, L"換算先", L"価格を円とドルのどちらで表示するか (全ウィジェット共通)", 250, on);
+        Segmented(W_SEG_CCVS, RightX(240), RowTop(0, RH) + (RH - 34) / 2, 240, vs, 2, Currency_GetVs(), on);
+
+        static const wchar_t *const ud[2] = {L"上昇=緑 下降=赤", L"上昇=赤 下降=緑"};
+        RowText(1, RH, L"上昇・下降の色", L"日本の株式アプリのように、上昇を赤にもできます", 360, on);
+        Segmented(W_SEG_CCUD, RightX(340), RowTop(1, RH) + (RH - 34) / 2, 340, ud, 2, Currency_GetUpDown(), on);
+
+        int mi = Currency_GetMain();
+        wchar_t lb[64];
+        _snwprintf(lb, 64, L"%s  %s", Currency_CoinName(mi), Currency_CoinFullName(mi));
+        lb[63] = 0;
+        RowText(2, RH, L"メイン通貨", L"カード・チャート・ミニ・細字など、1通貨だけ見せるデザインで表示します", 250, on);
+        Dropdown(W_DD_CCMAIN, RightX(240), RowTop(2, RH) + (RH - 34) / 2, 240, lb, on);
+    }
+    CardEnd();
+
+    Section(L"通貨の追加");
+    CardBegin(RH);
+    {
+        wchar_t d[96];
+        _snwprintf(d, 96, L"CoinGecko に載っている通貨を検索して、一覧に加えます (いま %d 通貨 / 最大 30)", Currency_CoinCount());
+        d[95] = 0;
+        RowText(0, RH, L"通貨を検索して追加", d, 150, TRUE);
+        Button(W_BTN_CCSEARCH, 0, RightX(130), RowTop(0, RH) + (RH - 34) / 2, 130, 34, L"検索して追加…", 0, TRUE);
+    }
+    CardEnd();
+
+    Section(L"表示する通貨 (複数表示のデザイン)");
+    int nc = Currency_CoinCount();
+    CardBegin(RH * nc);
+    {
+        for (int i = 0; i < nc; i++)
+        {
+            wchar_t t[64];
+            _snwprintf(t, 64, L"%s  %s", Currency_CoinName(i), Currency_CoinFullName(i));
+            t[63] = 0;
+            BOOL cu = Currency_CoinIsCustom(i);
+            RowText(i, RH, t, i == Currency_GetMain() ? L"メイン通貨でもあります" : (cu ? L"検索して追加した通貨" : L""), cu ? 150 : 60, on);
+            ToggleA(W_TG_CCOIN, i, RightX(44), RowTop(i, RH) + (RH - 24) / 2, Currency_CoinSelected(i), on);
+            if (cu)
+                Button(W_BTN_CCDEL, i, RightX(44) - 12 - 76, RowTop(i, RH) + (RH - 32) / 2, 76, 32, L"削除", 0, TRUE);
+        }
+    }
+    CardEnd();
+    Hint(L"何も選ばないときは、メイン通貨だけを表示します。リストやボードなどは、一覧の上から順に、最大件数まで並びます。追加した通貨は「削除」で一覧から外せます (標準の12通貨は外せません)。");
+
+    Section(L"更新");
+    CardBegin(RH);
+    {
+        wchar_t st[96];
+        Currency_Status(st, 96);
+        RowText(0, RH, L"レートデータ", st, 140, on);
+        Button(W_BTN_CCREFRESH, 0, RightX(130), RowTop(0, RH) + (RH - 34) / 2, 130, 34, L"今すぐ更新", 0, on);
+    }
+    CardEnd();
+
+    Section(L"配置");
+    CardBegin(RH * 2);
+    {
+        BOOL mv = Currency_Movable();
+        RowText(0, RH, L"ドラッグで移動できるようにする",
+                mv ? L"オフにすると、レートを誤って動かさなくなります" : L"オンにすると、レートをドラッグで好きな場所へ置けます", 60,
+                TRUE);
+        Toggle(W_TG_CCMOVE, RightX(44), RowTop(0, RH) + (RH - 24) / 2, mv, TRUE);
+
+        RowText(1, RH, L"位置をリセット", L"編集中のウィジェットを初期位置 (画面の右下) に戻します", 140, on);
+        Button(W_BTN_CCRESET, 0, RightX(130), RowTop(1, RH) + (RH - 34) / 2, 130, 34, L"初期位置に戻す", 0, on);
+    }
+    CardEnd();
+    Hint(L"レートは CoinGecko (coingecko.com) から、5年・全期間のチャートは CryptoCompare から、インターネット経由で取得します (価格は5分ごとに更新。1か月以上のチャートは古くなったときだけ取り直します) (無料枠の制限があるため、手動更新は15秒に1回まで)。表示は情報提供のみで、投資の助言ではありません。デスクトップのレートを右クリックしても設定を変えられます。");
+}
+
 /* 壁紙のアイコン (モニター + 波) */
 static void WallpaperGlyph(float cx, float cy, uint32_t c, uint32_t bg)
 {
@@ -1892,10 +2350,174 @@ static void PageWallpaper(void)
     Hint(L"フルスクリーンのゲーム・動画・プレゼンが前面にあるときは、自動で一時停止します。オフにすると元の壁紙に戻ります。");
 }
 
+/* ニュースのアイコン (新聞: 角丸の面 + 文字の行) */
+static void NewsGlyph(float cx, float cy, uint32_t c, uint32_t bg)
+{
+    FillRRd(F(0) + (cx - 9) * g_dpi, FY(0) + (cy - 7) * g_dpi, (cx + 9) * g_dpi, FY(0) + (cy + 7) * g_dpi, 2.5f * g_dpi,
+            c, 1.0f);
+    Ln(cx - 5.5f, cy - 3.0f, cx + 5.5f, cy - 3.0f, 1.6f, bg, 1.0f);
+    Ln(cx - 5.5f, cy + 0.5f, cx + 5.5f, cy + 0.5f, 1.2f, bg, 1.0f);
+    Ln(cx - 5.5f, cy + 3.5f, cx + 0.5f, cy + 3.5f, 1.2f, bg, 1.0f);
+}
+
+static void PageNews(void)
+{
+    BOOL on = News_Enabled();
+    Section(L"ニュース");
+    CardBegin(RH);
+    {
+        RowText(0, RH, L"デスクトップにニュースを表示", L"オンにすると、デスクトップに最新ニュースの見出しが並びます", 60, TRUE);
+        Toggle(W_TG_NEWS, RightX(44), RowTop(0, RH) + (RH - 24) / 2, on, TRUE);
+    }
+    CardEnd();
+
+    Section(L"内容");
+    CardBegin(RH * 2);
+    {
+        static const wchar_t *const cn[] = {L"3件", L"5件", L"7件", L"10件"};
+        RowText(0, RH, L"配信元", L"Google ニュース・Yahoo!・BBC・Guardian などから選べます", 250, on);
+        Dropdown(W_DD_NWSRC, RightX(240), RowTop(0, RH) + (RH - 34) / 2, 240, News_SourceName(News_GetSource()), on);
+
+        RowText(1, RH, L"見出しの数", L"デスクトップに並べる見出しの件数", 290, on);
+        Segmented(W_SEG_NWCNT, RightX(280), RowTop(1, RH) + (RH - 34) / 2, 280, cn, 4, News_GetCountIdx(), on);
+    }
+    CardEnd();
+
+    Section(L"カード・サムネイル");
+    CardBegin(RH * 3);
+    {
+        BOOL th = News_GetThumbs();
+        RowText(0, RH, L"カードの形", L"角丸・四角・枠線のみなどのほか、ネオン・オーロラ・ノワール (ドックと同じ配色) が選べます", 250, on);
+        Dropdown(W_DD_NWCARD, RightX(240), RowTop(0, RH) + (RH - 34) / 2, 240, News_CardStyleName(News_GetCardStyle()), on);
+
+        RowText(1, RH, L"サムネイル画像を表示",
+                th ? L"記事の画像を見出しの横に表示します (画像が付いている配信元のみ)" : L"オンにすると、記事の画像を見出しの横に表示します", 60, on);
+        Toggle(W_TG_NWTHUMB, RightX(44), RowTop(1, RH) + (RH - 24) / 2, th, on);
+
+        RowText(2, RH, L"サムネイルの形", L"角丸・円・四角・スクイークル・六角形・横長から選べます", 250, on && th);
+        Dropdown(W_DD_NWSHAPE, RightX(240), RowTop(2, RH) + (RH - 34) / 2, 240, News_ThumbShapeName(News_GetThumbShape()), on && th);
+    }
+    CardEnd();
+
+    Section(L"デザイン");
+    CardBegin(RH * 2);
+    {
+        wchar_t lb[16];
+        _snwprintf(lb, 16, L"%d%%", News_GetSize());
+        lb[15] = 0;
+        RowText(0, RH, L"大きさ", L"ニュースウィジェット全体の大きさ", 300, on);
+        Slider(W_SL_NWSIZE, RightX(290), RowTop(0, RH) + (RH - 32) / 2, 290, News_GetSize(), lb, on);
+
+        _snwprintf(lb, 16, L"%d%%", News_GetOpacity());
+        lb[15] = 0;
+        RowText(1, RH, L"背景の濃さ", L"カードの背景の濃さ", 300, on);
+        Slider(W_SL_NWOPA, RightX(290), RowTop(1, RH) + (RH - 32) / 2, 290, News_GetOpacity(), lb, on);
+    }
+    CardEnd();
+
+    Section(L"更新");
+    CardBegin(RH);
+    {
+        wchar_t st[96];
+        News_Status(st, 96);
+        RowText(0, RH, L"ニュースデータ", st, 140, on);
+        Button(W_BTN_NWREFRESH, 0, RightX(130), RowTop(0, RH) + (RH - 34) / 2, 130, 34, L"今すぐ更新", 0, on);
+    }
+    CardEnd();
+
+    Section(L"配置");
+    CardBegin(RH * 2);
+    {
+        BOOL mv = News_Movable();
+        RowText(0, RH, L"ドラッグで移動できるようにする",
+                mv ? L"オフにすると、ニュースを誤って動かさなくなります" : L"オンにすると、ニュースをドラッグで好きな場所へ置けます", 60,
+                TRUE);
+        Toggle(W_TG_NWMOVE, RightX(44), RowTop(0, RH) + (RH - 24) / 2, mv, TRUE);
+
+        RowText(1, RH, L"位置をリセット", L"ニュースを初期の位置に戻します", 140, on);
+        Button(W_BTN_NWRESET, 0, RightX(130), RowTop(1, RH) + (RH - 34) / 2, 130, 34, L"初期位置に戻す", 0, on);
+    }
+    CardEnd();
+    Hint(L"ニュースは各配信元の RSS からインターネット経由で取得し、15分ごとに更新します。好きな RSS を足すには、exe と同じフォルダの news.ini の custom_url に https の URL を書いて、アプリを再起動してください (一覧の最後に出ます)。");
+}
+
+/* カレンダーのアイコン (角丸の面 + 上の綴じ具 + 日付のドット) */
+static void CalendarGlyph(float cx, float cy, uint32_t c, uint32_t bg)
+{
+    FillRRd(F(0) + (cx - 9) * g_dpi, FY(0) + (cy - 8) * g_dpi, (cx + 9) * g_dpi, FY(0) + (cy + 8) * g_dpi, 2.5f * g_dpi,
+            c, 1.0f);
+    Ln(cx - 9, cy - 3.0f, cx + 9, cy - 3.0f, 1.2f, bg, 1.0f);
+    Ln(cx - 4.5f, cy - 10, cx - 4.5f, cy - 6, 1.8f, c, 1.0f);
+    Ln(cx + 4.5f, cy - 10, cx + 4.5f, cy - 6, 1.8f, c, 1.0f);
+    for (int j = 0; j < 2; j++)
+        for (int i = 0; i < 3; i++)
+            Dot(cx - 4.5f + i * 4.5f, cy + 1.0f + j * 4.0f, 1.1f, bg, 1.0f);
+}
+
+static void PageCalendar(void)
+{
+    BOOL on = Calendar_Enabled();
+    Section(L"カレンダー");
+    CardBegin(RH);
+    {
+        RowText(0, RH, L"デスクトップにカレンダーを表示", L"オンにすると、デスクトップに今月のカレンダーが表示されます", 60, TRUE);
+        Toggle(W_TG_CAL, RightX(44), RowTop(0, RH) + (RH - 24) / 2, on, TRUE);
+    }
+    CardEnd();
+
+    Section(L"表示");
+    CardBegin(RH * 3);
+    {
+        static const wchar_t *const ws[] = {L"日曜はじまり", L"月曜はじまり"};
+        BOOL hol = Calendar_GetHolidays();
+        RowText(0, RH, L"デザイン", L"カード・背景なし (白)・ネオン・オーロラ・ノワールから選べます", 250, on);
+        Dropdown(W_DD_CALVAR, RightX(240), RowTop(0, RH) + (RH - 34) / 2, 240, Calendar_VariantName(Calendar_GetVariant()), on);
+
+        RowText(1, RH, L"週の始まり", L"カレンダーの左端にくる曜日", 290, on);
+        Segmented(W_SEG_CALWS, RightX(280), RowTop(1, RH) + (RH - 34) / 2, 280, ws, 2, Calendar_GetWeekStart(), on);
+
+        RowText(2, RH, L"祝日を色分けする",
+                hol ? L"日本の祝日 (振替休日・国民の休日を含む) を赤く表示します" : L"オンにすると、日本の祝日を赤く表示します", 60, on);
+        Toggle(W_TG_CALHOL, RightX(44), RowTop(2, RH) + (RH - 24) / 2, hol, on);
+    }
+    CardEnd();
+
+    Section(L"デザイン");
+    CardBegin(RH * 2);
+    {
+        wchar_t lb[16];
+        _snwprintf(lb, 16, L"%d%%", Calendar_GetSize());
+        lb[15] = 0;
+        RowText(0, RH, L"大きさ", L"カレンダー全体の大きさ", 300, on);
+        Slider(W_SL_CALSIZE, RightX(290), RowTop(0, RH) + (RH - 32) / 2, 290, Calendar_GetSize(), lb, on);
+
+        _snwprintf(lb, 16, L"%d%%", Calendar_GetOpacity());
+        lb[15] = 0;
+        RowText(1, RH, L"背景の濃さ", L"カレンダーの背景の濃さ", 300, on);
+        Slider(W_SL_CALOPA, RightX(290), RowTop(1, RH) + (RH - 32) / 2, 290, Calendar_GetOpacity(), lb, on);
+    }
+    CardEnd();
+
+    Section(L"配置");
+    CardBegin(RH * 2);
+    {
+        BOOL mv = Calendar_Movable();
+        RowText(0, RH, L"ドラッグで移動できるようにする",
+                mv ? L"オフにすると、カレンダーを誤って動かさなくなります" : L"オンにすると、カレンダーをドラッグで好きな場所へ置けます", 60,
+                TRUE);
+        Toggle(W_TG_CALMOVE, RightX(44), RowTop(0, RH) + (RH - 24) / 2, mv, TRUE);
+
+        RowText(1, RH, L"位置をリセット", L"カレンダーを初期の位置に戻します", 140, on);
+        Button(W_BTN_CALRESET, 0, RightX(130), RowTop(1, RH) + (RH - 34) / 2, 130, 34, L"初期位置に戻す", 0, on);
+    }
+    CardEnd();
+    Hint(L"祝日は内蔵の計算で表示するので、インターネット接続は不要です。タイトル (年月) をクリックすると今月に戻り、‹ › やマウスホイールで月を移動できます。設定は exe と同じフォルダの calendar.ini に保存されます。");
+}
+
 /* ------------------------------------------------------------------ */
 /* サイドバー / ヘッダー / フッター / 全体                                  */
 /* ------------------------------------------------------------------ */
-static const wchar_t *const kNavName[PAGE_COUNT] = {L"全般", L"ドック", L"ランチャー", L"検索バー", L"画像・GIF追加", L"時計", L"天気", L"壁紙（試験的）", L"システムモニタ", L"メモ"};
+static const wchar_t *const kNavName[PAGE_COUNT] = {L"全般", L"ドック", L"ランチャー", L"検索バー", L"画像・GIF追加", L"時計", L"天気", L"壁紙（試験的）", L"システムモニタ", L"メモ", L"ビュー", L"通貨", L"ニュース", L"カレンダー"};
 static const wchar_t *const kPageSub[PAGE_COUNT] = {
     L"使う機能の切り替えと、アプリ全体の設定です。",
     L"画面の端に置く、アプリのランチバーの設定です。",
@@ -1906,7 +2528,11 @@ static const wchar_t *const kPageSub[PAGE_COUNT] = {
     L"デスクトップに置く天気・気温ウィジェットの設定です。",
     L"デスクトップの壁紙を動かします (内蔵アニメ / 画像・GIF)。",
     L"CPU・メモリ・ディスク・ネットワークの使用状況を表示します。",
-    L"デスクトップに置く、付箋のようなメモ帳の設定です。"};
+    L"デスクトップに置く、付箋のようなメモ帳の設定です。",
+    L"デスクトップに置く、ファイルをまとめるビュー (フォルダー) を管理します。",
+    L"デスクトップに置く、仮想通貨のレート (価格・値動き・チャート) の設定です。",
+    L"デスクトップに置く、最新ニュースの見出し一覧の設定です。",
+    L"デスクトップに置く、月のカレンダー (日本の祝日つき) の設定です。"};
 
 static void NavIcon(int page, float cx, float cy, uint32_t c)
 {
@@ -1952,6 +2578,18 @@ static void NavIcon(int page, float cx, float cy, uint32_t c)
     case PAGE_MEMO:
         MemoGlyph(cx, cy, c, g_pal->side);
         break;
+    case PAGE_VIEW:
+        ViewGlyph(cx, cy, c, g_pal->side);
+        break;
+    case PAGE_CURRENCY:
+        CurrencyGlyph(cx, cy, c, g_pal->side);
+        break;
+    case PAGE_NEWS:
+        NewsGlyph(cx, cy, c, g_pal->side);
+        break;
+    case PAGE_CALENDAR:
+        CalendarGlyph(cx, cy, c, g_pal->side);
+        break;
     default: /* 虫眼鏡 */
         Dot(cx - 2, cy - 2, 6.2f, c, 1.0f);
         Dot(cx - 2, cy - 2, 4.4f, g_pal->side, 1.0f);
@@ -1977,18 +2615,18 @@ static void DrawSidebar(void)
 
     for (int i = 0; i < PAGE_COUNT; i++)
     {
-        int y = 84 + i * 48, x = 14, w = SIDE_W - 28, h = 40;
+        int y = 80 + i * 38, x = 14, w = SIDE_W - 28, h = 35;
         BOOL sel = i == g_page;
         BOOL hv = IsHover(W_NAV, i);
         if (sel)
         {
             RR(x, y, w, h, 10, g_pal->card, 1.0f);
             RRs(x, y, w, h, 10, 1.0f, g_pal->border, 0.9f);
-            RR(x + 1, y + 11, 4, 18, 2, g_pal->accent, 1.0f);
+            RR(x + 1, y + 9, 4, 17, 2, g_pal->accent, 1.0f);
         }
         else if (hv)
             RR(x, y, w, h, 10, g_pal->fieldHover, 0.7f);
-        NavIcon(i, (float)(x + 30), (float)(y + 20), sel ? g_pal->accent : g_pal->sub);
+        NavIcon(i, (float)(x + 30), (float)(y + 17.5f), sel ? g_pal->accent : g_pal->sub);
         Txt(kNavName[i], x + 54, y, w - 60, h, g_fBody, sel ? g_pal->text : g_pal->text, FL_L);
         AddHit(x, y, w, h, W_NAV, i, TRUE, FALSE, 10);
     }
@@ -2097,6 +2735,18 @@ static void DrawAll(void)
     case PAGE_MEMO:
         PageMemo();
         break;
+    case PAGE_VIEW:
+        PageViewfolder();
+        break;
+    case PAGE_CURRENCY:
+        PageCurrency();
+        break;
+    case PAGE_NEWS:
+        PageNews();
+        break;
+    case PAGE_CALENDAR:
+        PageCalendar();
+        break;
     default:
         PageSearch();
         break;
@@ -2199,6 +2849,27 @@ static void SetSlider(int id, int value, BOOL commit)
     case W_SL_MEMOOPA:
         Memo_SetOpacity(value);
         break;
+    case W_SL_VFOPA:
+        Viewfolder_SetOpacity(value);
+        break;
+    case W_SL_CCSIZE:
+        Currency_SetSize(value);
+        break;
+    case W_SL_CCOPA:
+        Currency_SetOpacity(value);
+        break;
+    case W_SL_NWSIZE:
+        News_SetSize(value);
+        break;
+    case W_SL_NWOPA:
+        News_SetOpacity(value);
+        break;
+    case W_SL_CALSIZE:
+        Calendar_SetSize(value);
+        break;
+    case W_SL_CALOPA:
+        Calendar_SetOpacity(value);
+        break;
     }
     if (commit && id <= W_SL_OPACITY) /* ドックのスライダーだけ、ドックの設定を保存する */
         Dock_SaveSettings();
@@ -2233,6 +2904,20 @@ static int SliderGet(int id)
         return Memo_GetFontSize();
     case W_SL_MEMOOPA:
         return Memo_GetOpacity();
+    case W_SL_VFOPA:
+        return Viewfolder_GetOpacity();
+    case W_SL_CCSIZE:
+        return Currency_GetSize();
+    case W_SL_CCOPA:
+        return Currency_GetOpacity();
+    case W_SL_NWSIZE:
+        return News_GetSize();
+    case W_SL_NWOPA:
+        return News_GetOpacity();
+    case W_SL_CALSIZE:
+        return Calendar_GetSize();
+    case W_SL_CALOPA:
+        return Calendar_GetOpacity();
     default:
         return Dock_GetOpacity();
     }
@@ -2316,6 +3001,47 @@ static void ShowDropdown(HWND hwnd, const Hit *h)
         for (int i = 0; i < n; i++)
             AppendMenuW(m, MF_STRING | (i == Weather_GetVariant() ? MF_CHECKED : 0), (UINT_PTR)(i + 1), Weather_VariantName(i));
     }
+    else if (h->id == W_DD_CCVAR)
+    {
+        n = Currency_VariantCount();
+        for (int i = 0; i < n; i++)
+            AppendMenuW(m, MF_STRING | (i == Currency_GetVariant() ? MF_CHECKED : 0), (UINT_PTR)(i + 1), Currency_VariantName(i));
+    }
+    else if (h->id == W_DD_CCMAIN)
+    {
+        n = Currency_CoinCount();
+        for (int i = 0; i < n; i++)
+        {
+            wchar_t t[64];
+            _snwprintf(t, 64, L"%s  %s", Currency_CoinName(i), Currency_CoinFullName(i));
+            t[63] = 0;
+            AppendMenuW(m, MF_STRING | (i == Currency_GetMain() ? MF_CHECKED : 0), (UINT_PTR)(i + 1), t);
+        }
+    }
+    else if (h->id == W_DD_NWSRC)
+    {
+        n = News_SourceCount();
+        for (int i = 0; i < n; i++)
+            AppendMenuW(m, MF_STRING | (i == News_GetSource() ? MF_CHECKED : 0), (UINT_PTR)(i + 1), News_SourceName(i));
+    }
+    else if (h->id == W_DD_NWCARD)
+    {
+        n = News_CardStyleCount();
+        for (int i = 0; i < n; i++)
+            AppendMenuW(m, MF_STRING | (i == News_GetCardStyle() ? MF_CHECKED : 0), (UINT_PTR)(i + 1), News_CardStyleName(i));
+    }
+    else if (h->id == W_DD_NWSHAPE)
+    {
+        n = News_ThumbShapeCount();
+        for (int i = 0; i < n; i++)
+            AppendMenuW(m, MF_STRING | (i == News_GetThumbShape() ? MF_CHECKED : 0), (UINT_PTR)(i + 1), News_ThumbShapeName(i));
+    }
+    else if (h->id == W_DD_CALVAR)
+    {
+        n = Calendar_VariantCount();
+        for (int i = 0; i < n; i++)
+            AppendMenuW(m, MF_STRING | (i == Calendar_GetVariant() ? MF_CHECKED : 0), (UINT_PTR)(i + 1), Calendar_VariantName(i));
+    }
     else if (h->id == W_DD_WCITY)
     {
         n = Weather_CityCount();
@@ -2376,6 +3102,18 @@ static void ShowDropdown(HWND hwnd, const Hit *h)
         Clock_SetVariant(i);
     else if (h->id == W_DD_WVAR)
         Weather_SetVariant(i);
+    else if (h->id == W_DD_CCVAR)
+        Currency_SetVariant(i);
+    else if (h->id == W_DD_CCMAIN)
+        Currency_SetMain(i);
+    else if (h->id == W_DD_NWSRC)
+        News_SetSource(i);
+    else if (h->id == W_DD_NWCARD)
+        News_SetCardStyle(i);
+    else if (h->id == W_DD_NWSHAPE)
+        News_SetThumbShape(i);
+    else if (h->id == W_DD_CALVAR)
+        Calendar_SetVariant(i);
     else if (h->id == W_DD_WCITY)
     {
         if (i == Weather_CityCount() - 1)
@@ -2510,6 +3248,12 @@ static void Activate(HWND hwnd, const Hit *h)
     case W_DD_WVAR:
     case W_DD_SMVAR:
     case W_DD_CLVAR:
+    case W_DD_CCVAR:
+    case W_DD_CCMAIN:
+    case W_DD_NWSRC:
+    case W_DD_NWCARD:
+    case W_DD_NWSHAPE:
+    case W_DD_CALVAR:
     case W_DD_WALLKIND:
         ShowDropdown(hwnd, h);
         break;
@@ -2667,6 +3411,28 @@ static void Activate(HWND hwnd, const Hit *h)
         Memo_ResetPosition();
         Notice(L"メモを初期位置に戻しました。", FALSE);
         break;
+    case W_TG_VF:
+        Viewfolder_SetEnabled(!Viewfolder_Enabled());
+        Redraw();
+        break;
+    case W_BTN_VFNEW:
+        if (Viewfolder_AddFromSettings(g_set, FALSE))
+            Notice(L"ビューを追加しました。デスクトップの左上付近に表示されます。", FALSE);
+        Redraw();
+        break;
+    case W_BTN_VFNEWFOLDER:
+        if (Viewfolder_AddFromSettings(g_set, TRUE))
+            Notice(L"実際のフォルダーを表示するビューを追加しました。", FALSE);
+        Redraw();
+        break;
+    case W_SEG_VFDES:
+        Viewfolder_SetDesign(h->arg);
+        Redraw();
+        break;
+    case W_BTN_VFDEL:
+        Viewfolder_Remove(h->arg, g_set);
+        Redraw();
+        break;
     case W_TG_WEATHER:
         Weather_SetEnabled(!Weather_Enabled());
         Redraw();
@@ -2717,6 +3483,115 @@ static void Activate(HWND hwnd, const Hit *h)
     case W_BTN_WRESET:
         Weather_ResetPosition();
         Notice(L"天気を画面の左上に戻しました。", FALSE);
+        break;
+    case W_TG_NEWS:
+        News_SetEnabled(!News_Enabled());
+        Redraw();
+        break;
+    case W_SEG_NWCNT:
+        News_SetCountIdx(h->arg);
+        Redraw();
+        break;
+    case W_TG_NWTHUMB:
+        News_SetThumbs(!News_GetThumbs());
+        Redraw();
+        break;
+    case W_BTN_NWREFRESH:
+        News_Refresh();
+        Notice(L"ニュースを更新しています…", FALSE);
+        break;
+    case W_TG_NWMOVE:
+        News_SetMovable(!News_Movable());
+        Redraw();
+        break;
+    case W_BTN_NWRESET:
+        News_ResetPosition();
+        Notice(L"ニュースを初期の位置に戻しました。", FALSE);
+        break;
+    case W_TG_CAL:
+        Calendar_SetEnabled(!Calendar_Enabled());
+        Redraw();
+        break;
+    case W_SEG_CALWS:
+        Calendar_SetWeekStart(h->arg);
+        Redraw();
+        break;
+    case W_TG_CALHOL:
+        Calendar_SetHolidays(!Calendar_GetHolidays());
+        Redraw();
+        break;
+    case W_TG_CALMOVE:
+        Calendar_SetMovable(!Calendar_Movable());
+        Redraw();
+        break;
+    case W_BTN_CALRESET:
+        Calendar_ResetPosition();
+        Notice(L"カレンダーを初期の位置に戻しました。", FALSE);
+        break;
+    case W_TG_CC:
+        Currency_SetEnabled(!Currency_Enabled());
+        Redraw();
+        break;
+    case W_TG_CCOIN:
+        Currency_SetCoinSelected(h->arg, !Currency_CoinSelected(h->arg));
+        Redraw();
+        break;
+    case W_SEG_CCTHEME:
+        Currency_SetTheme(h->arg);
+        Redraw();
+        break;
+    case W_SEG_CCVS:
+        Currency_SetVs(h->arg);
+        Redraw();
+        break;
+    case W_SEG_CCUD:
+        Currency_SetUpDown(h->arg);
+        Redraw();
+        break;
+    case W_BTN_CCREFRESH:
+        Currency_Refresh();
+        Notice(L"レートを更新しています… (連続の更新は15秒に1回までです)", FALSE);
+        Redraw();
+        break;
+    case W_TG_CCMOVE:
+        Currency_SetMovable(!Currency_Movable());
+        Redraw();
+        break;
+    case W_SEG_CCRANGE:
+        Currency_SetRange(h->arg);
+        Redraw();
+        break;
+    case W_SEG_CCWSEL:
+        Currency_SetSelected(h->arg);
+        Redraw();
+        break;
+    case W_TG_CCWON:
+        Currency_SetWidgetOn(!Currency_WidgetOn());
+        Redraw();
+        break;
+    case W_BTN_CCWADD:
+        if (Currency_AddWidget() < 0)
+            Notice(L"ウィジェットは8個までです。", FALSE);
+        Redraw();
+        break;
+    case W_BTN_CCWDEL:
+        Currency_RemoveWidget();
+        Redraw();
+        break;
+    case W_BTN_CCSEARCH:
+        EnableWindow(hwnd, FALSE); /* ダイアログの間は設定画面を触れないように */
+        Currency_SearchAdd(hwnd);
+        EnableWindow(hwnd, TRUE);
+        SetForegroundWindow(hwnd);
+        Redraw();
+        break;
+    case W_BTN_CCDEL:
+        Currency_RemoveCoin(h->arg);
+        Redraw();
+        break;
+    case W_BTN_CCRESET:
+        Currency_ResetPosition();
+        Notice(L"レートを初期位置に戻しました。", FALSE);
         break;
     case W_BTN_OK:
         if (g_first)
@@ -2825,7 +3700,7 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             DrawAll();
             BitBlt(dc, 0, 0, g_pw, g_ph, g_mem, 0, 0, SRCCOPY);
             BOOL anim = FALSE;
-            for (int i = 0; i < W_COUNT; i++)
+            for (int i = 0; i < ANIM_N; i++)
                 if (g_ainit[i] && fabsf(g_at[i] - g_av[i]) > 0.003f)
                     anim = TRUE;
             if (anim)
@@ -2839,7 +3714,7 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         if (wp == TIMER_ANIM)
         {
             BOOL any = FALSE;
-            for (int i = 0; i < W_COUNT; i++)
+            for (int i = 0; i < ANIM_N; i++)
             {
                 float d = g_at[i] - g_av[i];
                 if (fabsf(d) > 0.003f)
@@ -2924,7 +3799,7 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             g_focusId = h->id;
             g_focusArg = h->arg;
             SetCapture(hwnd);
-            if (h->id >= W_SL_HIDEMS && h->id <= W_SL_MEMOOPA)
+            if (h->id >= W_SL_HIDEMS && h->id <= W_SL_CCOPA)
             {
                 g_dragSlider = TRUE;
                 g_dragId = h->id;
@@ -3010,20 +3885,31 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             if (!h || !h->en)
                 return 0;
             int d = wp == VK_LEFT ? -1 : 1;
-            if (h->id >= W_SL_HIDEMS && h->id <= W_SL_MEMOOPA)
+            if (h->id >= W_SL_HIDEMS && h->id <= W_SL_CCOPA)
             {
                 int mn, mx, st;
                 SliderRange(h->id, &mn, &mx, &st);
                 SetSlider(h->id, SliderGet(h->id) + d * st, TRUE);
             }
+            else if (h->id == W_SEG_CCTHEME || h->id == W_SEG_CCVS || h->id == W_SEG_CCUD || h->id == W_SEG_CCRANGE ||
+                     h->id == W_SEG_CCWSEL)
+            {
+                int n = h->id == W_SEG_CCTHEME ? Currency_ThemeCount()
+                                               : (h->id == W_SEG_CCRANGE ? Currency_RangeCount() : (h->id == W_SEG_CCWSEL ? Currency_WidgetCount() : 2));
+                int a = ClampInt(h->arg + d, 0, n - 1);
+                Hit copy = *h;
+                copy.arg = a;
+                g_focusArg = a;
+                Activate(hwnd, &copy);
+            }
             else if (h->id == W_SEG_THEME || h->id == W_SEG_EDGE || h->id == W_SEG_LNSTYLE || h->id == W_SEG_LNEDGE ||
-                     h->id == W_SEG_CLSTYLE || h->id == W_SEG_CLVAR || h->id == W_SEG_DKSTYLE || h->id == W_SEG_DKTYPE || h->id == W_SEG_DKZ || h->id == W_SEG_DKSEL || h->id == W_SEG_WVAR || h->id == W_SEG_WUNIT || h->id == W_SEG_SMINT)
+                     h->id == W_SEG_CLSTYLE || h->id == W_SEG_CLVAR || h->id == W_SEG_DKSTYLE || h->id == W_SEG_DKTYPE || h->id == W_SEG_DKZ || h->id == W_SEG_DKSEL || h->id == W_SEG_WVAR || h->id == W_SEG_WUNIT || h->id == W_SEG_SMINT || h->id == W_SEG_NWCNT || h->id == W_SEG_CALWS)
             {
                 int n = h->id == W_SEG_DKSEL ? Dock_Count() : h->id == W_SEG_DKZ                           ? 2
                                                           : h->id == W_SEG_DKTYPE                          ? Dock_TypeCount()
                                                           : h->id == W_SEG_DKSTYLE                         ? Dock_StyleCount()
                                                           : (h->id == W_SEG_THEME || h->id == W_SEG_SMINT) ? 3
-                                                                                                           : ((h->id == W_SEG_LNSTYLE || h->id == W_SEG_CLSTYLE || h->id == W_SEG_WUNIT) ? 2 : (h->id == W_SEG_WVAR ? Weather_VariantCount() : (h->id == W_SEG_CLVAR ? Clock_VariantCount(Clock_GetStyle()) : 4)));
+                                                                                                           : ((h->id == W_SEG_LNSTYLE || h->id == W_SEG_CLSTYLE || h->id == W_SEG_WUNIT || h->id == W_SEG_CALWS) ? 2 : (h->id == W_SEG_WVAR ? Weather_VariantCount() : (h->id == W_SEG_CLVAR ? Clock_VariantCount(Clock_GetStyle()) : 4)));
                 int a = ClampInt(h->arg + d, 0, n - 1);
                 Hit copy = *h;
                 copy.arg = a;
@@ -3134,6 +4020,10 @@ void Settings_RefreshClock(void) { Redraw(); }
 void Settings_RefreshWeather(void) { Redraw(); }
 void Settings_RefreshSysMon(void) { Redraw(); }
 void Settings_RefreshMemo(void) { Redraw(); }
+void Settings_RefreshViewfolder(void) { Redraw(); }
+void Settings_RefreshCurrency(void) { Redraw(); }
+void Settings_RefreshNews(void) { Redraw(); }
+void Settings_RefreshCalendar(void) { Redraw(); }
 
 /* ------------------------------------------------------------------ */
 /* タスクトレイ                                                          */

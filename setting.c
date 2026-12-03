@@ -348,6 +348,8 @@ void Calendar_SetOpacity(int pct);
 BOOL Calendar_Movable(void);
 void Calendar_SetMovable(BOOL on);
 void Calendar_ResetPosition(void);
+int Calendar_NoteCount(void);
+void Calendar_ClearNotes(void);
 
 /* wallpaper.c (動く壁紙) */
 void Wallpaper_Init(HINSTANCE hInst);
@@ -544,6 +546,7 @@ enum
     W_TG_CALHOL,       /* カレンダー: 祝日を色分け */
     W_TG_CALMOVE,      /* カレンダー: ドラッグ移動 */
     W_BTN_CALRESET,    /* カレンダー: 位置のリセット */
+    W_BTN_CALCLEAR,    /* カレンダー: 色・メモをすべて消す */
     W_BTN_OK,
     W_BTN_EXIT,
     W_COUNT
@@ -2498,6 +2501,18 @@ static void PageCalendar(void)
     }
     CardEnd();
 
+    Section(L"日付の色・メモ");
+    CardBegin(RH);
+    {
+        wchar_t st[64];
+        int nn = Calendar_NoteCount();
+        _snwprintf(st, 64, nn > 0 ? L"色やメモを付けた日: %d 日" : L"まだ色やメモを付けた日はありません", nn);
+        st[63] = 0;
+        RowText(0, RH, L"登録した色・メモ", st, 140, TRUE);
+        Button(W_BTN_CALCLEAR, 0, RightX(130), RowTop(0, RH) + (RH - 34) / 2, 130, 34, L"すべて消す", 0, nn > 0);
+    }
+    CardEnd();
+
     Section(L"配置");
     CardBegin(RH * 2);
     {
@@ -2511,7 +2526,7 @@ static void PageCalendar(void)
         Button(W_BTN_CALRESET, 0, RightX(130), RowTop(1, RH) + (RH - 34) / 2, 130, 34, L"初期位置に戻す", 0, on);
     }
     CardEnd();
-    Hint(L"祝日は内蔵の計算で表示するので、インターネット接続は不要です。タイトル (年月) をクリックすると今月に戻り、‹ › やマウスホイールで月を移動できます。設定は exe と同じフォルダの calendar.ini に保存されます。");
+    Hint(L"日付をダブルクリック (または右クリック →「メモ・色を編集」) すると、その日に色とメモを付けられます。メモのある日には小さな点が付き、マウスを重ねるとメモが表示されます。色・メモは exe と同じフォルダの calendar_notes.txt、そのほかの設定は calendar.ini に保存されます。祝日は内蔵の計算で表示するので、インターネット接続は不要です。");
 }
 
 /* ------------------------------------------------------------------ */
@@ -3528,6 +3543,15 @@ static void Activate(HWND hwnd, const Hit *h)
         Calendar_ResetPosition();
         Notice(L"カレンダーを初期の位置に戻しました。", FALSE);
         break;
+    case W_BTN_CALCLEAR:
+        if (MessageBoxW(hwnd, L"すべての日付の色とメモを消します。元に戻せません。よろしいですか？", L"PromDock",
+                        MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES)
+        {
+            Calendar_ClearNotes();
+            Notice(L"すべての色とメモを消しました。", FALSE);
+        }
+        Redraw();
+        break;
     case W_TG_CC:
         Currency_SetEnabled(!Currency_Enabled());
         Redraw();
@@ -4003,6 +4027,9 @@ static void OpenSettingsWindow(int page)
     UpdateWindow(g_set);
     SetForegroundWindow(g_set);
 }
+
+/* 他のウィジェットの子ウィンドウ (カレンダーのメモ編集など) を、アプリと同じテーマで描くための問い合わせ */
+BOOL Settings_IsDark(void) { return g_theme == 2 ? TRUE : (g_theme == 1 ? FALSE : SystemIsDark()); }
 
 void Settings_Open(void) { OpenSettingsWindow(-1); }
 void Settings_OpenPage(int page) { OpenSettingsWindow(page); }

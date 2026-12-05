@@ -1903,6 +1903,47 @@ void Clock_SetVariant(int v)
     ClockRelayout();
 }
 
+BOOL Clock_SetSharedTheme(int theme)
+{
+    static const wchar_t *const names[] = {L"ネオン", L"オーロラ", L"ノワール"};
+    if (theme < 0 || theme > 3)
+        return FALSE;
+
+    EnsureLoaded();
+    int variants[2] = {0, 0};
+    if (theme < 3)
+    {
+        variants[0] = variants[1] = -1;
+        for (int style = 0; style < 2; ++style)
+        {
+            int count = Clock_VariantCount(style);
+            for (int i = 0; i < count; ++i)
+            {
+                if (wcscmp(Clock_VariantName(style, i), names[theme]) == 0)
+                {
+                    variants[style] = i;
+                    break;
+                }
+            }
+            if (variants[style] < 0)
+                return FALSE;
+        }
+    }
+
+    BOOL changed = FALSE;
+    for (int style = 0; style < 2; ++style)
+        if (g_vr[style] != variants[style])
+        {
+            g_vr[style] = variants[style];
+            changed = TRUE;
+        }
+    if (!changed)
+        return TRUE;
+    SaveClock();
+    ClockRelayout();
+    return TRUE;
+}
+
 BOOL Clock_Get24h(void)
 {
     EnsureLoaded();

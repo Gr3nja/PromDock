@@ -25,6 +25,8 @@ scripts\make_installer.bat
 
 既定の表示言語は English です。設定画面の「外観」から「自動」「日本語」「English」を選択でき、選択内容は保存されます。
 設定画面の「アプリ情報」にはバージョン、Discord サーバーへのリンク、MIT License を表示します。
+「全般」>「外観」の共通テーマから、対応するウィジェットのデザインをネオン・オーロラ・ノワールに一括変更できます。「デフォルト」を選ぶと各ウィジェットの標準デザインに戻ります。
+試験的なアニメーション壁紙は初期状態ではオフですが、オン・オフの選択は次回起動にも引き継がれます。
 Discord シンボルは[公式ブランド素材](https://discord.com/branding)を使用しています。Discord は Discord, Inc. の商標です。
 
 ローカライズ処理のテストは x64 Native Tools Command Prompt for Visual Studio から `scripts\test_localization.bat` を実行してください。

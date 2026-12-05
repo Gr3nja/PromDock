@@ -180,6 +180,7 @@ static const LocaleEntry g_english[] = {
     {L"ネオン", L"Neon"},
     {L"オーロラ", L"Aurora"},
     {L"ノワール", L"Noir"},
+    {L"デフォルト", L"Default"},
     {L"CPU", L"CPU"},
     {L"メモリ", L"Memory"},
     {L"ディスク", L"Disk"},
@@ -638,7 +639,8 @@ static const LocaleEntry g_english[] = {
     {L"株価は Yahoo Finance からインターネット経由で取得し、5分ごとに更新します (手動更新は15秒に1回まで)。公式の API ではないため取得できなくなることがあり、遅れのある値の場合もあります。価格は各銘柄の取引通貨で表示します。情報提供のみで、投資の助言ではありません。",
      L"Stock data is retrieved from Yahoo Finance every 5 minutes (manual refresh is limited to once every 15 seconds). This unofficial service may become unavailable or provide delayed prices. Prices use each stock's trading currency. For information only, not investment advice."},
     {L"壁紙（試験的）を使う", L"Enable experimental wallpaper"},
-    {L"オンにすると、デスクトップの壁紙が動きます", L"Enable animated desktop wallpaper."},
+    {L"初期状態はオフです。選択は次回起動にも引き継がれます。",
+     L"Off by default. Your choice is remembered on the next launch."},
     {L"種類", L"Type"},
     {L"壁紙の種類", L"Wallpaper type"},
     {L"内蔵アニメ・画像・GIF・動画 (mp4) から選べます", L"Choose a built-in animation, image, GIF, or video (MP4)."},
@@ -1007,6 +1009,11 @@ static const LocaleEntry g_english[] = {
      L"PromDock version, developer, license, and community information."},
     {L"Discord サーバーを開けませんでした。", L"Could not open the Discord server."},
     {L"ライセンスファイルを開けませんでした。", L"Could not open the license file."},
+    {L"共通テーマ", L"Shared widget theme"},
+    {L"テーマを一括適用します。デフォルトで標準デザインに戻します。",
+     L"Apply a theme to supported widgets. Default restores their standard designs."},
+    {L"共通テーマを一括適用しました。", L"Applied the shared theme to supported widgets."},
+    {L"一部のウィジェットにテーマを適用できませんでした。", L"Could not apply the theme to one or more widgets."},
 };
 
 void Locale_SetMode(int mode)

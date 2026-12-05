@@ -152,7 +152,16 @@ static void LoadIni(void)
         wcscpy(sl + 1, L"wallpaper.ini");
     else
         wcscpy(g_ini, L"wallpaper.ini");
-    g_on = GetPrivateProfileIntW(L"Wallpaper", L"enabled", 0, g_ini) != 0;
+    if (GetPrivateProfileIntW(L"Wallpaper", L"startup_default_migrated", 0, g_ini) == 0)
+    {
+        g_on = FALSE;
+        WritePrivateProfileStringW(L"Wallpaper", L"enabled", L"0", g_ini);
+        WritePrivateProfileStringW(L"Wallpaper", L"startup_default_migrated", L"1", g_ini);
+    }
+    else
+    {
+        g_on = GetPrivateProfileIntW(L"Wallpaper", L"enabled", 0, g_ini) != 0;
+    }
     g_kind = Clampi((int)GetPrivateProfileIntW(L"Wallpaper", L"kind", 0, g_ini), 0, WK_COUNT - 1);
     g_fps = Clampi((int)GetPrivateProfileIntW(L"Wallpaper", L"fps", 1, g_ini), 0, 2);
     g_speed = Clampi((int)GetPrivateProfileIntW(L"Wallpaper", L"speed", 1, g_ini), 0, 2);

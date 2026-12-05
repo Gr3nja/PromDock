@@ -16,6 +16,13 @@ int main(void)
         wcscmp(Locale_Translate(L" (未検出)"), L" (not found)") != 0 ||
         wcscmp(Locale_Translate(L"アプリ情報"), L"App information") != 0 ||
         wcscmp(Locale_Translate(L"ライセンス全文"), L"View full license") != 0 ||
+        wcscmp(Locale_Translate(L"共通テーマ"), L"Shared widget theme") != 0 ||
+        wcscmp(Locale_Translate(L"デフォルト"), L"Default") != 0 ||
+        wcscmp(Locale_Translate(L"初期状態はオフです。選択は次回起動にも引き継がれます。"),
+               L"Off by default. Your choice is remembered on the next launch.") != 0 ||
+        wcscmp(Locale_Translate(L"テーマを一括適用します。デフォルトで標準デザインに戻します。"),
+               L"Apply a theme to supported widgets. Default restores their standard designs.") != 0 ||
+        wcscmp(Locale_Translate(L"共通テーマを一括適用しました。"), L"Applied the shared theme to supported widgets.") != 0 ||
         Locale_Translate(unknown) != unknown)
         return 1;
 

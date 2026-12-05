@@ -116,6 +116,7 @@ int Clock_GetVariant(void);
 void Clock_SetVariant(int v);
 int Clock_VariantCount(int style);
 const wchar_t *Clock_VariantName(int style, int i);
+BOOL Clock_SetSharedTheme(int theme);
 BOOL Clock_Get24h(void);
 void Clock_Set24h(BOOL on);
 BOOL Clock_GetSeconds(void);
@@ -393,6 +394,7 @@ void Settings_RefreshCurrency(void);
 void Settings_RefreshStock(void);
 void Settings_RefreshNews(void);
 void Settings_RefreshCalendar(void);
+static void Notice(const wchar_t *s, BOOL warn);
 
 #define WM_TRAY (WM_APP + 10)
 #define WM_SHOWSETTINGS (WM_APP + 11)
@@ -433,6 +435,7 @@ enum
     W_SEG_THEME,
     W_SEG_ACCENT,
     W_SEG_LANGUAGE,
+    W_SEG_COMMON_THEME,
     W_SEG_EDGE,
     W_SEG_LNSTYLE,
     W_SEG_LNEDGE,
@@ -647,6 +650,10 @@ static int g_lnDesign = 0;
 static int g_lnStyle = 0, g_lnEdge = 0; 
 static int g_theme = 0;
 static int g_accent = 1;
+static int g_commonTheme = -1;
+#define COMMON_THEME_DEFAULT 3
+#define COMMON_THEME_DEFAULT_VALUE 4
+#define COMMON_THEME_NONE_VALUE 3
 static BOOL g_autoStart;
 static float g_dpi = 1.0f;
 static wchar_t g_ini[MAX_PATH];
@@ -803,6 +810,10 @@ static void LoadSettings(void)
         g_theme = ClampInt(savedTheme, 0, 2);
         g_accent = ClampInt((int)GetPrivateProfileIntW(L"PromDock", L"accent", 1, g_ini), 0, 1);
     }
+    int savedCommonTheme = (int)GetPrivateProfileIntW(L"PromDock", L"common_theme", COMMON_THEME_NONE_VALUE, g_ini);
+    g_commonTheme = savedCommonTheme >= 0 && savedCommonTheme < 3
+                        ? savedCommonTheme
+                        : savedCommonTheme == COMMON_THEME_DEFAULT_VALUE ? COMMON_THEME_DEFAULT : -1;
     Locale_SetMode((int)GetPrivateProfileIntW(L"PromDock", L"language", LOCALE_ENGLISH, g_ini));
 }
 
@@ -827,6 +838,116 @@ static void SaveSettings(void)
     _snwprintf(b, 8, L"%d", Locale_GetMode());
     b[7] = 0;
     WritePrivateProfileStringW(L"PromDock", L"language", b, g_ini);
+    int savedCommonTheme = g_commonTheme == COMMON_THEME_DEFAULT
+                               ? COMMON_THEME_DEFAULT_VALUE
+                               : g_commonTheme >= 0 && g_commonTheme < 3 ? g_commonTheme : COMMON_THEME_NONE_VALUE;
+    _snwprintf(b, 8, L"%d", savedCommonTheme);
+    b[7] = 0;
+    WritePrivateProfileStringW(L"PromDock", L"common_theme", b, g_ini);
+}
+
+typedef const wchar_t *(*ChoiceNameFn)(int);
+typedef void (*ChoiceSetFn)(int);
+
+static int FindChoiceByName(int count, ChoiceNameFn getName, const wchar_t *name)
+{
+    for (int i = 0; i < count; ++i)
+        if (wcscmp(getName(i), name) == 0)
+            return i;
+    return -1;
+}
+
+static BOOL ApplyNamedChoice(int count, ChoiceNameFn getName, ChoiceSetFn setChoice, const wchar_t *name)
+{
+    int choice = FindChoiceByName(count, getName, name);
+    if (choice < 0)
+        return FALSE;
+    setChoice(choice);
+    return TRUE;
+}
+
+static void ApplyCommonTheme(int theme)
+{
+    static const wchar_t *const names[] = {L"ネオン", L"オーロラ", L"ノワール"};
+    if (theme < 0 || theme > COMMON_THEME_DEFAULT)
+        return;
+
+    BOOL useDefault = theme == COMMON_THEME_DEFAULT;
+    const wchar_t *name = useDefault ? L"標準" : names[theme];
+    g_commonTheme = theme;
+    BOOL complete = TRUE;
+    int selectedDock = Dock_GetEdit();
+    int dockCount = Dock_Count();
+    for (int i = 0; i < dockCount; ++i)
+    {
+        Dock_SetEdit(i);
+        int style = FindChoiceByName(Dock_StyleCount(), Dock_StyleName, name);
+        if (style < 0)
+            complete = FALSE;
+        else
+            Dock_SetStyle(style);
+    }
+    Dock_SetEdit(selectedDock);
+    if (!g_first)
+        Dock_SaveSettings();
+
+    int design = FindChoiceByName(Launcher_DesignCount(), Launcher_DesignName, name);
+    if (design < 0)
+        complete = FALSE;
+    else
+    {
+        g_lnDesign = design;
+        Launcher_SetDesign(design);
+    }
+
+    complete &= ApplyNamedChoice(SearchBar_DesignCount(), SearchBar_DesignName, SearchBar_SetDesign, name);
+    complete &= Clock_SetSharedTheme(theme);
+    complete &= ApplyNamedChoice(SysMon_VariantCount(), SysMon_VariantName, SysMon_SetVariant,
+                                 useDefault ? L"バー" : name);
+    complete &= ApplyNamedChoice(Weather_VariantCount(), Weather_VariantName, Weather_SetVariant,
+                                 useDefault ? L"カード" : name);
+    complete &= ApplyNamedChoice(Memo_DesignCount(), Memo_DesignName, Memo_SetDesign, name);
+    complete &= ApplyNamedChoice(Viewfolder_DesignCount(), Viewfolder_DesignName, Viewfolder_SetDesign, name);
+    complete &= ApplyNamedChoice(News_CardStyleCount(), News_CardStyleName, News_SetCardStyle,
+                                 useDefault ? L"角丸" : name);
+    complete &= ApplyNamedChoice(Calendar_VariantCount(), Calendar_VariantName, Calendar_SetVariant,
+                                 useDefault ? L"カード" : name);
+
+    int currencyTheme = FindChoiceByName(Currency_ThemeCount(), Currency_ThemeName,
+                                         useDefault ? L"スタンダード" : name);
+    if (currencyTheme < 0)
+        complete = FALSE;
+    else
+    {
+        int selected = Currency_GetSelected();
+        int count = Currency_WidgetCount();
+        for (int i = 0; i < count; ++i)
+        {
+            Currency_SetSelected(i);
+            Currency_SetTheme(currencyTheme);
+        }
+        Currency_SetSelected(selected);
+    }
+
+    int stockTheme = FindChoiceByName(Stock_ThemeCount(), Stock_ThemeName,
+                                     useDefault ? L"スタンダード" : name);
+    if (stockTheme < 0)
+        complete = FALSE;
+    else
+    {
+        int selected = Stock_GetSelected();
+        int count = Stock_WidgetCount();
+        for (int i = 0; i < count; ++i)
+        {
+            Stock_SetSelected(i);
+            Stock_SetTheme(stockTheme);
+        }
+        Stock_SetSelected(selected);
+    }
+
+    if (!g_first)
+        SaveSettings();
+    Notice(complete ? L"共通テーマを一括適用しました。" : L"一部のウィジェットにテーマを適用できませんでした。", !complete);
 }
 
 
@@ -1154,7 +1275,7 @@ static void Segmented(int id, int x, int y, int w, const wchar_t *const *labels,
         int sx = x + 3 + i * sw;
         BOOL s = i == sel;
         if (s)
-            RR(sx, y + 3, sw, 28, 7, g_pal->accent, a);
+            RR(sx, y + 3, sw, 28, 7, id == W_SEG_COMMON_THEME ? 0x82AF3C : g_pal->accent, a);
         else if (IsHover(id, i) && en)
             RR(sx, y + 3, sw, 28, 7, g_pal->fieldHover, 1.0f);
         Txt(labels[i], sx, y + 3, sw, 28, g_fBtn, s ? 0xFFFFFF : (en ? g_pal->text : g_pal->sub), FL_C);
@@ -1590,7 +1711,7 @@ static void PageGeneral(void)
     CardEnd();
 
     Section(L"外観");
-    CardBegin(RH * 3);
+    CardBegin(RH * 4);
     {
         static const wchar_t *const th[] = {L"自動", L"ライト", L"ダーク"};
         RowText(0, RH, L"テーマ", L"Windows の設定に合わせるか、ライト・ダークを固定します", 250, TRUE);
@@ -1604,6 +1725,11 @@ static void PageGeneral(void)
         RowText(2, RH, L"言語", L"アプリの表示言語です。", 250, TRUE);
         Segmented(W_SEG_LANGUAGE, RightX(300), RowTop(2, RH) + (RH - 34) / 2, 300, languages, 3,
                   Locale_GetMode(), TRUE);
+
+        static const wchar_t *const sharedThemes[] = {L"ネオン", L"オーロラ", L"ノワール", L"デフォルト"};
+        RowText(3, RH, L"共通テーマ", L"テーマを一括適用します。デフォルトで標準デザインに戻します。", 315, TRUE);
+        Segmented(W_SEG_COMMON_THEME, RightX(300), RowTop(3, RH) + (RH - 34) / 2, 300, sharedThemes, 4,
+                  g_commonTheme, TRUE);
     }
     CardEnd();
 
@@ -1662,7 +1788,7 @@ static void PageAbout(void)
     Section(L"概要");
     CardBegin(RH * 2);
     {
-        RowText(0, RH, L"バージョン", L"1.1.3", 170, TRUE);
+        RowText(0, RH, L"バージョン", L"1.1.9", 170, TRUE);
         RowText(1, RH, L"開発者", L"Gr3nja", 170, TRUE);
     }
     CardEnd();
@@ -2750,7 +2876,7 @@ static void PageWallpaper(void)
     Section(L"壁紙（試験的）");
     CardBegin(RH);
     {
-        RowText(0, RH, L"壁紙（試験的）を使う", L"オンにすると、デスクトップの壁紙が動きます", 60, TRUE);
+        RowText(0, RH, L"壁紙（試験的）を使う", L"初期状態はオフです。選択は次回起動にも引き継がれます。", 60, TRUE);
         Toggle(W_TG_WALL, RightX(44), RowTop(0, RH) + (RH - 24) / 2, on, TRUE);
     }
     CardEnd();
@@ -4087,6 +4213,10 @@ static void Activate(HWND hwnd, const Hit *h)
             SaveSettings();
         Redraw();
         break;
+    case W_SEG_COMMON_THEME:
+        ApplyCommonTheme(h->arg);
+        Redraw();
+        break;
     case W_SEG_EDGE:
         Dock_SetEdge(h->arg);
         Dock_SaveSettings();
@@ -5074,7 +5204,7 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 g_focusArg = a;
                 Activate(hwnd, &copy);
             }
-            else if (h->id == W_SEG_THEME || h->id == W_SEG_ACCENT || h->id == W_SEG_LANGUAGE || h->id == W_SEG_EDGE || h->id == W_SEG_LNSTYLE || h->id == W_SEG_LNEDGE ||
+            else if (h->id == W_SEG_THEME || h->id == W_SEG_ACCENT || h->id == W_SEG_LANGUAGE || h->id == W_SEG_COMMON_THEME || h->id == W_SEG_EDGE || h->id == W_SEG_LNSTYLE || h->id == W_SEG_LNEDGE ||
                      h->id == W_SEG_CLSTYLE || h->id == W_SEG_CLVAR || h->id == W_SEG_DKSTYLE || h->id == W_SEG_DKTYPE || h->id == W_SEG_DKZ || h->id == W_SEG_DKSEL || h->id == W_SEG_WVAR || h->id == W_SEG_WUNIT || h->id == W_SEG_SMINT || h->id == W_SEG_NWCNT || h->id == W_SEG_CALWS)
             {
                 int n = h->id == W_SEG_DKSEL ? Dock_Count() : h->id == W_SEG_DKZ                           ? 2
@@ -5083,6 +5213,7 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                                                           : h->id == W_SEG_THEME                           ? 3
                                                           : h->id == W_SEG_ACCENT                          ? 2
                                                           : h->id == W_SEG_LANGUAGE                        ? 3
+                                                          : h->id == W_SEG_COMMON_THEME                    ? 4
                                                           : h->id == W_SEG_SMINT                           ? 3
                                                                                                            : ((h->id == W_SEG_LNSTYLE || h->id == W_SEG_CLSTYLE || h->id == W_SEG_WUNIT || h->id == W_SEG_CALWS) ? 2 : (h->id == W_SEG_WVAR ? Weather_VariantCount() : (h->id == W_SEG_CLVAR ? Clock_VariantCount(Clock_GetStyle()) : 4)));
                 int a = ClampInt(h->arg + d, 0, n - 1);

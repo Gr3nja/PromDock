@@ -1,0 +1,32 @@
+#include <wchar.h>
+#include "../src/localization.h"
+
+int main(void)
+{
+    const wchar_t *unknown = L"Untranslated string";
+
+    if (Locale_GetMode() != LOCALE_ENGLISH || !Locale_IsEnglish())
+        return 4;
+
+    Locale_SetMode(LOCALE_ENGLISH);
+    if (Locale_GetMode() != LOCALE_ENGLISH ||
+        wcscmp(Locale_Translate(L"全般"), L"General") != 0 ||
+        wcscmp(Locale_Translate(L"キー %d"), L"Key %d") != 0 ||
+        wcscmp(Locale_Translate(L"%d月%d日\n%s"), L"%d/%d\n%s") != 0 ||
+        wcscmp(Locale_Translate(L" (未検出)"), L" (not found)") != 0 ||
+        wcscmp(Locale_Translate(L"アプリ情報"), L"App information") != 0 ||
+        wcscmp(Locale_Translate(L"ライセンス全文"), L"View full license") != 0 ||
+        Locale_Translate(unknown) != unknown)
+        return 1;
+
+    Locale_SetMode(LOCALE_JAPANESE);
+    if (Locale_GetMode() != LOCALE_JAPANESE ||
+        wcscmp(Locale_Translate(L"全般"), L"全般") != 0)
+        return 2;
+
+    Locale_SetMode(-1);
+    if (Locale_GetMode() != LOCALE_ENGLISH)
+        return 3;
+
+    return 0;
+}

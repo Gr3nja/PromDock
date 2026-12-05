@@ -1,10 +1,10 @@
 ; PromDock インストーラー (Inno Setup 6)
-; 置き場所: build.bat と同じフォルダ (promdock.c と同じ場所)
-; 事前に build.bat を実行して build\PromDock.exe を作っておくこと
+; Installer configuration for PromDock.
+; 事前に scripts\build.bat を実行して build\PromDock.exe を作っておくこと
 
 #define MyAppName      "PromDock"
-#define MyAppVersion   "1.0.0"
-#define MyAppPublisher "Your Name"
+#define MyAppVersion   "1.1.3"
+#define MyAppPublisher "Gr3nja"
 #define MyAppExeName   "PromDock.exe"
 
 [Setup]
@@ -20,10 +20,10 @@ DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 UninstallDisplayIcon={app}\{#MyAppExeName}
-OutputDir=output
-; make_installer.bat が promdock.ico を見つけたときだけ、インストーラーのアイコンに使う
+OutputDir=..\output
+; scripts\make_installer.bat がアイコンを見つけたときだけインストーラーのアイコンに使う
 #ifdef UseIcon
-SetupIconFile=promdock.ico
+SetupIconFile=..\resources\promdock.ico
 #endif
 OutputBaseFilename=PromDock_Setup_{#MyAppVersion}
 Compression=lzma2
@@ -43,7 +43,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Name: "startup"; Description: "Windows 起動時に PromDock を自動起動する"; GroupDescription: "その他:"; Flags: unchecked
 
 [Files]
-Source: "build\PromDock.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\build\PromDock.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 
 ; VC++ ランタイムを同梱する場合のみ有効化 (vc_redist.x64.exe を redist\ に置く)
 ; Source: "redist\vc_redist.x64.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall

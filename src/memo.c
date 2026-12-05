@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "localization.h"
 
 #ifdef _MSC_VER
 #pragma comment(lib, "user32.lib")

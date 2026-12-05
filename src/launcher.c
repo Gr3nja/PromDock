@@ -19,6 +19,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "localization.h"
 #include <wctype.h>
 
 void Launcher_SetEnabled(BOOL on);

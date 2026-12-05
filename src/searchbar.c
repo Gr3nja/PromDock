@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "localization.h"
 
 #ifdef _MSC_VER
 #pragma comment(lib, "user32.lib")
@@ -1415,7 +1416,7 @@ void SearchBar_BrowserLabel(int i, wchar_t *out, int cch)
     }
     wchar_t tmp[MAX_PATH];
     BOOL missing = i > 0 && !FindBrowser(i, tmp, MAX_PATH);
-    _snwprintf(out, cch, L"%s%s", g_browsers[i].name, missing ? L" (未検出)" : L"");
+    _snwprintf(out, cch, L"%s%s", g_browsers[i].name, missing ? Locale_Translate(L" (未検出)") : L"");
     out[cch - 1] = 0;
 }
 

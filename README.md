@@ -1,1 +1,38 @@
 # PromDock
+
+Windows 向けのデスクトップドックとランチャー、各種ウィジェットです。
+
+## ビルド
+
+Visual Studio または Visual Studio Build Tools の C++ ワークロードが必要です。
+リポジトリのルートから次を実行します。
+
+```bat
+scripts\build.bat
+```
+
+実行ファイルは `build\PromDock.exe` に生成されます。ビルド後に起動する場合:
+
+```bat
+scripts\build.bat run
+```
+
+Inno Setup 6 がインストールされていれば、次でインストーラーも作成できます。
+
+```bat
+scripts\make_installer.bat
+```
+
+既定の表示言語は English です。設定画面の「外観」から「自動」「日本語」「English」を選択でき、選択内容は保存されます。
+設定画面の「アプリ情報」にはバージョン、Discord サーバーへのリンク、MIT License を表示します。
+Discord シンボルは[公式ブランド素材](https://discord.com/branding)を使用しています。Discord は Discord, Inc. の商標です。
+
+ローカライズ処理のテストは x64 Native Tools Command Prompt for Visual Studio から `scripts\test_localization.bat` を実行してください。
+
+## ディレクトリ構成
+
+- `src\` — アプリケーションの C ソース
+- `resources\` — アイコンと Windows リソース定義
+- `scripts\` — ビルドおよびインストーラー作成スクリプト
+- `installer\` — Inno Setup 定義と配布用インストーラー
+- `docs\archive\` — 旧コメント資料

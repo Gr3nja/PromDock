@@ -1,102 +1,108 @@
 @echo off
 rem ============================================================
 rem  PromDock build script (MSVC)
-rem    build.bat        : build  -> build\PromDock.exe (promdock.c + launcher.c + setting.c + searchbar.c + photoframe.c + clock.c + weather.c + wallpaper.c + sysmon.c + notice.c + memo.c + viewfolder.c + currency.c + stock.c + news.c + calendar.c を1つのexeに)
-rem    build.bat run    : build and launch
+rem    scripts\build.bat        : build -> build\PromDock.exe
+rem    scripts\build.bat run    : build and launch
 rem
 rem  Works in any of these situations:
 rem    1) Run inside "x64 Native Tools Command Prompt for VS"
 rem       (cl.exe is already on PATH -> compiles right away)
 rem    2) Double-click / plain cmd: Visual Studio or Build Tools is
 rem       located automatically (vswhere, then common install paths)
+rem  Run from the repository root or by double-clicking this script.
 rem
 rem  NOPAUSE: set NOPAUSE=1 before calling to skip the final pause
 rem           (make_installer.bat does this)
 rem ============================================================
 setlocal
-cd /d "%~dp0"
+cd /d "%~dp0.."
 
-set "SRC=promdock.c"
+set "SRC=src\promdock.c"
 set "RC=0"
 set "VCVARS="
 
 if not exist "%SRC%" (
-    echo [ERROR] %SRC% not found next to build.bat.
+    echo [ERROR] %SRC% not found.
     set "RC=1"
     goto :done
 )
-if not exist "launcher.c" (
-    echo [ERROR] launcher.c not found next to build.bat.
+if not exist "src\launcher.c" (
+    echo [ERROR] src\launcher.c not found.
     set "RC=1"
     goto :done
 )
-if not exist "setting.c" (
-    echo [ERROR] setting.c not found next to build.bat.
+if not exist "src\setting.c" (
+    echo [ERROR] src\setting.c not found.
     set "RC=1"
     goto :done
 )
-if not exist "searchbar.c" (
-    echo [ERROR] searchbar.c not found next to build.bat.
+if not exist "src\localization.c" (
+    echo [ERROR] src\localization.c not found.
     set "RC=1"
     goto :done
 )
-if not exist "photoframe.c" (
-    echo [ERROR] photoframe.c not found next to build.bat.
+if not exist "src\searchbar.c" (
+    echo [ERROR] src\searchbar.c not found.
     set "RC=1"
     goto :done
 )
-if not exist "clock.c" (
-    echo [ERROR] clock.c not found next to build.bat.
+if not exist "src\photoframe.c" (
+    echo [ERROR] src\photoframe.c not found.
     set "RC=1"
     goto :done
 )
-if not exist "weather.c" (
-    echo [ERROR] weather.c not found next to build.bat.
+if not exist "src\clock.c" (
+    echo [ERROR] src\clock.c not found.
     set "RC=1"
     goto :done
 )
-if not exist "wallpaper.c" (
-    echo [ERROR] wallpaper.c not found next to build.bat.
+if not exist "src\weather.c" (
+    echo [ERROR] src\weather.c not found.
     set "RC=1"
     goto :done
 )
-if not exist "sysmon.c" (
-    echo [ERROR] sysmon.c not found next to build.bat.
+if not exist "src\wallpaper.c" (
+    echo [ERROR] src\wallpaper.c not found.
     set "RC=1"
     goto :done
 )
-if not exist "notice.c" (
-    echo [ERROR] notice.c not found next to build.bat.
+if not exist "src\sysmon.c" (
+    echo [ERROR] src\sysmon.c not found.
     set "RC=1"
     goto :done
 )
-if not exist "memo.c" (
-    echo [ERROR] memo.c not found next to build.bat.
+if not exist "src\notice.c" (
+    echo [ERROR] src\notice.c not found.
     set "RC=1"
     goto :done
 )
-if not exist "viewfolder.c" (
-    echo [ERROR] viewfolder.c not found next to build.bat.
+if not exist "src\memo.c" (
+    echo [ERROR] src\memo.c not found.
     set "RC=1"
     goto :done
 )
-if not exist "currency.c" (
-    echo [ERROR] currency.c not found next to build.bat.
+if not exist "src\viewfolder.c" (
+    echo [ERROR] src\viewfolder.c not found.
     set "RC=1"
     goto :done
 )
-if not exist "stock.c" (
-    echo [ERROR] stock.c not found next to build.bat.
+if not exist "src\currency.c" (
+    echo [ERROR] src\currency.c not found.
     set "RC=1"
     goto :done
 )
-if not exist "news.c" (
-    echo [ERROR] news.c not found next to build.bat.
+if not exist "src\stock.c" (
+    echo [ERROR] src\stock.c not found.
     set "RC=1"
     goto :done
 )
-if not exist "calendar.c" (
-    echo [ERROR] calendar.c not found next to build.bat.
+if not exist "src\news.c" (
+    echo [ERROR] src\news.c not found.
+    set "RC=1"
+    goto :done
+)
+if not exist "src\calendar.c" (
+    echo [ERROR] src\calendar.c not found.
     set "RC=1"
     goto :done
 )
@@ -123,7 +129,7 @@ goto :compile
 echo [ERROR] MSVC (cl.exe) was not found.
 echo.
 echo   Easiest fix: open "x64 Native Tools Command Prompt for VS" from the
-echo   Start menu, cd to this folder, and run build.bat there.
+echo   Start menu, then run scripts\build.bat from the repository root.
 echo.
 echo   If that prompt is not in the Start menu, install "Visual Studio Build
 echo   Tools" (or Visual Studio) with the "Desktop development with C++"
@@ -139,10 +145,10 @@ if not exist build mkdir build
 rem --- a running PromDock locks the exe, so close it first ---
 taskkill /f /im PromDock.exe >nul 2>nul
 
-rem --- promdock.ico (build.bat と同じフォルダ) があれば exe に埋め込む ---
+rem --- Embed the application icon when the resource files are available ---
 set "RES="
-if exist "promdock.ico" if exist "promdock.rc" (
-    rc /nologo /fo build\promdock.res promdock.rc
+if exist "resources\promdock.ico" if exist "resources\promdock.rc" (
+    rc /nologo /fo build\promdock.res resources\promdock.rc
     if errorlevel 1 (
         echo [ERROR] Icon resource compile failed.
         set "RC=1"
@@ -150,14 +156,22 @@ if exist "promdock.ico" if exist "promdock.rc" (
     )
     set "RES=build\promdock.res"
 ) else (
-    echo [info] promdock.ico / promdock.rc not found - building with the built-in icon.
+    echo [info] Icon resource files not found - building with the built-in icon.
 )
 
 echo Building PromDock ...
-cl /nologo /O2 /W3 /utf-8 /Fobuild\ /Febuild\PromDock.exe "%SRC%" launcher.c setting.c searchbar.c photoframe.c clock.c weather.c wallpaper.c sysmon.c notice.c memo.c viewfolder.c currency.c stock.c news.c calendar.c %RES% /link /SUBSYSTEM:WINDOWS
+cl /nologo /O2 /W3 /utf-8 /Fobuild\ /Febuild\PromDock.exe "%SRC%" src\launcher.c src\setting.c src\localization.c src\searchbar.c src\photoframe.c src\clock.c src\weather.c src\wallpaper.c src\sysmon.c src\notice.c src\memo.c src\viewfolder.c src\currency.c src\stock.c src\news.c src\calendar.c %RES% /link /SUBSYSTEM:WINDOWS
 if errorlevel 1 (
     echo.
     echo [ERROR] Build failed.
+    set "RC=1"
+    goto :done
+)
+
+copy /y "LICENSE" "build\LICENSE.txt" >nul
+if errorlevel 1 (
+    echo.
+    echo [ERROR] LICENSE could not be copied to build\LICENSE.txt.
     set "RC=1"
     goto :done
 )

@@ -2,16 +2,16 @@
 rem ============================================================
 rem  Build PromDock.exe, then build the installer with Inno Setup.
 rem  Run from "x64 Native Tools Command Prompt for VS" or just
-rem  double-click (build.bat finds Visual Studio by itself).
+rem  double-click (scripts\build.bat finds Visual Studio by itself).
 rem  Inno Setup 6 is required: https://jrsoftware.org/isdl.php
 rem ============================================================
 setlocal
-cd /d "%~dp0"
+cd /d "%~dp0.."
 set "RC=0"
 
 rem --- build.bat の最後の pause を抑止 (こちらで最後に1回だけ待つ) ---
 set "NOPAUSE=1"
-call build.bat
+call scripts\build.bat
 if errorlevel 1 (
   set "RC=1"
   goto :done
@@ -34,17 +34,17 @@ if not exist build\PromDock.exe (
   set "RC=1"
   goto :done
 )
-if not exist PromDock.iss (
-  echo [ERROR] PromDock.iss not found next to make_installer.bat.
+if not exist installer\PromDock.iss (
+  echo [ERROR] installer\PromDock.iss not found.
   set "RC=1"
   goto :done
 )
 
-rem --- promdock.ico があればインストーラーのアイコンにも使う (無くてもOK) ---
+rem --- resources\promdock.ico があればインストーラーのアイコンにも使う (無くてもOK) ---
 set "ISARGS=/Q"
-if exist promdock.ico set "ISARGS=%ISARGS% /DUseIcon"
+if exist resources\promdock.ico set "ISARGS=%ISARGS% /DUseIcon"
 
-"%ISCC%" %ISARGS% PromDock.iss
+"%ISCC%" %ISARGS% installer\PromDock.iss
 if errorlevel 1 (
   echo.
   echo [ERROR] Installer build failed.

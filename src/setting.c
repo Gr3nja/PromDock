@@ -15,6 +15,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include "localization.h"
 
 #ifdef _MSC_VER
 #pragma comment(lib, "user32.lib")
@@ -24,6 +25,8 @@
 #pragma comment(lib, "dwmapi.lib")
 #pragma comment(lib, "imm32.lib")
 #endif
+
+#define IDB_DISCORD_MARK 101
 
 #ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
@@ -429,6 +432,7 @@ enum
     W_TG_NOTICE, 
     W_SEG_THEME,
     W_SEG_ACCENT,
+    W_SEG_LANGUAGE,
     W_SEG_EDGE,
     W_SEG_LNSTYLE,
     W_SEG_LNEDGE,
@@ -576,6 +580,8 @@ enum
     W_SQFIELD,   
     W_SQCLEAR,   
     W_SQRES,     
+    W_BTN_ABOUT_DISCORD,
+    W_BTN_ABOUT_LICENSE,
     W_COUNT
 };
 
@@ -596,6 +602,7 @@ enum
     PAGE_NEWS,
     PAGE_CALENDAR,
     PAGE_STOCK,
+    PAGE_ABOUT,
     PAGE_COUNT
 };
 
@@ -632,6 +639,7 @@ static HWND g_host, g_set;
 static HFONT g_fBody, g_fSmall, g_fSec, g_fHead, g_fApp, g_fBtn;
 static HICON g_icon;
 static HICON g_iconSm; 
+static HBITMAP g_discordMark;
 static HANDLE g_mutex;
 static UINT g_msgTaskbar;
 static BOOL g_dockOn = TRUE, g_lnOn = TRUE, g_first, g_accepted, g_trayAdded;
@@ -795,6 +803,7 @@ static void LoadSettings(void)
         g_theme = ClampInt(savedTheme, 0, 2);
         g_accent = ClampInt((int)GetPrivateProfileIntW(L"PromDock", L"accent", 1, g_ini), 0, 1);
     }
+    Locale_SetMode((int)GetPrivateProfileIntW(L"PromDock", L"language", LOCALE_ENGLISH, g_ini));
 }
 
 static void SaveSettings(void)
@@ -815,6 +824,9 @@ static void SaveSettings(void)
     _snwprintf(b, 8, L"%d", g_accent);
     b[7] = 0;
     WritePrivateProfileStringW(L"PromDock", L"accent", b, g_ini);
+    _snwprintf(b, 8, L"%d", Locale_GetMode());
+    b[7] = 0;
+    WritePrivateProfileStringW(L"PromDock", L"language", b, g_ini);
 }
 
 
@@ -1161,13 +1173,20 @@ static void Button(int id, int arg, int x, int y, int w, int h, const wchar_t *l
         fill = hv ? Mix(g_pal->accent, 0x000000, 0.14f) : g_pal->accent;
         tx = 0xFFFFFF;
     }
+    else if (style == 3)
+    {
+        fill = 0x5865F2;
+        tx = 0xFFFFFF;
+    }
     else
     {
         fill = hv ? g_pal->fieldHover : g_pal->field;
         tx = style == 2 ? g_pal->danger : g_pal->text;
     }
     RR(x, y, w, h, 9, fill, a);
-    if (style != 1)
+    if (style == 3 && hv)
+        RRs(x, y, w, h, 9, 1.0f, 0xFFFFFF, 0.35f);
+    else if (style != 1 && style != 3)
         RRs(x, y, w, h, 9, 1.0f, g_pal->border, 0.8f * a);
     Txt(label, x, y, w, h, g_fBtn, tx, FL_C);
     AddHit(x, y, w, h, id, arg, en, g_inContent, 9);
@@ -1571,7 +1590,7 @@ static void PageGeneral(void)
     CardEnd();
 
     Section(L"外観");
-    CardBegin(RH * 2);
+    CardBegin(RH * 3);
     {
         static const wchar_t *const th[] = {L"自動", L"ライト", L"ダーク"};
         RowText(0, RH, L"テーマ", L"Windows の設定に合わせるか、ライト・ダークを固定します", 250, TRUE);
@@ -1580,6 +1599,11 @@ static void PageGeneral(void)
         static const wchar_t *const ac[] = {L"青", L"緑"};
         RowText(1, RH, L"アクセント", L"ボタン、トグル、選択表示などに使われます", 250, TRUE);
         Segmented(W_SEG_ACCENT, RightX(246), RowTop(1, RH) + (RH - 34) / 2, 246, ac, 2, g_accent, TRUE);
+
+        static const wchar_t *const languages[] = {L"自動", L"日本語", L"English"};
+        RowText(2, RH, L"言語", L"アプリの表示言語です。", 250, TRUE);
+        Segmented(W_SEG_LANGUAGE, RightX(300), RowTop(2, RH) + (RH - 34) / 2, 300, languages, 3,
+                  Locale_GetMode(), TRUE);
     }
     CardEnd();
 
@@ -1601,6 +1625,68 @@ static void PageGeneral(void)
     }
     CardEnd();
 }
+
+static void DiscordMark(int x, int y)
+{
+    if (g_sqCollect || !g_discordMark || !g_mem)
+        return;
+
+    HDC src = CreateCompatibleDC(g_mem);
+    if (!src)
+        return;
+    HGDIOBJ old = SelectObject(src, g_discordMark);
+    HRGN clip = CreateRectRgnIndirect(&g_clip);
+    if (old && old != HGDI_ERROR && clip)
+    {
+        int dx = S(x), dy = DY(y);
+        POINT oldOrg;
+        int oldMode = SetStretchBltMode(g_mem, HALFTONE);
+        BOOL haveOldOrg = SetBrushOrgEx(g_mem, 0, 0, &oldOrg);
+        SelectClipRgn(g_mem, clip);
+        StretchBlt(g_mem, dx, dy, S(x + 28) - dx, DY(y + 28) - dy, src, 0, 0, 256, 256, SRCCOPY);
+        SelectClipRgn(g_mem, NULL);
+        if (haveOldOrg)
+            SetBrushOrgEx(g_mem, oldOrg.x, oldOrg.y, NULL);
+        if (oldMode)
+            SetStretchBltMode(g_mem, oldMode);
+    }
+    if (clip)
+        DeleteObject(clip);
+    if (old && old != HGDI_ERROR)
+        SelectObject(src, old);
+    DeleteDC(src);
+}
+
+static void PageAbout(void)
+{
+    Section(L"概要");
+    CardBegin(RH * 2);
+    {
+        RowText(0, RH, L"バージョン", L"1.1.3", 170, TRUE);
+        RowText(1, RH, L"開発者", L"Gr3nja", 170, TRUE);
+    }
+    CardEnd();
+
+    Section(L"コミュニティ");
+    CardBegin(RH);
+    {
+        RowText(0, RH, L"Discord サーバー", L"お知らせやコミュニティはこちら", 156, TRUE);
+        int x = RightX(144), y = RowTop(0, RH) + (RH - 34) / 2;
+        Button(W_BTN_ABOUT_DISCORD, 0, x, y, 144, 34, L"Discord", 3, TRUE);
+        DiscordMark(x + 8, y + 3);
+    }
+    CardEnd();
+
+    Section(L"ライセンス");
+    CardBegin(RH);
+    {
+        RowText(0, RH, L"MIT License", L"Copyright (c) 2026 Gr3nja", 156, TRUE);
+        Button(W_BTN_ABOUT_LICENSE, 0, RightX(144), RowTop(0, RH) + (RH - 34) / 2, 144, 34,
+               L"ライセンス全文", 0, TRUE);
+    }
+    CardEnd();
+}
+
 
 static void PageDock(void)
 {
@@ -2879,7 +2965,7 @@ static void PageCalendar(void)
 
 
 
-static const wchar_t *const kNavName[PAGE_COUNT] = {L"全般", L"ドック", L"ランチャー", L"検索バー", L"画像・GIF追加", L"時計", L"天気", L"壁紙（試験的）", L"システムモニタ", L"メモ", L"ビュー", L"通貨", L"ニュース", L"カレンダー", L"株価"};
+static const wchar_t *const kNavName[PAGE_COUNT] = {L"全般", L"ドック", L"ランチャー", L"検索バー", L"画像・GIF追加", L"時計", L"天気", L"壁紙（試験的）", L"システムモニタ", L"メモ", L"ビュー", L"通貨", L"ニュース", L"カレンダー", L"株価", L"アプリ情報"};
 static const wchar_t *const kPageSub[PAGE_COUNT] = {
     L"使う機能の切り替えと、アプリ全体の設定です。",
     L"画面の端に置く、アプリのランチバーの設定です。",
@@ -2895,7 +2981,8 @@ static const wchar_t *const kPageSub[PAGE_COUNT] = {
     L"デスクトップに置く、仮想通貨のレート (価格・値動き・チャート) の設定です。",
     L"デスクトップに置く、最新ニュースの見出し一覧の設定です。",
     L"デスクトップに置く、月のカレンダー (日本の祝日つき) の設定です。",
-    L"デスクトップに置く、株価 (価格・値動き・チャート) の設定です。"};
+    L"デスクトップに置く、株価 (価格・値動き・チャート) の設定です。",
+    L"PromDock のバージョン、開発者、ライセンスとコミュニティ情報です。"};
 
 static void NavIcon(int page, float cx, float cy, uint32_t c, uint32_t bg)
 {
@@ -2956,6 +3043,12 @@ static void NavIcon(int page, float cx, float cy, uint32_t c, uint32_t bg)
     case PAGE_CALENDAR:
         CalendarGlyph(cx, cy, c, bg);
         break;
+    case PAGE_ABOUT:
+        Dot(cx, cy, 8.5f, c, 1.0f);
+        Dot(cx, cy, 6.5f, bg, 1.0f);
+        Dot(cx, cy - 3.2f, 1.1f, c, 1.0f);
+        Ln(cx, cy - 0.5f, cx, cy + 4.0f, 1.8f, c, 1.0f);
+        break;
     default: 
         Dot(cx - 2, cy - 2, 6.2f, c, 1.0f);
         Dot(cx - 2, cy - 2, 4.4f, bg, 1.0f);
@@ -3009,6 +3102,9 @@ static void DrawPageBody(int p)
         break;
     case PAGE_CALENDAR:
         PageCalendar();
+        break;
+    case PAGE_ABOUT:
+        PageAbout();
         break;
     default:
         PageSearch();
@@ -3985,6 +4081,12 @@ static void Activate(HWND hwnd, const Hit *h)
             SaveSettings();
         ApplyTheme();
         break;
+    case W_SEG_LANGUAGE:
+        Locale_SetMode(h->arg);
+        if (!g_first)
+            SaveSettings();
+        Redraw();
+        break;
     case W_SEG_EDGE:
         Dock_SetEdge(h->arg);
         Dock_SaveSettings();
@@ -4091,6 +4193,34 @@ static void Activate(HWND hwnd, const Hit *h)
         if (sl)
             *sl = 0;
         ShellExecuteW(NULL, L"open", dir, NULL, NULL, SW_SHOWNORMAL);
+        break;
+    }
+    case W_BTN_ABOUT_DISCORD:
+    {
+        HINSTANCE result = ShellExecuteW(NULL, L"open", L"https://discord.gg/2HVPm2FeZw", NULL, NULL, SW_SHOWNORMAL);
+        if ((INT_PTR)result <= 32)
+            Notice(L"Discord サーバーを開けませんでした。", TRUE);
+        break;
+    }
+    case W_BTN_ABOUT_LICENSE:
+    {
+        wchar_t path[MAX_PATH];
+        DWORD length = GetModuleFileNameW(NULL, path, MAX_PATH);
+        if (!length || length >= MAX_PATH)
+        {
+            Notice(L"ライセンスファイルを開けませんでした。", TRUE);
+            break;
+        }
+        wchar_t *slash = wcsrchr(path, L'\\');
+        if (!slash)
+        {
+            Notice(L"ライセンスファイルを開けませんでした。", TRUE);
+            break;
+        }
+        wcscpy(slash + 1, L"LICENSE.txt");
+        if (GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES ||
+            (INT_PTR)ShellExecuteW(NULL, L"open", path, NULL, NULL, SW_SHOWNORMAL) <= 32)
+            Notice(L"ライセンスファイルを開けませんでした。", TRUE);
         break;
     }
     case W_BTN_QUIT:
@@ -4944,7 +5074,7 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 g_focusArg = a;
                 Activate(hwnd, &copy);
             }
-            else if (h->id == W_SEG_THEME || h->id == W_SEG_ACCENT || h->id == W_SEG_EDGE || h->id == W_SEG_LNSTYLE || h->id == W_SEG_LNEDGE ||
+            else if (h->id == W_SEG_THEME || h->id == W_SEG_ACCENT || h->id == W_SEG_LANGUAGE || h->id == W_SEG_EDGE || h->id == W_SEG_LNSTYLE || h->id == W_SEG_LNEDGE ||
                      h->id == W_SEG_CLSTYLE || h->id == W_SEG_CLVAR || h->id == W_SEG_DKSTYLE || h->id == W_SEG_DKTYPE || h->id == W_SEG_DKZ || h->id == W_SEG_DKSEL || h->id == W_SEG_WVAR || h->id == W_SEG_WUNIT || h->id == W_SEG_SMINT || h->id == W_SEG_NWCNT || h->id == W_SEG_CALWS)
             {
                 int n = h->id == W_SEG_DKSEL ? Dock_Count() : h->id == W_SEG_DKZ                           ? 2
@@ -4952,6 +5082,7 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                                                           : h->id == W_SEG_DKSTYLE                         ? Dock_StyleCount()
                                                           : h->id == W_SEG_THEME                           ? 3
                                                           : h->id == W_SEG_ACCENT                          ? 2
+                                                          : h->id == W_SEG_LANGUAGE                        ? 3
                                                           : h->id == W_SEG_SMINT                           ? 3
                                                                                                            : ((h->id == W_SEG_LNSTYLE || h->id == W_SEG_CLSTYLE || h->id == W_SEG_WUNIT || h->id == W_SEG_CALWS) ? 2 : (h->id == W_SEG_WVAR ? Weather_VariantCount() : (h->id == W_SEG_CLVAR ? Clock_VariantCount(Clock_GetStyle()) : 4)));
                 int a = ClampInt(h->arg + d, 0, n - 1);
@@ -5184,6 +5315,8 @@ BOOL Settings_Init(HINSTANCE hInst)
         return FALSE;
     }
 
+    g_discordMark = LoadBitmapW(hInst, MAKEINTRESOURCEW(IDB_DISCORD_MARK));
+
     HDC scr = GetDC(NULL);
     g_dpi = GetDeviceCaps(scr, LOGPIXELSX) / 96.0f;
     ReleaseDC(NULL, scr);
@@ -5275,6 +5408,9 @@ void Settings_Shutdown(void)
     if (g_icon)
         DestroyIcon(g_icon);
     g_iconSm = NULL;
+    if (g_discordMark)
+        DeleteObject(g_discordMark);
+    g_discordMark = NULL;
     HFONT *fs[] = {&g_fBody, &g_fSmall, &g_fSec, &g_fHead, &g_fApp, &g_fBtn};
     for (int i = 0; i < 6; i++)
         if (*fs[i])

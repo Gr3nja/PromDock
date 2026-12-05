@@ -15,7 +15,7 @@ Windows 向けのデスクトップドックとランチャー、各種ウィジ
 ## その他
 ### 言語を変更するには？
 General（もしくは全般）の奥の欄にある、Appearance（外見）欄から変更可能です。
-<img width="944" height="717" alt="image" src="https://github.com/user-attachments/assets/cc0215e0-3ebb-4f22-b816-2aec83ce9e8d" />
+<img width="744" height="617" alt="image" src="https://github.com/user-attachments/assets/cc0215e0-3ebb-4f22-b816-2aec83ce9e8d" />
 
 
 ## ビルド

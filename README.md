@@ -9,6 +9,9 @@ Step1：DownloadZipからダウンロードをしてください。
 Step2：解凍してから、installerフォルダーを開いてください。
 <img width="701" height="279" alt="image" src="https://github.com/user-attachments/assets/8d18df20-c28e-4b64-85b5-b28e8506d0e6" />
 
+Step3：最新のインストーラを選択し、実行してください。
+<img width="678" height="200" alt="image" src="https://github.com/user-attachments/assets/b52640b7-0058-439a-80f1-18303091fe2e" />
+
 
 ## ビルド
 

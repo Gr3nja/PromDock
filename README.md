@@ -2,6 +2,22 @@
 
 Windows 向けのデスクトップドックとランチャー、各種ウィジェットです。
 
+## 導入方法
+### Step1：DownloadZipからダウンロードをしてください。
+<img width="731" height="227" alt="image" src="https://github.com/user-attachments/assets/90e356b3-6ed6-4a7c-8cde-efc80477c2d3" />
+
+### Step2：解凍してから、installerフォルダーを開いてください。
+<img width="701" height="279" alt="image" src="https://github.com/user-attachments/assets/8d18df20-c28e-4b64-85b5-b28e8506d0e6" />
+
+### Step3：最新のインストーラを選択し、実行してください。
+<img width="678" height="200" alt="image" src="https://github.com/user-attachments/assets/b52640b7-0058-439a-80f1-18303091fe2e" />
+
+## その他
+### 言語を変更するには？
+General（もしくは全般）の奥の欄にある、Appearance（外見）欄から変更可能です。
+<img width="744" height="617" alt="image" src="https://github.com/user-attachments/assets/cc0215e0-3ebb-4f22-b816-2aec83ce9e8d" />
+
+
 ## ビルド
 
 Visual Studio または Visual Studio Build Tools の C++ ワークロードが必要です。

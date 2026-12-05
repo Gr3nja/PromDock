@@ -3,7 +3,7 @@
 Windows 向けのデスクトップドックとランチャー、各種ウィジェットです。
 
 ## 導入方法
-Step1：DownloadZipからダウンロードをしてください。
+### Step1：DownloadZipからダウンロードをしてください。
 <img width="731" height="227" alt="image" src="https://github.com/user-attachments/assets/90e356b3-6ed6-4a7c-8cde-efc80477c2d3" />
 
 Step2：解凍してから、installerフォルダーを開いてください。

@@ -2,6 +2,11 @@
 
 Windows 向けのデスクトップドックとランチャー、各種ウィジェットです。
 
+## 導入方法
+Step1：DownloadZipからダウンロードをしてください。
+<img width="924" height="504" alt="image" src="https://github.com/user-attachments/assets/08204c60-20ef-48b2-b5bc-f68e1a6ccc31" />
+
+
 ## ビルド
 
 Visual Studio または Visual Studio Build Tools の C++ ワークロードが必要です。

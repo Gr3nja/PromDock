@@ -6,7 +6,7 @@ Windows 向けのデスクトップドックとランチャー、各種ウィジ
 Step1：DownloadZipからダウンロードをしてください。
 <img width="731" height="227" alt="image" src="https://github.com/user-attachments/assets/90e356b3-6ed6-4a7c-8cde-efc80477c2d3" />
 
-
+すまん飯落ち。後で書くわ。
 
 
 ## ビルド

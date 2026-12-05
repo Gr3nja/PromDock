@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "localization.h"
+#include "widget_zorder.h"
 
 #ifdef _MSC_VER
 #pragma comment(lib, "user32.lib")
@@ -127,7 +128,8 @@ static const MemoTheme kTh[N_DESIGNS - 1] = {
 static HINSTANCE g_hInst;
 static BOOL g_ready, g_loaded;
 static BOOL g_on, g_movable = TRUE;
-static int g_col = 1, g_des = 0, g_font = 100, g_opa = 90, g_x = POS_AUTO, g_y = POS_AUTO, g_wl = W_DEF, g_hl = H_DEF;
+static int g_col = 1, g_des = 0, g_font = 100, g_opa = 90, g_x = POS_AUTO, g_y = POS_AUTO, g_wl = W_DEF, g_hl = H_DEF,
+           g_zOrder = 1;
 static wchar_t g_ini[MAX_PATH], g_txt[MAX_PATH];
 static float g_dpi = 1.0f;
 
@@ -301,6 +303,7 @@ static void SaveMemo(void)
     PUT(L"font", g_font);
     PUT(L"opacity", g_opa);
     PUT(L"movable", g_movable);
+    PUT(L"z_order", g_zOrder);
     PUT(L"x", g_x);
     PUT(L"y", g_y);
     PUT(L"w", g_wl);
@@ -331,6 +334,7 @@ static void EnsureLoaded(void)
     g_font = ClampI((int)GetPrivateProfileIntW(L"Memo", L"font", 100, g_ini), 60, 200);
     g_opa = ClampI((int)GetPrivateProfileIntW(L"Memo", L"opacity", 90, g_ini), 30, 100);
     g_movable = GetPrivateProfileIntW(L"Memo", L"movable", 1, g_ini) != 0;
+    g_zOrder = ClampI((int)GetPrivateProfileIntW(L"Memo", L"z_order", 1, g_ini), 0, 1);
     g_x = (int)GetPrivateProfileIntW(L"Memo", L"x", POS_AUTO, g_ini);
     g_y = (int)GetPrivateProfileIntW(L"Memo", L"y", POS_AUTO, g_ini);
     g_wl = ClampI((int)GetPrivateProfileIntW(L"Memo", L"w", W_DEF, g_ini), W_MIN, W_MAX);
@@ -767,7 +771,7 @@ static BOOL AtDesktopLevel(HWND h)
 
 static void ZPlace(void)
 {
-    if (!g_hwnd || AtDesktopLevel(g_hwnd))
+    if (!g_hwnd || Settings_WidgetZOrderIsCurrent(g_hwnd, AtDesktopLevel(g_hwnd), g_zOrder))
         return;
     HWND host = NULL;
     for (HWND w = GetTopWindow(NULL); w; w = GetWindow(w, GW_HWNDNEXT))
@@ -782,8 +786,27 @@ static void ZPlace(void)
     if (!after || (GetWindowLongW(after, GWL_EXSTYLE) & WS_EX_TOPMOST))
         after = HWND_NOTOPMOST;
     g_placing = TRUE;
-    SetWindowPos(g_hwnd, after, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    Settings_ApplyWidgetZOrder(g_hwnd, after, g_zOrder);
     g_placing = FALSE;
+}
+
+void Memo_ApplyZOrder(void)
+{
+    ZPlace();
+}
+
+int Memo_GetZOrder(void)
+{
+    EnsureLoaded();
+    return g_zOrder;
+}
+
+void Memo_SetZOrder(int zOrder)
+{
+    EnsureLoaded();
+    g_zOrder = ClampI(zOrder, 0, 1);
+    SaveMemo();
+    ZPlace();
 }
 
 /* ------------------------------------------------------------------ */

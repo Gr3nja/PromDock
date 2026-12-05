@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "localization.h"
+#include "widget_zorder.h"
 
 #ifdef _MSC_VER
 #pragma comment(lib, "user32.lib")
@@ -155,7 +156,7 @@ typedef struct
 
 typedef struct Bar
 {
-    int engine, browser, x, y; /* x, y: 検索バー本体の左上 (ウィンドウは発光の余白 g_M の分だけ外側に広い) */
+    int engine, browser, x, y, zOrder; /* x, y: 検索バー本体の左上 (ウィンドウは発光の余白 g_M の分だけ外側に広い) */
     HWND hwnd;
     HDC dc;
     HBITMAP dib, old;
@@ -326,11 +327,14 @@ static void SaveBars(void)
         _snwprintf(k, 48, L"bar%d_y", i);
         _snwprintf(v, 32, L"%d", b->y);
         WritePrivateProfileStringW(L"SearchBar", k, v, g_ini);
+        _snwprintf(k, 48, L"bar%d_z_order", i);
+        _snwprintf(v, 32, L"%d", b->zOrder);
+        WritePrivateProfileStringW(L"SearchBar", k, v, g_ini);
     }
     for (int i = g_nbars; i < SB_MAX; i++)
     { /* 削除した分の古い項目を消す */
-        const wchar_t *suf[] = {L"engine", L"browser", L"x", L"y"};
-        for (int s = 0; s < 4; s++)
+        const wchar_t *suf[] = {L"engine", L"browser", L"x", L"y", L"z_order"};
+        for (int s = 0; s < 5; s++)
         {
             _snwprintf(k, 48, L"bar%d_%s", i, suf[s]);
             WritePrivateProfileStringW(L"SearchBar", k, NULL, g_ini);
@@ -368,6 +372,8 @@ static void EnsureLoaded(void)
         b->x = (int)GetPrivateProfileIntW(L"SearchBar", k, POS_AUTO, g_ini);
         _snwprintf(k, 48, L"bar%d_y", i);
         b->y = (int)GetPrivateProfileIntW(L"SearchBar", k, POS_AUTO, g_ini);
+        _snwprintf(k, 48, L"bar%d_z_order", i);
+        b->zOrder = ClampI((int)GetPrivateProfileIntW(L"SearchBar", k, 1, g_ini), 0, 1);
         g_bars[g_nbars++] = b;
     }
 }
@@ -903,7 +909,7 @@ static BOOL AtDesktopLevel(HWND h)
 
 static void ZPlace(Bar *b)
 {
-    if (!b->hwnd || AtDesktopLevel(b->hwnd))
+    if (!b->hwnd || Settings_WidgetZOrderIsCurrent(b->hwnd, AtDesktopLevel(b->hwnd), b->zOrder))
         return;
     HWND host = NULL;
     for (HWND w = GetTopWindow(NULL); w; w = GetWindow(w, GW_HWNDNEXT))
@@ -919,8 +925,15 @@ static void ZPlace(Bar *b)
     if (!after || (GetWindowLongW(after, GWL_EXSTYLE) & WS_EX_TOPMOST))
         after = HWND_NOTOPMOST;
     b->placing = TRUE;
-    SetWindowPos(b->hwnd, after, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    Settings_ApplyWidgetZOrder(b->hwnd, after, b->zOrder);
     b->placing = FALSE;
+}
+
+void SearchBar_ApplyZOrder(void)
+{
+    for (int i = 0; i < g_nbars; ++i)
+        if (g_bars[i])
+            ZPlace(g_bars[i]);
 }
 
 static Bar *BarOf(HWND h) { return (Bar *)GetWindowLongPtrW(h, GWLP_USERDATA); }
@@ -1426,6 +1439,23 @@ int SearchBar_Count(void)
     return g_nbars;
 }
 
+int SearchBar_GetZOrder(int index)
+{
+    EnsureLoaded();
+    return (index >= 0 && index < g_nbars) ? g_bars[index]->zOrder : 1;
+}
+
+void SearchBar_SetZOrder(int index, int zOrder)
+{
+    EnsureLoaded();
+    if (index < 0 || index >= g_nbars)
+        return;
+    Bar *bar = g_bars[index];
+    bar->zOrder = ClampI(zOrder, 0, 1);
+    SaveBars();
+    ZPlace(bar);
+}
+
 void SearchBar_Describe(int i, wchar_t *out, int cch)
 {
     EnsureLoaded();
@@ -1449,6 +1479,7 @@ BOOL SearchBar_Add(int browser, int engine)
     b->engine = ClampI(engine, 0, N_ENGINES - 1);
     b->browser = ClampI(browser, 0, N_BROWSERS - 1);
     b->x = b->y = POS_AUTO;
+    b->zOrder = 1;
     g_bars[g_nbars++] = b;
     if (g_ready)
         BarCreate(b, g_nbars - 1);

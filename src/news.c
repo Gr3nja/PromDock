@@ -18,6 +18,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "localization.h"
+#include "widget_zorder.h"
 #include <ctype.h>
 
 #ifdef _MSC_VER
@@ -160,7 +161,7 @@ typedef struct
 static HINSTANCE g_hInst;
 static BOOL g_ready, g_loaded, g_on, g_movable = TRUE, g_placing, g_failed, g_fetching;
 static int g_src, g_cnt = 1, g_size = 100, g_opa = 78;
-static int g_x = POS_AUTO, g_y = POS_AUTO, g_W, g_H, g_gen;
+static int g_x = POS_AUTO, g_y = POS_AUTO, g_W, g_H, g_gen, g_zOrder = 1;
 static float g_dpi = 1.0f;
 static wchar_t g_ini[MAX_PATH];
 static HWND g_hwnd;
@@ -278,6 +279,7 @@ static void SaveNews(void)
     WInt(L"size", g_size);
     WInt(L"opacity", g_opa);
     WInt(L"movable", g_movable);
+    WInt(L"z_order", g_zOrder);
     WInt(L"thumbnails", g_thumbs);
     WInt(L"thumb_shape", g_shape);
     WInt(L"card_style", g_card);
@@ -310,6 +312,7 @@ static void EnsureLoaded(void)
     g_size = ClampI((int)GetPrivateProfileIntW(L"News", L"size", 100, g_ini), 60, 200);
     g_opa = ClampI((int)GetPrivateProfileIntW(L"News", L"opacity", 78, g_ini), 30, 100);
     g_movable = GetPrivateProfileIntW(L"News", L"movable", 1, g_ini) != 0;
+    g_zOrder = ClampI((int)GetPrivateProfileIntW(L"News", L"z_order", 1, g_ini), 0, 1);
     g_thumbs = GetPrivateProfileIntW(L"News", L"thumbnails", 1, g_ini) != 0;
     g_shape = ClampI((int)GetPrivateProfileIntW(L"News", L"thumb_shape", 0, g_ini), 0, N_SHAPES - 1);
     g_card = ClampI((int)GetPrivateProfileIntW(L"News", L"card_style", 0, g_ini), 0, N_CARDS - 1);
@@ -1528,7 +1531,7 @@ static BOOL AtDesktopLevel(HWND h)
 
 static void ZPlace(void)
 {
-    if (!g_hwnd || AtDesktopLevel(g_hwnd))
+    if (!g_hwnd || Settings_WidgetZOrderIsCurrent(g_hwnd, AtDesktopLevel(g_hwnd), g_zOrder))
         return;
     HWND host = NULL;
     for (HWND w = GetTopWindow(NULL); w; w = GetWindow(w, GW_HWNDNEXT))
@@ -1543,8 +1546,27 @@ static void ZPlace(void)
     if (!after || (GetWindowLongW(after, GWL_EXSTYLE) & WS_EX_TOPMOST))
         after = HWND_NOTOPMOST;
     g_placing = TRUE;
-    SetWindowPos(g_hwnd, after, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    Settings_ApplyWidgetZOrder(g_hwnd, after, g_zOrder);
     g_placing = FALSE;
+}
+
+void News_ApplyZOrder(void)
+{
+    ZPlace();
+}
+
+int News_GetZOrder(void)
+{
+    EnsureLoaded();
+    return g_zOrder;
+}
+
+void News_SetZOrder(int zOrder)
+{
+    EnsureLoaded();
+    g_zOrder = ClampI(zOrder, 0, 1);
+    SaveNews();
+    ZPlace();
 }
 
 /* ------------------------------------------------------------------ */

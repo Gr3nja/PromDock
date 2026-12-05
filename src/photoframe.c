@@ -16,6 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "localization.h"
+#include "widget_zorder.h"
 
 #ifdef _MSC_VER
 #pragma comment(lib, "user32.lib")
@@ -130,7 +131,7 @@ static BOOL GdipOn(void)
 typedef struct Frame
 {
     wchar_t path[MAX_PATH];
-    int size; /* 長い辺のピクセル数 */
+    int size, zOrder; /* 長い辺のピクセル数と重なり順 */
     int x, y;
     int w0, h0; /* 元の画像の大きさ (向き補正後) */
     int w, h;   /* 表示の大きさ */
@@ -184,11 +185,14 @@ static void SaveFrames(void)
         _snwprintf(k, 48, L"pf%d_y", i);
         _snwprintf(v, 32, L"%d", f->y);
         WritePrivateProfileStringW(L"PhotoFrame", k, v, g_ini);
+        _snwprintf(k, 48, L"pf%d_z_order", i);
+        _snwprintf(v, 32, L"%d", f->zOrder);
+        WritePrivateProfileStringW(L"PhotoFrame", k, v, g_ini);
     }
     for (int i = g_nframes; i < PF_MAX; i++)
     { /* 削除した分の古い項目を消す */
-        const wchar_t *suf[] = {L"path", L"size", L"x", L"y"};
-        for (int s = 0; s < 4; s++)
+        const wchar_t *suf[] = {L"path", L"size", L"x", L"y", L"z_order"};
+        for (int s = 0; s < 5; s++)
         {
             _snwprintf(k, 48, L"pf%d_%s", i, suf[s]);
             WritePrivateProfileStringW(L"PhotoFrame", k, NULL, g_ini);
@@ -242,6 +246,8 @@ static void EnsureLoaded(void)
         f->x = (int)GetPrivateProfileIntW(L"PhotoFrame", k, POS_AUTO, g_ini);
         _snwprintf(k, 48, L"pf%d_y", i);
         f->y = (int)GetPrivateProfileIntW(L"PhotoFrame", k, POS_AUTO, g_ini);
+        _snwprintf(k, 48, L"pf%d_z_order", i);
+        f->zOrder = ClampI((int)GetPrivateProfileIntW(L"PhotoFrame", k, 1, g_ini), 0, 1);
         g_frames[g_nframes++] = f;
     }
 }
@@ -537,7 +543,7 @@ static BOOL AtDesktopLevel(HWND h)
 
 static void ZPlace(Frame *f)
 {
-    if (!f->hwnd || AtDesktopLevel(f->hwnd))
+    if (!f->hwnd || Settings_WidgetZOrderIsCurrent(f->hwnd, AtDesktopLevel(f->hwnd), f->zOrder))
         return;
     HWND host = NULL;
     for (HWND w = GetTopWindow(NULL); w; w = GetWindow(w, GW_HWNDNEXT))
@@ -553,8 +559,15 @@ static void ZPlace(Frame *f)
     if (!after || (GetWindowLongW(after, GWL_EXSTYLE) & WS_EX_TOPMOST))
         after = HWND_NOTOPMOST;
     f->placing = TRUE;
-    SetWindowPos(f->hwnd, after, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    Settings_ApplyWidgetZOrder(f->hwnd, after, f->zOrder);
     f->placing = FALSE;
+}
+
+void PhotoFrame_ApplyZOrder(void)
+{
+    for (int i = 0; i < g_nframes; ++i)
+        if (g_frames[i])
+            ZPlace(g_frames[i]);
 }
 
 /* ------------------------------------------------------------------ */
@@ -826,6 +839,7 @@ BOOL PhotoFrame_Add(const wchar_t *path, int size)
     wcsncpy(f->path, path, MAX_PATH - 1);
     f->size = ClampI(size, PF_SIZE_MIN, PF_SIZE_MAX);
     f->x = f->y = POS_AUTO;
+    f->zOrder = 1;
     if (!FrameLoad(f)) /* 画像として読めないものは追加しない */
     {
         FrameDestroy(f);
@@ -856,6 +870,23 @@ int PhotoFrame_GetSize(int i)
 {
     EnsureLoaded();
     return (i >= 0 && i < g_nframes) ? g_frames[i]->size : PF_SIZE_DEF;
+}
+
+int PhotoFrame_GetZOrder(int index)
+{
+    EnsureLoaded();
+    return (index >= 0 && index < g_nframes) ? g_frames[index]->zOrder : 1;
+}
+
+void PhotoFrame_SetZOrder(int index, int zOrder)
+{
+    EnsureLoaded();
+    if (index < 0 || index >= g_nframes)
+        return;
+    Frame *f = g_frames[index];
+    f->zOrder = ClampI(zOrder, 0, 1);
+    SaveFrames();
+    ZPlace(f);
 }
 
 void PhotoFrame_SetSize(int i, int size)

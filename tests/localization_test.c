@@ -16,7 +16,14 @@ int main(void)
         wcscmp(Locale_Translate(L" (未検出)"), L" (not found)") != 0 ||
         wcscmp(Locale_Translate(L"アプリ情報"), L"App information") != 0 ||
         wcscmp(Locale_Translate(L"ライセンス全文"), L"View full license") != 0 ||
+        wcscmp(Locale_Translate(L"最前列"), L"Always on top") != 0 ||
+        wcscmp(Locale_Translate(L"最奥"), L"Behind windows") != 0 ||
+        wcscmp(Locale_Translate(L"デスクトップの画像を右クリックすると、大きさの変更や削除もできます。重なり順は画像ごとに設定できます (初期設定は最奥です)。"),
+               L"Right-click a desktop image to resize or remove it. Set the stacking order for each image individually (behind windows by default).") != 0 ||
         wcscmp(Locale_Translate(L"共通テーマ"), L"Shared widget theme") != 0 ||
+        wcscmp(Locale_Translate(L"ウィジェットの重なり順"), L"Widget stacking order") != 0 ||
+        wcscmp(Locale_Translate(L"このウィジェットの表示位置を設定します。"),
+               L"Choose this widget's stacking position.") != 0 ||
         wcscmp(Locale_Translate(L"デフォルト"), L"Default") != 0 ||
         wcscmp(Locale_Translate(L"初期状態はオフです。選択は次回起動にも引き継がれます。"),
                L"Off by default. Your choice is remembered on the next launch.") != 0 ||

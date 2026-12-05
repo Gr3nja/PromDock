@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "localization.h"
+#include "widget_zorder.h"
 
 #ifdef _MSC_VER
 #pragma comment(lib, "user32.lib")
@@ -350,6 +351,28 @@ void Calendar_ResetPosition(void);
 int Calendar_NoteCount(void);
 void Calendar_ClearNotes(void);
 
+int PhotoFrame_GetZOrder(int index);
+void PhotoFrame_SetZOrder(int index, int zOrder);
+int SearchBar_GetZOrder(int index);
+void SearchBar_SetZOrder(int index, int zOrder);
+int Clock_GetZOrder(void);
+void Clock_SetZOrder(int zOrder);
+int Weather_GetZOrder(void);
+void Weather_SetZOrder(int zOrder);
+int SysMon_GetZOrder(void);
+void SysMon_SetZOrder(int zOrder);
+int Memo_GetZOrder(void);
+void Memo_SetZOrder(int zOrder);
+int Viewfolder_GetZOrder(int index);
+void Viewfolder_SetZOrder(int index, int zOrder);
+int Currency_GetZOrder(int index);
+void Currency_SetZOrder(int index, int zOrder);
+int Stock_GetZOrder(int index);
+void Stock_SetZOrder(int index, int zOrder);
+int News_GetZOrder(void);
+void News_SetZOrder(int zOrder);
+int Calendar_GetZOrder(void);
+void Calendar_SetZOrder(int zOrder);
 
 void Wallpaper_Init(HINSTANCE hInst);
 void Wallpaper_Shutdown(void);
@@ -436,6 +459,7 @@ enum
     W_SEG_ACCENT,
     W_SEG_LANGUAGE,
     W_SEG_COMMON_THEME,
+    W_SEG_WIDGET_ZORDER,
     W_SEG_EDGE,
     W_SEG_LNSTYLE,
     W_SEG_LNEDGE,
@@ -587,6 +611,22 @@ enum
     W_BTN_ABOUT_LICENSE,
     W_COUNT
 };
+
+#define W_SEG_INSTANCE_ZORDER_BASE 1000
+#define W_SEG_INSTANCE_ZORDER_COUNT 16
+#define W_SEG_INSTANCE_ZORDER_GROUPS 3
+
+enum
+{
+    WIDGET_ZORDER_SEARCH = 0,
+    WIDGET_ZORDER_PHOTO,
+    WIDGET_ZORDER_VIEW
+};
+
+static int WidgetZOrderControlId(int group, int index)
+{
+    return W_SEG_INSTANCE_ZORDER_BASE + group * W_SEG_INSTANCE_ZORDER_COUNT + index;
+}
 
 enum
 {
@@ -844,6 +884,69 @@ static void SaveSettings(void)
     _snwprintf(b, 8, L"%d", savedCommonTheme);
     b[7] = 0;
     WritePrivateProfileStringW(L"PromDock", L"common_theme", b, g_ini);
+}
+
+BOOL Settings_WidgetZOrderIsCurrent(HWND hwnd, BOOL atDesktopLevel, int zOrder)
+{
+    if (!hwnd || !IsWindow(hwnd))
+        return FALSE;
+    BOOL topmost = (GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
+    return zOrder == 0 ? topmost : (!topmost && atDesktopLevel);
+}
+
+void Settings_ApplyWidgetZOrder(HWND hwnd, HWND backmostAfter, int zOrder)
+{
+    if (!hwnd || !IsWindow(hwnd))
+        return;
+    HWND after = zOrder == 0 ? HWND_TOPMOST : (backmostAfter ? backmostAfter : HWND_NOTOPMOST);
+    SetWindowPos(hwnd, after, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+}
+
+static void SetPageWidgetZOrder(int zOrder)
+{
+    switch (g_page)
+    {
+    case PAGE_CLOCK:
+        Clock_SetZOrder(zOrder);
+        break;
+    case PAGE_WEATHER:
+        Weather_SetZOrder(zOrder);
+        break;
+    case PAGE_SYSMON:
+        SysMon_SetZOrder(zOrder);
+        break;
+    case PAGE_MEMO:
+        Memo_SetZOrder(zOrder);
+        break;
+    case PAGE_CURRENCY:
+        Currency_SetZOrder(Currency_GetSelected(), zOrder);
+        break;
+    case PAGE_NEWS:
+        News_SetZOrder(zOrder);
+        break;
+    case PAGE_CALENDAR:
+        Calendar_SetZOrder(zOrder);
+        break;
+    case PAGE_STOCK:
+        Stock_SetZOrder(Stock_GetSelected(), zOrder);
+        break;
+    }
+}
+
+static void SetInstanceWidgetZOrder(int group, int index, int zOrder)
+{
+    switch (group)
+    {
+    case WIDGET_ZORDER_SEARCH:
+        SearchBar_SetZOrder(index, zOrder);
+        break;
+    case WIDGET_ZORDER_PHOTO:
+        PhotoFrame_SetZOrder(index, zOrder);
+        break;
+    case WIDGET_ZORDER_VIEW:
+        Viewfolder_SetZOrder(index, zOrder);
+        break;
+    }
 }
 
 typedef const wchar_t *(*ChoiceNameFn)(int);
@@ -1592,6 +1695,19 @@ static void RowText(int i, int rh, const wchar_t *title, const wchar_t *desc, in
 static int RowTop(int i, int rh) { return g_cardTop + i * rh; }
 static int RightX(int w) { return CX + CW - 18 - w; }
 
+static void WidgetZOrderRow(int row, int zOrder)
+{
+    static const wchar_t *const choices[] = {L"最前列", L"最奥"};
+    RowText(row, RH, L"重なり順", L"このウィジェットの表示位置を設定します。", 315, TRUE);
+    Segmented(W_SEG_WIDGET_ZORDER, RightX(180), RowTop(row, RH) + (RH - 34) / 2, 180, choices, 2, zOrder, TRUE);
+}
+
+static void WidgetZOrderControl(int id, int x, int y, int zOrder, BOOL en)
+{
+    static const wchar_t *const choices[] = {L"最前列", L"最奥"};
+    Segmented(id, x, y, 180, choices, 2, zOrder, en);
+}
+
 static void Hint(const wchar_t *t)
 {
     Txt(t, CX + 4, g_y, CW - 8, 36, g_fSmall, g_pal->sub, FL_W);
@@ -1730,6 +1846,7 @@ static void PageGeneral(void)
         RowText(3, RH, L"共通テーマ", L"テーマを一括適用します。デフォルトで標準デザインに戻します。", 315, TRUE);
         Segmented(W_SEG_COMMON_THEME, RightX(300), RowTop(3, RH) + (RH - 34) / 2, 300, sharedThemes, 4,
                   g_commonTheme, TRUE);
+
     }
     CardEnd();
 
@@ -1788,7 +1905,7 @@ static void PageAbout(void)
     Section(L"概要");
     CardBegin(RH * 2);
     {
-        RowText(0, RH, L"バージョン", L"1.1.9", 170, TRUE);
+        RowText(0, RH, L"バージョン", L"1.1.10", 170, TRUE);
         RowText(1, RH, L"開発者", L"Gr3nja", 170, TRUE);
     }
     CardEnd();
@@ -2009,7 +2126,7 @@ static void PageSearch(void)
     CardEnd();
 
     Section(L"デスクトップにある検索バー");
-    int lh = 52;
+    int lh = 60;
     CardBegin(n > 0 ? n * lh : 64);
     if (n == 0)
         Txt(L"検索バーはまだありません。上のフォームから追加できます。", CX, g_cardTop, CW, 64, g_fBody, g_pal->sub, FL_C);
@@ -2020,13 +2137,16 @@ static void PageSearch(void)
         SearchBar_Describe(i, d, 160);
         if (i > 0)
             RR(CX + 18, top, CW - 36, 1, 0, g_pal->sep, 1.0f);
-        RR(CX + 18, top + 12, 28, 28, 8, g_pal->accent, g_dark ? 0.28f : 0.14f);
+        RR(CX + 18, top + 16, 28, 28, 8, g_pal->accent, g_dark ? 0.28f : 0.14f);
         
-        float mx = CX + 30.5f, my = (float)(top + 25.0f);
+        float mx = CX + 30.5f, my = (float)(top + 29.0f);
         Dot(mx, my, 5.2f, g_pal->accent, 1.0f);
         Dot(mx, my, 3.4f, Mix(g_pal->card, g_pal->accent, g_dark ? 0.28f : 0.14f), 1.0f);
         Ln(mx + 3.8f, my + 3.8f, mx + 7.5f, my + 7.5f, 1.8f, g_pal->accent, 1.0f);
-        Txt(d, CX + 58, top, CW - 58 - 100, lh, g_fBody, g_pal->text, FL_L);
+        Txt(d, CX + 58, top, RightX(264) - (CX + 70), lh, g_fBody, g_pal->text, FL_L);
+        Txt(L"重なり順", RightX(328), top, 60, lh, g_fSmall, g_pal->sub, FL_C);
+        WidgetZOrderControl(WidgetZOrderControlId(WIDGET_ZORDER_SEARCH, i), RightX(260), top + (lh - 34) / 2,
+                            SearchBar_GetZOrder(i), TRUE);
         Button(W_BTN_DEL, i, RightX(72), top + (lh - 32) / 2, 72, 32, L"削除", 2, TRUE);
     }
     CardEnd();
@@ -2075,7 +2195,7 @@ static void PagePhoto(void)
     CardEnd();
 
     Section(L"デスクトップにある画像・GIF");
-    int lh = 60;
+    int lh = 80;
     CardBegin(n > 0 ? n * lh : 64);
     if (n == 0)
         Txt(L"画像はまだありません。上の「ファイルを選ぶ」から追加できます。", CX, g_cardTop, CW, 64, g_fBody, g_pal->sub, FL_C);
@@ -2087,11 +2207,11 @@ static void PagePhoto(void)
         PhotoFrame_Info(i, info, 160);
         if (i > 0)
             RR(CX + 18, top, CW - 36, 1, 0, g_pal->sep, 1.0f);
-        RR(CX + 18, top + 16, 28, 28, 8, g_pal->accent, g_dark ? 0.28f : 0.14f);
-        PicGlyph(CX + 32.0f, top + 30.0f, g_pal->accent);
+        RR(CX + 18, top + 8, 28, 28, 8, g_pal->accent, g_dark ? 0.28f : 0.14f);
+        PicGlyph(CX + 32.0f, top + 22.0f, g_pal->accent);
 
-        int sx = RightX(72) - 12 - 148; 
-        int tw = sx - 12 - (CX + 58);
+        int sx = CX + 58;
+        int tw = CW - 70;
         Txt(nm, CX + 58, top + 8, tw, 24, g_fBody, g_pal->text, FL_L);
         Txt(info, CX + 58, top + 31, tw, 20, g_fSmall, g_pal->sub, FL_L);
 
@@ -2099,8 +2219,10 @@ static void PagePhoto(void)
         wchar_t st[24];
         _snwprintf(st, 24, L"%d px", sz);
         st[23] = 0;
-        StepperA(W_STP_PFSIZE, i * 2, sx, top + (lh - 34) / 2, st, TRUE, sz > 100, sz < 1200);
-        Button(W_BTN_PFDEL, i, RightX(72), top + (lh - 32) / 2, 72, 32, L"削除", 2, TRUE);
+        StepperA(W_STP_PFSIZE, i * 2, sx, top + 44, st, TRUE, sz > 100, sz < 1200);
+        WidgetZOrderControl(WidgetZOrderControlId(WIDGET_ZORDER_PHOTO, i), RightX(72 + 12 + 180), top + 44,
+                            PhotoFrame_GetZOrder(i), TRUE);
+        Button(W_BTN_PFDEL, i, RightX(72), top + 45, 72, 32, L"削除", 2, TRUE);
     }
     CardEnd();
 
@@ -2113,7 +2235,7 @@ static void PagePhoto(void)
         Toggle(W_TG_PFMOVE, RightX(44), RowTop(0, RH) + (RH - 24) / 2, mv, TRUE);
     }
     CardEnd();
-    Hint(L"デスクトップの画像を右クリックすると、大きさの変更や削除もできます。画像は他のウィンドウの後ろ (デスクトップの上) に表示されます。");
+    Hint(L"デスクトップの画像を右クリックすると、大きさの変更や削除もできます。重なり順は画像ごとに設定できます (初期設定は最奥です)。");
 }
 
 
@@ -2173,7 +2295,7 @@ static void PageClock(void)
     CardEnd();
 
     Section(L"配置");
-    CardBegin(RH * 2);
+    CardBegin(RH * 3);
     {
         BOOL mv = Clock_Movable();
         RowText(0, RH, L"ドラッグで移動できるようにする",
@@ -2183,6 +2305,7 @@ static void PageClock(void)
 
         RowText(1, RH, L"位置をリセット", L"時計を画面の右上に戻します", 140, on);
         Button(W_BTN_CLRESET, 0, RightX(130), RowTop(1, RH) + (RH - 34) / 2, 130, 34, L"右上に戻す", 0, on);
+        WidgetZOrderRow(2, Clock_GetZOrder());
     }
     CardEnd();
     Hint(L"デスクトップの時計を右クリックしても、デザインの変更や非表示ができます。");
@@ -2263,7 +2386,7 @@ static void PageSysMon(void)
     CardEnd();
 
     Section(L"配置");
-    CardBegin(RH * 2);
+    CardBegin(RH * 3);
     {
         BOOL mv = SysMon_Movable();
         RowText(0, RH, L"ドラッグで移動できるようにする",
@@ -2273,6 +2396,7 @@ static void PageSysMon(void)
 
         RowText(1, RH, L"位置をリセット", L"モニタを初期位置 (画面の右上) に戻します", 140, on);
         Button(W_BTN_SMRESET, 0, RightX(130), RowTop(1, RH) + (RH - 34) / 2, 130, 34, L"初期位置に戻す", 0, on);
+        WidgetZOrderRow(2, SysMon_GetZOrder());
     }
     CardEnd();
     Hint(L"最後の1項目は消せません。デスクトップのモニタを右クリックしても、設定を変えられます。");
@@ -2342,7 +2466,7 @@ static void PageMemo(void)
     CardEnd();
 
     Section(L"配置");
-    CardBegin(RH * 2);
+    CardBegin(RH * 3);
     {
         BOOL mv = Memo_Movable();
         RowText(0, RH, L"ドラッグで移動・サイズ変更できるようにする",
@@ -2353,6 +2477,7 @@ static void PageMemo(void)
 
         RowText(1, RH, L"位置をリセット", L"メモを初期位置 (画面の右下) に戻します", 140, on);
         Button(W_BTN_MEMORESET, 0, RightX(130), RowTop(1, RH) + (RH - 34) / 2, 130, 34, L"初期位置に戻す", 0, on);
+        WidgetZOrderRow(2, Memo_GetZOrder());
     }
     CardEnd();
     Hint(L"デスクトップのメモをダブルクリックすると書き込めます (外をクリックするか Esc で終わります)。メモを右クリックしても、色や大きさを変えられます。");
@@ -2404,7 +2529,9 @@ static void PageViewfolder(void)
             wchar_t nm[64], dt[MAX_PATH + 32];
             Viewfolder_Name(i, nm, 64);
             Viewfolder_Detail(i, dt, MAX_PATH + 32);
-            RowText(i, RH, nm, dt, 100, TRUE);
+            RowText(i, RH, nm, dt, 280, TRUE);
+            WidgetZOrderControl(WidgetZOrderControlId(WIDGET_ZORDER_VIEW, i), RightX(280),
+                                RowTop(i, RH) + (RH - 34) / 2, Viewfolder_GetZOrder(i), TRUE);
             Button(W_BTN_VFDEL, i, RightX(88), RowTop(i, RH) + (RH - 34) / 2, 88, 34, L"削除", 0, TRUE);
         }
         CardEnd();
@@ -2518,7 +2645,7 @@ static void PageWeather(void)
     CardEnd();
 
     Section(L"配置");
-    CardBegin(RH * 2);
+    CardBegin(RH * 3);
     {
         BOOL mv = Weather_Movable();
         RowText(0, RH, L"ドラッグで移動できるようにする",
@@ -2528,6 +2655,7 @@ static void PageWeather(void)
 
         RowText(1, RH, L"位置をリセット", L"天気を画面の左上に戻します", 140, on);
         Button(W_BTN_WRESET, 0, RightX(130), RowTop(1, RH) + (RH - 34) / 2, 130, 34, L"左上に戻す", 0, on);
+        WidgetZOrderRow(2, Weather_GetZOrder());
     }
     CardEnd();
     Hint(L"天気は Open-Meteo (open-meteo.com) からインターネット経由で取得し、30分ごとに更新します。デスクトップの天気を右クリックしても、デザイン・場所・単位を変えられます。");
@@ -2684,7 +2812,7 @@ static void PageCurrency(void)
     CardEnd();
 
     Section(L"配置");
-    CardBegin(RH * 2);
+    CardBegin(RH * 3);
     {
         BOOL mv = Currency_Movable();
         RowText(0, RH, L"ドラッグで移動できるようにする",
@@ -2694,6 +2822,7 @@ static void PageCurrency(void)
 
         RowText(1, RH, L"位置をリセット", L"編集中のウィジェットを初期位置 (画面の右下) に戻します", 140, on);
         Button(W_BTN_CCRESET, 0, RightX(130), RowTop(1, RH) + (RH - 34) / 2, 130, 34, L"初期位置に戻す", 0, on);
+        WidgetZOrderRow(2, Currency_GetZOrder(sel));
     }
     CardEnd();
     Hint(L"レートは CoinGecko (coingecko.com) から、5年・全期間のチャートは CryptoCompare から、インターネット経由で取得します (価格は5分ごとに更新。1か月以上のチャートは古くなったときだけ取り直します) (無料枠の制限があるため、手動更新は15秒に1回まで)。表示は情報提供のみで、投資の助言ではありません。デスクトップのレートを右クリックしても設定を変えられます。");
@@ -2844,7 +2973,7 @@ static void PageStock(void)
     CardEnd();
 
     Section(L"配置");
-    CardBegin(RH * 2);
+    CardBegin(RH * 3);
     {
         BOOL mv = Stock_Movable();
         RowText(0, RH, L"ドラッグで移動できるようにする",
@@ -2854,6 +2983,7 @@ static void PageStock(void)
 
         RowText(1, RH, L"位置をリセット", L"編集中のウィジェットを初期位置 (画面の左下) に戻します", 140, on);
         Button(W_BTN_STRESET, 0, RightX(130), RowTop(1, RH) + (RH - 34) / 2, 130, 34, L"初期位置に戻す", 0, on);
+        WidgetZOrderRow(2, Stock_GetZOrder(sel));
     }
     CardEnd();
     Hint(L"株価は Yahoo Finance からインターネット経由で取得し、5分ごとに更新します (手動更新は15秒に1回まで)。公式の API ではないため取得できなくなることがあり、遅れのある値の場合もあります。価格は各銘柄の取引通貨で表示します。情報提供のみで、投資の助言ではありません。");
@@ -2988,7 +3118,7 @@ static void PageNews(void)
     CardEnd();
 
     Section(L"配置");
-    CardBegin(RH * 2);
+    CardBegin(RH * 3);
     {
         BOOL mv = News_Movable();
         RowText(0, RH, L"ドラッグで移動できるようにする",
@@ -2998,6 +3128,7 @@ static void PageNews(void)
 
         RowText(1, RH, L"位置をリセット", L"ニュースを初期の位置に戻します", 140, on);
         Button(W_BTN_NWRESET, 0, RightX(130), RowTop(1, RH) + (RH - 34) / 2, 130, 34, L"初期位置に戻す", 0, on);
+        WidgetZOrderRow(2, News_GetZOrder());
     }
     CardEnd();
     Hint(L"ニュースは各配信元の RSS からインターネット経由で取得し、15分ごとに更新します。好きな RSS を足すには、exe と同じフォルダの news.ini の custom_url に https の URL を書いて、アプリを再起動してください (一覧の最後に出ます)。");
@@ -3073,7 +3204,7 @@ static void PageCalendar(void)
     CardEnd();
 
     Section(L"配置");
-    CardBegin(RH * 2);
+    CardBegin(RH * 3);
     {
         BOOL mv = Calendar_Movable();
         RowText(0, RH, L"ドラッグで移動できるようにする",
@@ -3083,6 +3214,7 @@ static void PageCalendar(void)
 
         RowText(1, RH, L"位置をリセット", L"カレンダーを初期の位置に戻します", 140, on);
         Button(W_BTN_CALRESET, 0, RightX(130), RowTop(1, RH) + (RH - 34) / 2, 130, 34, L"初期位置に戻す", 0, on);
+        WidgetZOrderRow(2, Calendar_GetZOrder());
     }
     CardEnd();
     Hint(L"日付をダブルクリック (または右クリック →「メモ・色を編集」) すると、その日に色とメモを付けられます。メモのある日には小さな点が付き、マウスを重ねるとメモが表示されます。色・メモは exe と同じフォルダの calendar_notes.txt、そのほかの設定は calendar.ini に保存されます。祝日は内蔵の計算で表示するので、インターネット接続は不要です。");
@@ -4155,6 +4287,16 @@ static void Activate(HWND hwnd, const Hit *h)
 {
     if (!h || !h->en)
         return;
+    if (h->id >= W_SEG_INSTANCE_ZORDER_BASE &&
+        h->id < W_SEG_INSTANCE_ZORDER_BASE + W_SEG_INSTANCE_ZORDER_COUNT * W_SEG_INSTANCE_ZORDER_GROUPS)
+    {
+        int offset = h->id - W_SEG_INSTANCE_ZORDER_BASE;
+        int group = offset / W_SEG_INSTANCE_ZORDER_COUNT;
+        int index = offset % W_SEG_INSTANCE_ZORDER_COUNT;
+        SetInstanceWidgetZOrder(group, index, h->arg);
+        Redraw();
+        return;
+    }
     switch (h->id)
     {
     case W_SQFIELD:
@@ -4215,6 +4357,10 @@ static void Activate(HWND hwnd, const Hit *h)
         break;
     case W_SEG_COMMON_THEME:
         ApplyCommonTheme(h->arg);
+        Redraw();
+        break;
+    case W_SEG_WIDGET_ZORDER:
+        SetPageWidgetZOrder(h->arg);
         Redraw();
         break;
     case W_SEG_EDGE:
@@ -5204,16 +5350,21 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 g_focusArg = a;
                 Activate(hwnd, &copy);
             }
-            else if (h->id == W_SEG_THEME || h->id == W_SEG_ACCENT || h->id == W_SEG_LANGUAGE || h->id == W_SEG_COMMON_THEME || h->id == W_SEG_EDGE || h->id == W_SEG_LNSTYLE || h->id == W_SEG_LNEDGE ||
+            else if ((h->id >= W_SEG_INSTANCE_ZORDER_BASE &&
+                      h->id < W_SEG_INSTANCE_ZORDER_BASE + W_SEG_INSTANCE_ZORDER_COUNT * W_SEG_INSTANCE_ZORDER_GROUPS) ||
+                     h->id == W_SEG_THEME || h->id == W_SEG_ACCENT || h->id == W_SEG_LANGUAGE || h->id == W_SEG_COMMON_THEME || h->id == W_SEG_WIDGET_ZORDER || h->id == W_SEG_EDGE || h->id == W_SEG_LNSTYLE || h->id == W_SEG_LNEDGE ||
                      h->id == W_SEG_CLSTYLE || h->id == W_SEG_CLVAR || h->id == W_SEG_DKSTYLE || h->id == W_SEG_DKTYPE || h->id == W_SEG_DKZ || h->id == W_SEG_DKSEL || h->id == W_SEG_WVAR || h->id == W_SEG_WUNIT || h->id == W_SEG_SMINT || h->id == W_SEG_NWCNT || h->id == W_SEG_CALWS)
             {
-                int n = h->id == W_SEG_DKSEL ? Dock_Count() : h->id == W_SEG_DKZ                           ? 2
+                int n = (h->id >= W_SEG_INSTANCE_ZORDER_BASE &&
+                         h->id < W_SEG_INSTANCE_ZORDER_BASE + W_SEG_INSTANCE_ZORDER_COUNT * W_SEG_INSTANCE_ZORDER_GROUPS) ? 2
+                                                          : h->id == W_SEG_DKSEL ? Dock_Count() : h->id == W_SEG_DKZ ? 2
                                                           : h->id == W_SEG_DKTYPE                          ? Dock_TypeCount()
                                                           : h->id == W_SEG_DKSTYLE                         ? Dock_StyleCount()
                                                           : h->id == W_SEG_THEME                           ? 3
                                                           : h->id == W_SEG_ACCENT                          ? 2
                                                           : h->id == W_SEG_LANGUAGE                        ? 3
                                                           : h->id == W_SEG_COMMON_THEME                    ? 4
+                                                          : h->id == W_SEG_WIDGET_ZORDER                   ? 2
                                                           : h->id == W_SEG_SMINT                           ? 3
                                                                                                            : ((h->id == W_SEG_LNSTYLE || h->id == W_SEG_CLSTYLE || h->id == W_SEG_WUNIT || h->id == W_SEG_CALWS) ? 2 : (h->id == W_SEG_WVAR ? Weather_VariantCount() : (h->id == W_SEG_CLVAR ? Clock_VariantCount(Clock_GetStyle()) : 4)));
                 int a = ClampInt(h->arg + d, 0, n - 1);

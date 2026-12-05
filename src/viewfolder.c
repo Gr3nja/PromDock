@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "localization.h"
+#include "widget_zorder.h"
 
 #ifdef _MSC_VER
 #pragma comment(lib, "user32.lib")
@@ -108,7 +109,7 @@ typedef struct Fence
     HWND hwnd;
     wchar_t title[64];
     wchar_t portal[MAX_PATH]; /* 空でなければ「実際のフォルダーの表示」 */
-    int x, y, w, h;           /* h は展開時の高さ (巻き上げ中も保持) */
+    int x, y, w, h, zOrder;   /* h は展開時の高さ (巻き上げ中も保持) */
     BOOL rolled;
     int design;
     VItem *items;
@@ -636,6 +637,7 @@ static void Save(void)
         PutInt(buf, &p, cap, L"rolled", f->rolled ? 1 : 0);
         PutInt(buf, &p, cap, L"design", f->design);
         PutInt(buf, &p, cap, L"autohide", f->ah ? 1 : 0);
+        PutInt(buf, &p, cap, L"z_order", f->zOrder);
         PutKV(buf, &p, cap, L"portal", f->portal);
         if (!f->portal[0])
         {
@@ -705,7 +707,7 @@ static BOOL AtDesktopLevel(HWND h)
 
 static void ZPlace(Fence *f)
 {
-    if (!f->hwnd || AtDesktopLevel(f->hwnd))
+    if (!f->hwnd || Settings_WidgetZOrderIsCurrent(f->hwnd, AtDesktopLevel(f->hwnd), f->zOrder))
         return;
     HWND host = NULL;
     for (HWND w = GetTopWindow(NULL); w; w = GetWindow(w, GW_HWNDNEXT))
@@ -719,7 +721,14 @@ static void ZPlace(Fence *f)
     HWND after = GetWindow(host, GW_HWNDPREV);
     if (!after || (GetWindowLongW(after, GWL_EXSTYLE) & WS_EX_TOPMOST))
         after = HWND_NOTOPMOST;
-    SetWindowPos(f->hwnd, after, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    Settings_ApplyWidgetZOrder(f->hwnd, after, f->zOrder);
+}
+
+void Viewfolder_ApplyZOrder(void)
+{
+    for (int i = 0; i < g_nf; ++i)
+        if (g_f[i])
+            ZPlace(g_f[i]);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1185,6 +1194,7 @@ static Fence *NewFence(void)
     f->x = f->y = POS_AUTO;
     f->hot = -1;
     f->design = g_design;
+    f->zOrder = 1;
     g_f[g_nf++] = f;
     return f;
 }
@@ -1740,6 +1750,21 @@ void Viewfolder_SetEnabled(BOOL on)
 
 int Viewfolder_Count(void) { return g_nf; }
 
+int Viewfolder_GetZOrder(int index)
+{
+    return (index >= 0 && index < g_nf) ? g_f[index]->zOrder : 1;
+}
+
+void Viewfolder_SetZOrder(int index, int zOrder)
+{
+    if (index < 0 || index >= g_nf)
+        return;
+    Fence *f = g_f[index];
+    f->zOrder = ClampI(zOrder, 0, 1);
+    Save();
+    ZPlace(f);
+}
+
 void Viewfolder_Name(int i, wchar_t *out, int cch)
 {
     if (i < 0 || i >= g_nf)
@@ -1873,6 +1898,7 @@ static void LoadAll(void)
         f->rolled = GetPrivateProfileIntW(sec, L"rolled", 0, g_ini) != 0;
         f->design = ClampI((int)GetPrivateProfileIntW(sec, L"design", g_design, g_ini), 0, N_DESIGNS - 1);
         f->ah = GetPrivateProfileIntW(sec, L"autohide", 0, g_ini) != 0;
+        f->zOrder = ClampI((int)GetPrivateProfileIntW(sec, L"z_order", 1, g_ini), 0, 1);
         GetPrivateProfileStringW(sec, L"portal", L"", f->portal, MAX_PATH, g_ini);
         if (f->x == POS_AUTO || f->y == POS_AUTO)
         {

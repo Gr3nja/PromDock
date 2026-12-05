@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "localization.h"
+#include "widget_zorder.h"
 
 #ifdef _MSC_VER
 #pragma comment(lib, "user32.lib")
@@ -205,7 +206,7 @@ static float g_dpi = 1.0f;
 typedef struct
 {
     BOOL on, movable, placing;
-    int var, theme, mask, main, ud, size, opa, x, y, range;
+    int var, theme, mask, main, ud, size, opa, x, y, range, zOrder;
     HWND hwnd;
     HDC dc;
     HBITMAP dib, old;
@@ -236,6 +237,7 @@ static HWND g_ctl;            /* 取得結果とタイマーを受ける、表�
 #define g_x (CW->x)
 #define g_y (CW->y)
 #define g_range (CW->range)
+#define g_zOrder (CW->zOrder)
 #define g_hwnd (CW->hwnd)
 #define g_dc (CW->dc)
 #define g_dib (CW->dib)
@@ -259,6 +261,7 @@ static void InitWidget(Widget *w)
     w->opa = 78;
     w->x = w->y = POS_AUTO;
     w->range = R_7D;
+    w->zOrder = 1;
 }
 
 static CoinData g_coin[MAX_COINS];
@@ -351,6 +354,7 @@ static void SaveWidget(const Widget *w)
     PUTW(L"movable", w->movable);
     PUTW(L"x", w->x);
     PUTW(L"y", w->y);
+    PUTW(L"z_order", w->zOrder);
 #undef PUTW
 }
 
@@ -700,6 +704,8 @@ static void LoadWidget(int i)
         w->x = v;
     if (WGet(i, L"y", &v))
         w->y = v;
+    if (WGet(i, L"z_order", &v))
+        w->zOrder = ClampI(v, 0, 1);
 }
 
 static void EnsureLoaded(void)
@@ -2147,7 +2153,7 @@ static BOOL AtDesktopLevel(HWND h)
 
 static void ZPlace(void)
 {
-    if (!g_hwnd || AtDesktopLevel(g_hwnd))
+    if (!g_hwnd || Settings_WidgetZOrderIsCurrent(g_hwnd, AtDesktopLevel(g_hwnd), g_zOrder))
         return;
     HWND host = NULL;
     for (HWND w = GetTopWindow(NULL); w; w = GetWindow(w, GW_HWNDNEXT))
@@ -2163,8 +2169,20 @@ static void ZPlace(void)
     if (!after || (GetWindowLongW(after, GWL_EXSTYLE) & WS_EX_TOPMOST))
         after = HWND_NOTOPMOST;
     g_placing = TRUE;
-    SetWindowPos(g_hwnd, after, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    Settings_ApplyWidgetZOrder(g_hwnd, after, g_zOrder);
     g_placing = FALSE;
+}
+
+void Currency_ApplyZOrder(void)
+{
+    EnsureLoaded();
+    Widget *previous = CW;
+    for (int i = 0; i < g_nW; i++)
+    {
+        CW = &g_wd[i];
+        ZPlace();
+    }
+    CW = previous;
 }
 
 /* ------------------------------------------------------------------ */
@@ -2985,6 +3003,29 @@ int Currency_GetSelected(void)
 {
     EnsureLoaded();
     return g_sel;
+}
+
+int Currency_GetZOrder(int index)
+{
+    EnsureLoaded();
+    return (index >= 0 && index < g_nW) ? g_wd[index].zOrder : 1;
+}
+
+void Currency_SetZOrder(int index, int zOrder)
+{
+    EnsureLoaded();
+    if (index < 0 || index >= g_nW)
+        return;
+    Widget *w = &g_wd[index];
+    w->zOrder = ClampI(zOrder, 0, 1);
+    SaveWidget(w);
+    if (w->hwnd)
+    {
+        Widget *previous = CW;
+        CW = w;
+        ZPlace();
+        CW = previous;
+    }
 }
 
 void Currency_SetSelected(int i)

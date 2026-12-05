@@ -6,10 +6,10 @@ Windows 向けのデスクトップドックとランチャー、各種ウィジ
 ### Step1：DownloadZipからダウンロードをしてください。
 <img width="731" height="227" alt="image" src="https://github.com/user-attachments/assets/90e356b3-6ed6-4a7c-8cde-efc80477c2d3" />
 
-Step2：解凍してから、installerフォルダーを開いてください。
+### Step2：解凍してから、installerフォルダーを開いてください。
 <img width="701" height="279" alt="image" src="https://github.com/user-attachments/assets/8d18df20-c28e-4b64-85b5-b28e8506d0e6" />
 
-Step3：最新のインストーラを選択し、実行してください。
+### Step3：最新のインストーラを選択し、実行してください。
 <img width="678" height="200" alt="image" src="https://github.com/user-attachments/assets/b52640b7-0058-439a-80f1-18303091fe2e" />
 
 

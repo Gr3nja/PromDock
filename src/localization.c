@@ -1003,6 +1003,8 @@ static const LocaleEntry g_english[] = {
     {L"アップデート", L"Updates"},
     {L"更新", L"Update"},
     {L"PromDock の更新", L"Update PromDock"},
+    {L"PromDock は起動中ですが、制御ウィンドウが見つかりません。タスク マネージャーで PromDock.exe を終了してから、もう一度起動してください。",
+     L"PromDock is already running, but its control window is unavailable. End PromDock.exe in Task Manager, then start it again."},
     {L"最新版を確認して更新できます", L"Check for and install the latest version."},
     {L"更新する", L"Update now"},
     {L"新しいバージョンを確認します", L"Check for a newer version"},

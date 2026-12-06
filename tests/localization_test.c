@@ -21,6 +21,8 @@ int main(void)
         wcscmp(Locale_Translate(L"更新を確認"), L"Check for updates") != 0 ||
         wcscmp(Locale_Translate(L"更新する"), L"Update now") != 0 ||
         wcscmp(Locale_Translate(L"PromDock の更新"), L"Update PromDock") != 0 ||
+        wcscmp(Locale_Translate(L"PromDock は起動中ですが、制御ウィンドウが見つかりません。タスク マネージャーで PromDock.exe を終了してから、もう一度起動してください。"),
+               L"PromDock is already running, but its control window is unavailable. End PromDock.exe in Task Manager, then start it again.") != 0 ||
         wcscmp(Locale_Translate(L"アップデート"), L"Updates") != 0 ||
         wcscmp(Locale_Translate(L"ネットワーク通信"), L"Network request") != 0 ||
         wcscmp(Locale_Translate(L"URL の確認"), L"URL validation") != 0 ||
@@ -47,8 +49,8 @@ int main(void)
 
     if (Locale_Snwprintf(updatePrompt, sizeof(updatePrompt) / sizeof(updatePrompt[0]),
                          L"新しいバージョン %s が公開されています (現在: %s)。アップデートしますか？",
-                         L"1.3.18", L"1.3.16") <= 0 ||
-        wcscmp(updatePrompt, L"Version 1.3.18 is available (current: 1.3.16). Would you like to update?") != 0)
+                         L"1.3.20", L"1.3.19") <= 0 ||
+        wcscmp(updatePrompt, L"Version 1.3.20 is available (current: 1.3.19). Would you like to update?") != 0)
         return 5;
 
     if (Locale_Snwprintf(downloadError, sizeof(downloadError) / sizeof(downloadError[0]),

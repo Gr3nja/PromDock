@@ -5591,6 +5591,15 @@ static LRESULT CALLBACK HostProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     case WM_SHOWSETTINGS: 
         OpenSettingsWindow(-1);
         return 0;
+    case WM_QUERYENDSESSION:
+        return TRUE;
+    case WM_ENDSESSION:
+        if (wp)
+            Dock_Quit();
+        return 0;
+    case WM_CLOSE:
+        Dock_Quit();
+        return 0;
     }
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
@@ -5618,10 +5627,18 @@ BOOL Settings_Init(HINSTANCE hInst)
         if (other)
         {
             AllowSetForegroundWindow(ASFW_ANY);
-            PostMessageW(other, WM_SHOWSETTINGS, 0, 0);
+            if (PostMessageW(other, WM_SHOWSETTINGS, 0, 0))
+            {
+                CloseHandle(g_mutex);
+                g_mutex = NULL;
+                return FALSE;
+            }
         }
         CloseHandle(g_mutex);
         g_mutex = NULL;
+        Locale_MessageBoxW(NULL,
+                           L"PromDock は起動中ですが、制御ウィンドウが見つかりません。タスク マネージャーで PromDock.exe を終了してから、もう一度起動してください。",
+                           L"PromDock", MB_OK | MB_ICONWARNING);
         return FALSE;
     }
 

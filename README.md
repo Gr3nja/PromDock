@@ -49,7 +49,7 @@ Discord シンボルは[公式ブランド素材](https://discord.com/branding)�
 
 PromDock は起動時（前回の確認から24時間以上経過している場合）と、起動中は24時間ごとに GitHub Releases をバックグラウンドで確認し、新しいバージョンがあれば更新するか確認します。「全般」>「システム」>「更新する」または「アプリ情報」>「更新を確認」から手動確認もできます。更新に同意すると、公式リリースのインストーラーをダウンロードして起動します。
 
-更新を配布するには、`PromDock_Setup_<バージョン>.exe` を添付した GitHub Release を公開してください。タグは `v1.3.17` のような3要素のバージョン形式にします。ダウンロードに失敗した場合は、表示された処理段階・HTTP ステータス・Windows エラー番号を確認してください。
+更新を配布するには、`PromDock_Setup_<バージョン>.exe` を添付した GitHub Release を公開してください。タグは `v1.3.18` のような3要素のバージョン形式にします。ダウンロードに失敗した場合は、表示された処理段階・HTTP ステータス・Windows エラー番号を確認してください。
 
 ローカライズ処理のテストは x64 Native Tools Command Prompt for Visual Studio から `scripts\test_localization.bat` を実行してください。
 更新情報の受け渡しテストは `scripts\test_updater.bat` で実行できます。

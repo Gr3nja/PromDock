@@ -121,13 +121,23 @@ function md(body) {
   if (list) out.push("</ul>");
   return out.join("");
 }
+const size = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+function downloads(r) {
+  const assets = (r.assets || []).slice().sort((a, b) => /\.exe$/i.test(b.name) - /\.exe$/i.test(a.name));
+  const btns = assets.map((a) =>
+    `<a class="dl" href="${esc(a.browser_download_url)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>${esc(a.name)}<small>${size(a.size)}</small></a>`);
+  if (!btns.length && r.zipball_url) {
+    btns.push(`<a class="dl" href="${esc(r.zipball_url)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>ソースコード (zip)</a>`);
+  }
+  return `<div class="dls">${btns.join("")}</div>`;
+}
 function releaseHtml(r, i) {
   const date = r.published_at ? new Date(r.published_at).toLocaleDateString("ja-JP") : "";
   const title = r.name && r.name !== r.tag_name ? r.name : "";
-  const body = md(r.body) || '<p class="muted">更新内容の記載はありません。</p>';
+  const body = i === 0 ? md(r.body) : "";   // 更新内容の表示は最新版のみ
   return `<article>
     <div class="rel-meta"><b>${esc(r.tag_name)}</b><time>${esc(date)}</time></div>
-    <div class="rel-body">${title ? `<h3>${esc(title)}</h3>` : ""}${i === 0 ? body : `<details><summary>更新内容を見る</summary>${body}</details>`}</div>
+    <div class="rel-body">${title ? `<h3>${esc(title)}</h3>` : ""}${body}${downloads(r)}</div>
   </article>`;
 }
 (async () => {
@@ -142,26 +152,4 @@ function releaseHtml(r, i) {
   } catch {
     box.innerHTML = '<p class="muted">リリースノートを取得できませんでした。下のリンクから GitHub でご確認ください。</p>';
   }
-})();
-
-/* ===== リポジトリ情報 (取得できなければ非表示) ===== */
-const COLORS = { JavaScript:"#E8C53A", TypeScript:"#3178C6", Python:"#3572A5", HTML:"#E5532D", CSS:"#7B5BA6",
-  "C#":"#178600", "C++":"#F34B7D", C:"#5B4BDB", Rust:"#B7552F", Go:"#00ADD8", Java:"#B07219", PowerShell:"#3B6EA8", Inno:"#8E94A1" };
-const FALLBACK = ["#5B4BDB","#15171C","#8E94A1","#B9BDC6"];
-(async () => {
-  try {
-    const [repo, langs] = await Promise.all([
-      fetch(`https://api.github.com/repos/${REPO}`).then((r) => { if (!r.ok) throw 0; return r.json(); }),
-      fetch(`https://api.github.com/repos/${REPO}/languages`).then((r) => (r.ok ? r.json() : {}))
-    ]);
-    const facts = [["Stars", repo.stargazers_count], ["Forks", repo.forks_count],
-      ["主な言語", repo.language || "-"], ["最終更新", new Date(repo.pushed_at).toLocaleDateString("ja-JP")]];
-    $("facts").innerHTML = facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("");
-    const total = Object.values(langs).reduce((a, b) => a + b, 0);
-    const entries = Object.entries(langs).sort((a, b) => b[1] - a[1]);
-    const col = (n, i) => COLORS[n] || FALLBACK[i % FALLBACK.length];
-    $("langBar").innerHTML = entries.map(([n, v], i) => `<i style="width:${v / total * 100}%;background:${col(n, i)}" title="${esc(n)}"></i>`).join("");
-    $("langLegend").innerHTML = entries.map(([n, v], i) => `<li><b style="background:${col(n, i)}"></b>${esc(n)} ${(v / total * 100).toFixed(1)}%</li>`).join("");
-    $("stack").hidden = false;
-  } catch { /* 静的な内容のみ表示 */ }
 })();

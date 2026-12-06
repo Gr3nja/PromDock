@@ -1,0 +1,7 @@
+#ifndef PROMDOCK_VERSION_H
+#define PROMDOCK_VERSION_H
+
+#define PROMDOCK_VERSION "1.3.14"
+#define PROMDOCK_VERSION_W L"1.3.14"
+
+#endif

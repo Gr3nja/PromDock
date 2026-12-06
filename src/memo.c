@@ -54,6 +54,7 @@ static const wchar_t *const MM_FONTS[] = {L"Hiragino Maru Gothic ProN", L"ヒラ
 #define TIMER_Z 1     /* 最奥の位置を保つための見張り */
 #define TIMER_SAVE 1  /* (書き込み用ウィンドウ) 入力が止まったら保存 */
 #define TIMER_WATCH 2 /* (書き込み用ウィンドウ) 前面に来なかったときの後始末 */
+#define TIMER_RESIZE 3
 #define WM_EDIT_DONE (WM_APP + 1)
 #define POS_AUTO 0x7fffffff
 #define N_COLORS 5
@@ -140,8 +141,9 @@ static HWND g_hwnd;
 static HDC g_dc;
 static HBITMAP g_dib, g_old;
 static uint32_t *g_bits;
+static uint32_t *g_bgBits;
 static int g_W, g_H;
-static BOOL g_placing;
+static BOOL g_placing, g_bgValid;
 static HFONT g_fBody;
 static int g_fontPx, g_lineH = 16;
 static const wchar_t *g_face;
@@ -151,6 +153,8 @@ static int g_scroll; /* 表示のスクロール量 (デバイスpx) */
 static BOOL g_sizing;
 static POINT g_sizeP0;
 static int g_sizeW0, g_sizeH0;
+static int g_pendingW, g_pendingH;
+static BOOL g_resizePending;
 
 /* 書き込み用ウィンドウ */
 static HWND g_editWnd, g_edit;
@@ -722,13 +726,24 @@ static void MemoRender(void)
 {
     if (!g_hwnd || !g_bits || !g_fBody)
         return;
-    memset(g_bits, 0, (size_t)g_W * g_H * 4);
-    HitFill();
-    const MemoTheme *th = Theme();
-    if (th)
-        DrawTheme(th);
+    size_t bytes = (size_t)g_W * g_H * sizeof(uint32_t);
+    if (g_bgBits && g_bgValid)
+        memcpy(g_bits, g_bgBits, bytes);
     else
-        DrawBg(14.0f * g_dpi, g_opa / 100.0f);
+    {
+        memset(g_bits, 0, bytes);
+        HitFill();
+        const MemoTheme *th = Theme();
+        if (th)
+            DrawTheme(th);
+        else
+            DrawBg(14.0f * g_dpi, g_opa / 100.0f);
+        if (g_bgBits)
+        {
+            memcpy(g_bgBits, g_bits, bytes);
+            g_bgValid = TRUE;
+        }
+    }
 
     int gm = GlowMargin();
     int padX = gm + (int)(14.0f * g_dpi + 0.5f), padT = gm + (int)(12.0f * g_dpi + 0.5f);
@@ -826,6 +841,9 @@ static void FreeBuffers(void)
     g_dc = NULL;
     g_dib = g_old = NULL;
     g_bits = NULL;
+    free(g_bgBits);
+    g_bgBits = NULL;
+    g_bgValid = FALSE;
 }
 
 static BOOL MakeBuffers(void)
@@ -848,6 +866,7 @@ static BOOL MakeBuffers(void)
         return FALSE;
     }
     g_old = (HBITMAP)SelectObject(g_dc, g_dib);
+    g_bgBits = (uint32_t *)malloc((size_t)g_W * g_H * sizeof(uint32_t));
     return TRUE;
 }
 
@@ -915,7 +934,12 @@ static void MemoDestroyWin(void)
 {
     EditEnd(); /* 書き込み中なら、内容を確定してから閉じる */
     if (g_hwnd)
+    {
+        KillTimer(g_hwnd, TIMER_RESIZE);
+        g_resizePending = FALSE;
+        g_sizing = FALSE;
         DestroyWindow(g_hwnd);
+    }
     g_hwnd = NULL;
     FreeBuffers();
 }
@@ -931,6 +955,15 @@ static void ApplySize(int nw, int nh)
     SetWindowPos(g_hwnd, NULL, 0, 0, g_W, g_H, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
     if (MakeBuffers())
         MemoRender();
+}
+
+static void ApplyPendingSize(void)
+{
+    if (g_resizePending && g_hwnd)
+        KillTimer(g_hwnd, TIMER_RESIZE);
+    g_resizePending = FALSE;
+    if (g_pendingW != g_W || g_pendingH != g_H)
+        ApplySize(g_pendingW, g_pendingH);
 }
 
 /* ------------------------------------------------------------------ */
@@ -959,10 +992,16 @@ static void SyncFromEdit(BOOL save)
         return;
     GetWindowTextW(g_edit, b, n + 1);
     b[n] = 0;
+    if (g_text && n == g_len && wcscmp(g_text, b) == 0)
+    {
+        free(b);
+        return;
+    }
     TextReplace(b, n);
     if (save)
         SaveText();
-    MemoRender();
+    if (!g_editWnd)
+        MemoRender();
     Settings_RefreshMemo();
 }
 
@@ -1293,6 +1332,8 @@ static LRESULT CALLBACK MemoProc(HWND h, UINT m, WPARAM w, LPARAM l)
         if (InGrip(GET_X_LPARAM(l), GET_Y_LPARAM(l)))
         {
             g_sizing = TRUE;
+            g_pendingW = g_W;
+            g_pendingH = g_H;
             GetCursorPos(&g_sizeP0);
             g_sizeW0 = g_W;
             g_sizeH0 = g_H;
@@ -1307,8 +1348,15 @@ static LRESULT CALLBACK MemoProc(HWND h, UINT m, WPARAM w, LPARAM l)
             GetCursorPos(&pt);
             int nw = ClampI(g_sizeW0 + pt.x - g_sizeP0.x, (int)(W_MIN * g_dpi), (int)(W_MAX * g_dpi));
             int nh = ClampI(g_sizeH0 + pt.y - g_sizeP0.y, (int)(H_MIN * g_dpi), (int)(H_MAX * g_dpi));
-            if (nw != g_W || nh != g_H)
-                ApplySize(nw, nh);
+            g_pendingW = nw;
+            g_pendingH = nh;
+            if (!g_resizePending)
+            {
+                if (SetTimer(h, TIMER_RESIZE, 33, NULL))
+                    g_resizePending = TRUE;
+                else
+                    ApplyPendingSize();
+            }
         }
         return 0;
 
@@ -1316,6 +1364,7 @@ static LRESULT CALLBACK MemoProc(HWND h, UINT m, WPARAM w, LPARAM l)
         if (g_sizing)
         {
             g_sizing = FALSE;
+            ApplyPendingSize();
             ReleaseCapture();
             SizeCommit();
         }
@@ -1325,6 +1374,7 @@ static LRESULT CALLBACK MemoProc(HWND h, UINT m, WPARAM w, LPARAM l)
         if (g_sizing)
         { /* 途中でマウスを奪われた場合も、そこまでの大きさを保存する */
             g_sizing = FALSE;
+            ApplyPendingSize();
             SizeCommit();
         }
         return 0;
@@ -1365,6 +1415,8 @@ static LRESULT CALLBACK MemoProc(HWND h, UINT m, WPARAM w, LPARAM l)
     case WM_TIMER:
         if (w == TIMER_Z)
             ZPlace();
+        else if (w == TIMER_RESIZE)
+            ApplyPendingSize();
         return 0;
 
     case WM_NCRBUTTONDOWN:
@@ -1379,6 +1431,8 @@ static LRESULT CALLBACK MemoProc(HWND h, UINT m, WPARAM w, LPARAM l)
 
     case WM_NCDESTROY:
         g_hwnd = NULL;
+        g_resizePending = FALSE;
+        g_sizing = FALSE;
         break;
     }
     return DefWindowProcW(h, m, w, l);
@@ -1428,6 +1482,7 @@ void Memo_SetDesign(int d)
     EditEnd(); /* 余白と入力欄の色が変わるので、書き込み中なら内容を確定して閉じる */
     g_des = d;
     SaveMemo();
+    g_bgValid = FALSE;
     MemoRender();
 }
 
@@ -1449,6 +1504,7 @@ void Memo_SetColor(int c)
         return;
     g_col = c;
     SaveMemo();
+    g_bgValid = FALSE;
     MemoRender();
     if (g_editWnd)
     { /* 書き込み中なら、そのまま入力欄の色も変える */
@@ -1497,6 +1553,7 @@ void Memo_SetOpacity(int pct)
         return;
     g_opa = pct;
     SaveMemo();
+    g_bgValid = FALSE;
     MemoRender();
 }
 

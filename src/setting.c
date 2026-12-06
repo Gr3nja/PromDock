@@ -16,6 +16,8 @@
 #include <stdio.h>
 #include <string.h>
 #include "localization.h"
+#include "updater.h"
+#include "version.h"
 #include "widget_zorder.h"
 
 #ifdef _MSC_VER
@@ -500,6 +502,7 @@ enum
     W_BTN_DKADD, 
     W_BTN_DKDEL, 
     W_BTN_OPENDIR,
+    W_BTN_UPDATE_NOW,
     W_BTN_QUIT,
     W_BTN_ADD,
     W_BTN_MOVE,
@@ -609,6 +612,7 @@ enum
     W_SQRES,     
     W_BTN_ABOUT_DISCORD,
     W_BTN_ABOUT_LICENSE,
+    W_BTN_ABOUT_UPDATE,
     W_COUNT
 };
 
@@ -1851,7 +1855,7 @@ static void PageGeneral(void)
     CardEnd();
 
     Section(L"システム");
-    int rows = g_first ? 2 : 3;
+    int rows = g_first ? 2 : 4;
     CardBegin(RH * rows);
     {
         RowText(0, RH, L"Windows の起動時に自動で開始", L"ログイン時に PromDock をバックグラウンドで起動します", 60, TRUE);
@@ -1864,6 +1868,9 @@ static void PageGeneral(void)
         {
             RowText(2, RH, L"PromDock を終了", L"ドック・ランチャー・検索バー・画像・時計をすべて閉じます", 110, TRUE);
             Button(W_BTN_QUIT, 0, RightX(100), RowTop(2, RH) + (RH - 34) / 2, 100, 34, L"終了する", 2, TRUE);
+
+            RowText(3, RH, L"PromDock の更新", L"最新版を確認して更新できます", 170, TRUE);
+            Button(W_BTN_UPDATE_NOW, 0, RightX(120), RowTop(3, RH) + (RH - 34) / 2, 120, 34, L"更新する", 0, TRUE);
         }
     }
     CardEnd();
@@ -1905,8 +1912,16 @@ static void PageAbout(void)
     Section(L"概要");
     CardBegin(RH * 2);
     {
-        RowText(0, RH, L"バージョン", L"1.1.10", 170, TRUE);
+        RowText(0, RH, L"バージョン", PROMDOCK_VERSION_W, 170, TRUE);
         RowText(1, RH, L"開発者", L"Gr3nja", 170, TRUE);
+    }
+    CardEnd();
+
+    Section(L"アップデート");
+    CardBegin(RH);
+    {
+        RowText(0, RH, L"更新", L"新しいバージョンを確認します", 180, TRUE);
+        Button(W_BTN_ABOUT_UPDATE, 0, RightX(144), RowTop(0, RH) + (RH - 34) / 2, 144, 34, L"更新を確認", 0, TRUE);
     }
     CardEnd();
 
@@ -4499,6 +4514,13 @@ static void Activate(HWND hwnd, const Hit *h)
             Notice(L"ライセンスファイルを開けませんでした。", TRUE);
         break;
     }
+    case W_BTN_UPDATE_NOW:
+    case W_BTN_ABOUT_UPDATE:
+        if (Updater_CheckNow(hwnd))
+            Notice(L"アップデートを確認しています…", FALSE);
+        else
+            Notice(L"アップデート確認中です。", TRUE);
+        break;
     case W_BTN_QUIT:
         DestroyWindow(hwnd);
         Dock_Quit();
@@ -4965,6 +4987,9 @@ static Hit *FocusedHit(void)
 
 static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
+    if (Updater_HandleMessage(hwnd, msg, wp, lp))
+        return 0;
+
     switch (msg)
     {
     case WM_CREATE:
@@ -5546,6 +5571,9 @@ static void ShowTrayMenu(HWND hwnd)
 
 static LRESULT CALLBACK HostProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
+    if (Updater_HandleMessage(hwnd, msg, wp, lp))
+        return 0;
+
     if (g_msgTaskbar && msg == g_msgTaskbar)
     {
         g_trayAdded = FALSE;
@@ -5673,6 +5701,7 @@ BOOL Settings_Init(HINSTANCE hInst)
 
     AddTray();
     Wallpaper_Init(hInst); 
+    Updater_CheckOnStartup(g_host);
     return TRUE;
 }
 

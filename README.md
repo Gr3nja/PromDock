@@ -45,6 +45,12 @@ scripts\make_installer.bat
 試験的なアニメーション壁紙は初期状態ではオフですが、オン・オフの選択は次回起動にも引き継がれます。
 Discord シンボルは[公式ブランド素材](https://discord.com/branding)を使用しています。Discord は Discord, Inc. の商標です。
 
+## アップデート
+
+PromDock は起動時（前回の確認から24時間以上経過している場合）と、起動中は24時間ごとに GitHub Releases をバックグラウンドで確認し、新しいバージョンがあれば更新するか確認します。「全般」>「システム」>「更新する」または「アプリ情報」>「更新を確認」から手動確認もできます。更新に同意すると、公式リリースのインストーラーをダウンロードして起動します。
+
+更新を配布するには、`PromDock_Setup_<バージョン>.exe` を添付した GitHub Release を公開してください。タグは `v1.3.14` のような3要素のバージョン形式にします。
+
 ローカライズ処理のテストは x64 Native Tools Command Prompt for Visual Studio から `scripts\test_localization.bat` を実行してください。
 
 ## ディレクトリ構成

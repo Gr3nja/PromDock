@@ -42,8 +42,8 @@ int main(void)
 
     if (Locale_Snwprintf(updatePrompt, sizeof(updatePrompt) / sizeof(updatePrompt[0]),
                          L"新しいバージョン %s が公開されています (現在: %s)。アップデートしますか？",
-                         L"1.3.15", L"1.3.14") <= 0 ||
-        wcscmp(updatePrompt, L"Version 1.3.15 is available (current: 1.3.14). Would you like to update?") != 0)
+                         L"1.3.16", L"1.3.15") <= 0 ||
+        wcscmp(updatePrompt, L"Version 1.3.16 is available (current: 1.3.15). Would you like to update?") != 0)
         return 5;
 
     Locale_SetMode(LOCALE_JAPANESE);

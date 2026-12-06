@@ -150,6 +150,9 @@ static BOOL HttpGet(const wchar_t *host, const wchar_t *path, size_t maxBytes, c
     BOOL ok = FALSE;
     char *buffer = NULL;
     size_t length = 0, capacity = 0;
+    *out = NULL;
+    *outLength = 0;
+    *statusCode = 0;
     HINTERNET session = WinHttpOpen(L"PromDock/" PROMDOCK_VERSION_W, WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
                                     WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!session)
@@ -169,7 +172,9 @@ static BOOL HttpGet(const wchar_t *host, const wchar_t *path, size_t maxBytes, c
                                 WINHTTP_HEADER_NAME_BY_INDEX, &code, &size, WINHTTP_NO_HEADER_INDEX))
         {
             *statusCode = code;
-            if (code == 200)
+            if (code != 200)
+                ok = TRUE;
+            else
             {
                 ok = TRUE;
                 for (;;)

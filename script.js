@@ -5,7 +5,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;
 /* ===== デザインのカルーセル ===== */
 const CAPTIONS = {
   neon:   "ネオン　縁取りが淡く発光します。",
-  dark:   "ダーク　ブルーの壁紙になじむ、落ち着いた配色です。",
+  dark:   "デフォルト　汎用性のある、落ち着いた配色です。",
   aurora: "オーロラ　半透明のウィジェットが壁紙の色を透かします。"
 };
 const carousel = $("carousel");
@@ -143,9 +143,9 @@ function releaseHtml(r, i) {
 (async () => {
   const box = $("releaseList");
   try {
-    const res = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=6`);
+    const res = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=10`);
     if (!res.ok) throw new Error(res.status);
-    const list = (await res.json()).filter((r) => !r.draft);
+    const list = (await res.json()).filter((r) => !r.draft).slice(0, 4); // 最新4件のみ
     box.innerHTML = list.length
       ? list.map(releaseHtml).join("")
       : '<p class="muted">公開されたリリースはまだありません。</p>';

@@ -95,6 +95,14 @@ static BOOL CopyString(char *destination, size_t capacity, const char *source)
     return TRUE;
 }
 
+static BOOL CopyDownloadTaskValues(UpdateResult *result, const UpdateTask *task)
+{
+    if (!task->downloading)
+        return TRUE;
+    return CopyWideString(result->version, sizeof(result->version) / sizeof(result->version[0]), task->version) &&
+           CopyString(result->downloadUrl, sizeof(result->downloadUrl), task->downloadUrl);
+}
+
 static DWORD CurrentMinuteKey(void)
 {
     FILETIME now;
@@ -669,9 +677,8 @@ static DWORD WINAPI UpdateWorker(void *parameter)
         else
             result->status = UPDATE_DOWNLOAD_ERROR;
     }
-    if (!CopyWideString(result->version, sizeof(result->version) / sizeof(result->version[0]), task->version) ||
-        !CopyString(result->downloadUrl, sizeof(result->downloadUrl), task->downloadUrl))
-        result->status = task->downloading ? UPDATE_DOWNLOAD_ERROR : UPDATE_CHECK_ERROR;
+    if (!CopyDownloadTaskValues(result, task))
+        result->status = UPDATE_DOWNLOAD_ERROR;
     PostResult(task->owner, result);
     free(task);
     return 0;

@@ -5,6 +5,7 @@ int main(void)
 {
     const wchar_t *unknown = L"Untranslated string";
     wchar_t updatePrompt[128];
+    wchar_t downloadError[256];
 
     if (Locale_GetMode() != LOCALE_ENGLISH || !Locale_IsEnglish())
         return 4;
@@ -21,8 +22,12 @@ int main(void)
         wcscmp(Locale_Translate(L"更新する"), L"Update now") != 0 ||
         wcscmp(Locale_Translate(L"PromDock の更新"), L"Update PromDock") != 0 ||
         wcscmp(Locale_Translate(L"アップデート"), L"Updates") != 0 ||
+        wcscmp(Locale_Translate(L"ネットワーク通信"), L"Network request") != 0 ||
+        wcscmp(Locale_Translate(L"URL の確認"), L"URL validation") != 0 ||
         wcscmp(Locale_Translate(L"新しいバージョン %s が公開されています (現在: %s)。アップデートしますか？"),
                L"Version %s is available (current: %s). Would you like to update?") != 0 ||
+        wcscmp(Locale_Translate(L"アップデートのダウンロードに失敗しました。\n処理段階: %s\nHTTP ステータス: %lu\nWindows エラー: %lu\nこの情報をサポートにお知らせください。"),
+               L"Update download failed.\nStage: %s\nHTTP status: %lu\nWindows error: %lu\nPlease share this information with support.") != 0 ||
         wcscmp(Locale_Translate(L"最前列"), L"Always on top") != 0 ||
         wcscmp(Locale_Translate(L"最奥"), L"Behind windows") != 0 ||
         wcscmp(Locale_Translate(L"デスクトップの画像を右クリックすると、大きさの変更や削除もできます。重なり順は画像ごとに設定できます (初期設定は最奥です)。"),
@@ -45,6 +50,12 @@ int main(void)
                          L"1.3.16", L"1.3.15") <= 0 ||
         wcscmp(updatePrompt, L"Version 1.3.16 is available (current: 1.3.15). Would you like to update?") != 0)
         return 5;
+
+    if (Locale_Snwprintf(downloadError, sizeof(downloadError) / sizeof(downloadError[0]),
+                         L"アップデートのダウンロードに失敗しました。\n処理段階: %s\nHTTP ステータス: %lu\nWindows エラー: %lu\nこの情報をサポートにお知らせください。",
+                         Locale_Translate(L"ネットワーク通信"), 0UL, 12007UL) <= 0 ||
+        wcscmp(downloadError, L"Update download failed.\nStage: Network request\nHTTP status: 0\nWindows error: 12007\nPlease share this information with support.") != 0)
+        return 6;
 
     Locale_SetMode(LOCALE_JAPANESE);
     if (Locale_GetMode() != LOCALE_JAPANESE ||

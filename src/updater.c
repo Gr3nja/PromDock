@@ -36,6 +36,26 @@ typedef enum
     UPDATE_STARTED
 } UpdateStatus;
 
+typedef enum
+{
+    DOWNLOAD_STAGE_NONE,
+    DOWNLOAD_STAGE_URL,
+    DOWNLOAD_STAGE_REQUEST,
+    DOWNLOAD_STAGE_HTTP,
+    DOWNLOAD_STAGE_VERIFY,
+    DOWNLOAD_STAGE_TEMP_PATH,
+    DOWNLOAD_STAGE_TEMP_FILE,
+    DOWNLOAD_STAGE_WRITE,
+    DOWNLOAD_STAGE_RENAME
+} DownloadFailureStage;
+
+typedef struct
+{
+    DownloadFailureStage stage;
+    DWORD winError;
+    DWORD httpStatus;
+} DownloadFailure;
+
 typedef struct
 {
     HWND owner;
@@ -51,6 +71,7 @@ typedef struct
     UpdateStatus status;
     wchar_t version[32];
     char downloadUrl[1024];
+    DownloadFailure downloadFailure;
 } UpdateResult;
 
 static volatile LONG g_updateBusy;
@@ -145,7 +166,7 @@ static void PostResult(HWND owner, UpdateResult *result)
 }
 
 static BOOL HttpGet(const wchar_t *host, const wchar_t *path, size_t maxBytes, char **out, size_t *outLength,
-                    DWORD *statusCode)
+                    DWORD *statusCode, DWORD *errorCode)
 {
     BOOL ok = FALSE;
     char *buffer = NULL;
@@ -153,10 +174,14 @@ static BOOL HttpGet(const wchar_t *host, const wchar_t *path, size_t maxBytes, c
     *out = NULL;
     *outLength = 0;
     *statusCode = 0;
+    *errorCode = 0;
     HINTERNET session = WinHttpOpen(L"PromDock/" PROMDOCK_VERSION_W, WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
                                     WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!session)
+    {
+        *errorCode = GetLastError();
         return FALSE;
+    }
     WinHttpSetTimeouts(session, 5000, 5000, 10000, 15000);
 
     HINTERNET connection = WinHttpConnect(session, host, INTERNET_DEFAULT_HTTPS_PORT, 0);
@@ -182,6 +207,7 @@ static BOOL HttpGet(const wchar_t *host, const wchar_t *path, size_t maxBytes, c
                     DWORD available = 0, received = 0;
                     if (!WinHttpQueryDataAvailable(request, &available))
                     {
+                        *errorCode = GetLastError();
                         ok = FALSE;
                         break;
                     }
@@ -189,6 +215,7 @@ static BOOL HttpGet(const wchar_t *host, const wchar_t *path, size_t maxBytes, c
                         break;
                     if (length + available > maxBytes)
                     {
+                        *errorCode = ERROR_FILE_TOO_LARGE;
                         ok = FALSE;
                         break;
                     }
@@ -202,6 +229,7 @@ static BOOL HttpGet(const wchar_t *host, const wchar_t *path, size_t maxBytes, c
                         char *next = (char *)realloc(buffer, nextCapacity);
                         if (!next)
                         {
+                            *errorCode = ERROR_NOT_ENOUGH_MEMORY;
                             ok = FALSE;
                             break;
                         }
@@ -210,6 +238,7 @@ static BOOL HttpGet(const wchar_t *host, const wchar_t *path, size_t maxBytes, c
                     }
                     if (!WinHttpReadData(request, buffer + length, available, &received) || received == 0)
                     {
+                        *errorCode = received == 0 ? ERROR_INVALID_DATA : GetLastError();
                         ok = FALSE;
                         break;
                     }
@@ -218,10 +247,17 @@ static BOOL HttpGet(const wchar_t *host, const wchar_t *path, size_t maxBytes, c
                 if (ok && buffer)
                     buffer[length] = 0;
                 else if (ok)
+                {
+                    *errorCode = ERROR_INVALID_DATA;
                     ok = FALSE;
+                }
             }
         }
+        else
+            *errorCode = GetLastError();
     }
+    else
+        *errorCode = GetLastError();
 
     if (request)
         WinHttpCloseHandle(request);
@@ -230,6 +266,8 @@ static BOOL HttpGet(const wchar_t *host, const wchar_t *path, size_t maxBytes, c
     WinHttpCloseHandle(session);
     if (!ok)
     {
+        if (!*errorCode)
+            *errorCode = ERROR_INVALID_DATA;
         free(buffer);
         return FALSE;
     }
@@ -411,9 +449,9 @@ static BOOL CheckLatestRelease(UpdateResult *result)
 {
     char *json = NULL;
     size_t jsonLength = 0;
-    DWORD statusCode = 0;
+    DWORD statusCode = 0, errorCode = 0;
     if (!HttpGet(L"api.github.com", L"/repos/Gr3nja/PromDock/releases/latest", UPDATER_MAX_RESPONSE,
-                 &json, &jsonLength, &statusCode))
+                 &json, &jsonLength, &statusCode, &errorCode))
         return FALSE;
     if (statusCode == 404)
     {
@@ -459,50 +497,93 @@ static BOOL CheckLatestRelease(UpdateResult *result)
     return TRUE;
 }
 
-static BOOL DownloadInstaller(const char *url, wchar_t *installerPath, size_t pathCapacity)
+static BOOL DownloadInstaller(const char *url, wchar_t *installerPath, size_t pathCapacity,
+                              DownloadFailure *failure)
 {
     static const char prefix[] = "https://github.com/Gr3nja/PromDock/releases/download/";
+    memset(failure, 0, sizeof(*failure));
     if (strncmp(url, prefix, sizeof(prefix) - 1) != 0)
+    {
+        failure->stage = DOWNLOAD_STAGE_URL;
+        failure->winError = ERROR_INVALID_DATA;
         return FALSE;
+    }
     const char *relativePath = url + strlen("https://github.com");
     wchar_t requestPath[1024];
     int pathLength = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, relativePath, -1, requestPath,
                                          sizeof(requestPath) / sizeof(requestPath[0]));
     if (!pathLength)
+    {
+        failure->stage = DOWNLOAD_STAGE_URL;
+        failure->winError = GetLastError();
         return FALSE;
+    }
 
     char *data = NULL;
     size_t dataLength = 0;
-    DWORD statusCode = 0;
-    if (!HttpGet(L"github.com", requestPath, UPDATER_MAX_INSTALLER, &data, &dataLength, &statusCode) ||
-        statusCode != 200 || dataLength < 2 || data[0] != 'M' || data[1] != 'Z')
+    DWORD statusCode = 0, errorCode = 0;
+    if (!HttpGet(L"github.com", requestPath, UPDATER_MAX_INSTALLER, &data, &dataLength, &statusCode, &errorCode))
     {
+        failure->stage = DOWNLOAD_STAGE_REQUEST;
+        failure->winError = errorCode;
+        free(data);
+        return FALSE;
+    }
+    if (statusCode != 200)
+    {
+        failure->stage = DOWNLOAD_STAGE_HTTP;
+        failure->httpStatus = statusCode;
+        free(data);
+        return FALSE;
+    }
+    if (dataLength < 2 || data[0] != 'M' || data[1] != 'Z')
+    {
+        failure->stage = DOWNLOAD_STAGE_VERIFY;
+        failure->winError = ERROR_BAD_EXE_FORMAT;
         free(data);
         return FALSE;
     }
 
     wchar_t tempDirectory[MAX_PATH], tempPath[MAX_PATH];
     DWORD tempLength = GetTempPathW((DWORD)(sizeof(tempDirectory) / sizeof(tempDirectory[0])), tempDirectory);
-    if (!tempLength || tempLength >= sizeof(tempDirectory) / sizeof(tempDirectory[0]) ||
-        !GetTempFileNameW(tempDirectory, L"pdu", 0, tempPath))
+    if (!tempLength || tempLength >= sizeof(tempDirectory) / sizeof(tempDirectory[0]))
     {
+        failure->stage = DOWNLOAD_STAGE_TEMP_PATH;
+        failure->winError = tempLength ? ERROR_INSUFFICIENT_BUFFER : GetLastError();
+        free(data);
+        return FALSE;
+    }
+    if (!GetTempFileNameW(tempDirectory, L"pdu", 0, tempPath))
+    {
+        failure->stage = DOWNLOAD_STAGE_TEMP_PATH;
+        failure->winError = GetLastError();
         free(data);
         return FALSE;
     }
     HANDLE file = CreateFileW(tempPath, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_TEMPORARY, NULL);
     if (file == INVALID_HANDLE_VALUE)
     {
+        failure->stage = DOWNLOAD_STAGE_TEMP_FILE;
+        failure->winError = GetLastError();
         DeleteFileW(tempPath);
         free(data);
         return FALSE;
     }
     DWORD written = 0;
-    BOOL ok = WriteFile(file, data, (DWORD)dataLength, &written, NULL) && written == dataLength &&
-              FlushFileBuffers(file);
+    BOOL ok = WriteFile(file, data, (DWORD)dataLength, &written, NULL);
+    DWORD fileError = ok ? (written == dataLength ? 0 : ERROR_WRITE_FAULT) : GetLastError();
+    if (ok && written == dataLength)
+    {
+        ok = FlushFileBuffers(file);
+        if (!ok)
+            fileError = GetLastError();
+    }
     CloseHandle(file);
     free(data);
     if (!ok)
     {
+        failure->stage = DOWNLOAD_STAGE_WRITE;
+        failure->winError = fileError;
         DeleteFileW(tempPath);
         return FALSE;
     }
@@ -510,23 +591,31 @@ static BOOL DownloadInstaller(const char *url, wchar_t *installerPath, size_t pa
     wchar_t exePath[MAX_PATH];
     if (!CopyWideString(exePath, sizeof(exePath) / sizeof(exePath[0]), tempPath))
     {
+        failure->stage = DOWNLOAD_STAGE_TEMP_PATH;
+        failure->winError = ERROR_INSUFFICIENT_BUFFER;
         DeleteFileW(tempPath);
         return FALSE;
     }
     wchar_t *extension = wcsrchr(exePath, L'.');
     if (!extension || (size_t)(extension - exePath) + 5 >= pathCapacity)
     {
+        failure->stage = DOWNLOAD_STAGE_TEMP_PATH;
+        failure->winError = ERROR_INSUFFICIENT_BUFFER;
         DeleteFileW(tempPath);
         return FALSE;
     }
     memcpy(extension, L".exe", sizeof(L".exe"));
     if (!MoveFileExW(tempPath, exePath, MOVEFILE_REPLACE_EXISTING))
     {
+        failure->stage = DOWNLOAD_STAGE_RENAME;
+        failure->winError = GetLastError();
         DeleteFileW(tempPath);
         return FALSE;
     }
     if (!CopyWideString(installerPath, pathCapacity, exePath))
     {
+        failure->stage = DOWNLOAD_STAGE_TEMP_PATH;
+        failure->winError = ERROR_INSUFFICIENT_BUFFER;
         DeleteFileW(exePath);
         return FALSE;
     }
@@ -554,7 +643,8 @@ static DWORD WINAPI UpdateWorker(void *parameter)
     else
     {
         wchar_t tempPath[MAX_PATH];
-        if (DownloadInstaller(task->downloadUrl, tempPath, sizeof(tempPath) / sizeof(tempPath[0])))
+        if (DownloadInstaller(task->downloadUrl, tempPath, sizeof(tempPath) / sizeof(tempPath[0]),
+                              &result->downloadFailure))
         {
             SHELLEXECUTEINFOW execute;
             memset(&execute, 0, sizeof(execute));
@@ -624,6 +714,7 @@ static BOOL StartWorker(HWND owner, BOOL automatic, BOOL downloading, const wcha
 static void ShowUpdateMessage(HWND owner, const UpdateResult *result)
 {
     const wchar_t *text = NULL;
+    wchar_t detail[512];
     UINT type = MB_OK | MB_ICONINFORMATION;
     switch (result->status)
     {
@@ -642,9 +733,45 @@ static void ShowUpdateMessage(HWND owner, const UpdateResult *result)
         type = MB_OK | MB_ICONWARNING;
         break;
     case UPDATE_DOWNLOAD_ERROR:
-        text = L"アップデートをダウンロードできませんでした。後でもう一度お試しください。";
+    {
+        const wchar_t *stage = L"不明";
+        switch (result->downloadFailure.stage)
+        {
+        case DOWNLOAD_STAGE_URL:
+            stage = L"URL の確認";
+            break;
+        case DOWNLOAD_STAGE_REQUEST:
+            stage = L"ネットワーク通信";
+            break;
+        case DOWNLOAD_STAGE_HTTP:
+            stage = L"HTTP 応答";
+            break;
+        case DOWNLOAD_STAGE_VERIFY:
+            stage = L"ダウンロードデータの検証";
+            break;
+        case DOWNLOAD_STAGE_TEMP_PATH:
+            stage = L"一時フォルダーの準備";
+            break;
+        case DOWNLOAD_STAGE_TEMP_FILE:
+            stage = L"一時ファイルの作成";
+            break;
+        case DOWNLOAD_STAGE_WRITE:
+            stage = L"一時ファイルへの書き込み";
+            break;
+        case DOWNLOAD_STAGE_RENAME:
+            stage = L"実行ファイル名への変更";
+            break;
+        default:
+            break;
+        }
+        Locale_Snwprintf(detail, sizeof(detail) / sizeof(detail[0]),
+                         L"アップデートのダウンロードに失敗しました。\n処理段階: %s\nHTTP ステータス: %lu\nWindows エラー: %lu\nこの情報をサポートにお知らせください。",
+                         Locale_Translate(stage), (unsigned long)result->downloadFailure.httpStatus,
+                         (unsigned long)result->downloadFailure.winError);
+        text = detail;
         type = MB_OK | MB_ICONWARNING;
         break;
+    }
     case UPDATE_LAUNCH_ERROR:
         text = L"ダウンロードしたインストーラーを起動できませんでした。";
         type = MB_OK | MB_ICONWARNING;
@@ -729,7 +856,8 @@ BOOL Updater_HandleMessage(HWND owner, UINT message, WPARAM wParam, LPARAM param
     else
     {
         InterlockedExchange(&g_updateBusy, 0);
-        if (!result->automatic)
+        if (!result->automatic || result->status == UPDATE_DOWNLOAD_ERROR ||
+            result->status == UPDATE_LAUNCH_ERROR)
             ShowUpdateMessage(IsWindowVisible(owner) ? owner : NULL, result);
     }
 

@@ -19,6 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "localization.h"
+#include "widget_fps.h"
 
 /* launcher.c (同じexeにリンクされるランチャー) */
 void Launcher_Init(HINSTANCE hInst);
@@ -2305,7 +2306,10 @@ static void EnsureTimer(void)
 {
     if (!g_animOn)
     {
-        SetTimer(g_hwnd, TIMER_ANIM, 16, NULL);
+        UINT interval = (UINT)(1000 / Settings_GetWidgetFps(WIDGET_FPS_DOCK));
+        if (interval < 16)
+            interval = 16;
+        SetTimer(g_hwnd, TIMER_ANIM, interval, NULL);
         g_animOn = TRUE;
     }
 }
@@ -3213,6 +3217,7 @@ void Dock_SetEnabled(BOOL on)
             if (g_autohide)
                 EnsureTimer();
         }
+
         else
         {
             KillTimer(g_hwnd, TIMER_POLL);
@@ -3220,6 +3225,16 @@ void Dock_SetEnabled(BOOL on)
         }
     }
     gDock = keep ? keep : g_docks[0];
+}
+
+void Dock_SetAnimationFps(int fps)
+{
+    UINT interval = (UINT)(1000 / (fps < 5 ? 5 : (fps > 120 ? 120 : fps)));
+    if (interval < 16)
+        interval = 16;
+    for (int i = 0; i < g_nDocks; i++)
+        if (g_docks[i] && g_docks[i]->hwnd && g_docks[i]->animOn)
+            SetTimer(g_docks[i]->hwnd, TIMER_ANIM, interval, NULL);
 }
 
 /* ------------------------------------------------------------------ */

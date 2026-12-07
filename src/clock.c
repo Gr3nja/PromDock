@@ -14,6 +14,7 @@
 #include <string.h>
 #include "localization.h"
 #include "widget_zorder.h"
+#include "widget_fps.h"
 
 #ifdef _MSC_VER
 #pragma comment(lib, "user32.lib")
@@ -1526,6 +1527,15 @@ static int TimeKey(void)
     return st.wDay * 100000 + st.wHour * 3600 + st.wMinute * 60 + (ShowsSeconds() ? st.wSecond : 0);
 }
 
+void Clock_SetAnimationFps(int fps)
+{
+    UINT interval = (UINT)(1000 / (fps < 5 ? 5 : (fps > 120 ? 120 : fps)));
+    if (interval < 200)
+        interval = 200;
+    if (g_hwnd)
+        SetTimer(g_hwnd, TIMER_TICK, interval, NULL);
+}
+
 /* ------------------------------------------------------------------ */
 /* 最奥への配置: デスクトップ本体 (Progman / WorkerW) の直上                 */
 /* (検索バー・画像と同じ方式。それらのウィンドウは重なり順の判定で飛ばす)       */
@@ -1685,7 +1695,7 @@ static void ClockCreate(void)
     ZPlace();
     ShowWindow(g_hwnd, SW_SHOWNOACTIVATE);
     ZPlace();
-    SetTimer(g_hwnd, TIMER_TICK, 200, NULL);
+    Clock_SetAnimationFps(Settings_GetWidgetFps(WIDGET_FPS_CLOCK));
     SetTimer(g_hwnd, TIMER_Z, 1000, NULL);
 }
 

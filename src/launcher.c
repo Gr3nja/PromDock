@@ -20,6 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "localization.h"
+#include "widget_fps.h"
 #include <wctype.h>
 
 void Launcher_SetEnabled(BOOL on);
@@ -1195,9 +1196,21 @@ static void EnsureTimer(void)
 {
     if (!g_animOn)
     {
-        SetTimer(g_hwnd, TIMER_ANIM, 16, NULL);
+        UINT interval = (UINT)(1000 / Settings_GetWidgetFps(WIDGET_FPS_LAUNCHER));
+        if (interval < 16)
+            interval = 16;
+        SetTimer(g_hwnd, TIMER_ANIM, interval, NULL);
         g_animOn = TRUE;
     }
+}
+
+void Launcher_SetAnimationFps(int fps)
+{
+    UINT interval = (UINT)(1000 / (fps < 5 ? 5 : (fps > 120 ? 120 : fps)));
+    if (interval < 16)
+        interval = 16;
+    if (g_hwnd && g_animOn)
+        SetTimer(g_hwnd, TIMER_ANIM, interval, NULL);
 }
 
 /* ------------------------------------------------------------------ */

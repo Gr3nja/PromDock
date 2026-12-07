@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "localization.h"
+#include "widget_fps.h"
 #include "updater.h"
 #include "version.h"
 #include "widget_zorder.h"
@@ -420,6 +421,12 @@ void Settings_RefreshStock(void);
 void Settings_RefreshNews(void);
 void Settings_RefreshCalendar(void);
 static void Notice(const wchar_t *s, BOOL warn);
+void Dock_SetAnimationFps(int fps);
+void Launcher_SetAnimationFps(int fps);
+void PhotoFrame_SetAnimationFps(int fps);
+void Clock_SetAnimationFps(int fps);
+void Memo_SetAnimationFps(int fps);
+void Viewfolder_SetAnimationFps(int fps);
 
 #define WM_TRAY (WM_APP + 10)
 #define WM_SHOWSETTINGS (WM_APP + 11)
@@ -487,6 +494,20 @@ enum
     W_SL_NWOPA,    
     W_SL_CALSIZE,  
     W_SL_CALOPA,   
+    W_SL_FPS_DOCK,
+    W_SL_FPS_LAUNCHER,
+    W_SL_FPS_SEARCH,
+    W_SL_FPS_PHOTO,
+    W_SL_FPS_CLOCK,
+    W_SL_FPS_WEATHER,
+    W_SL_FPS_WALLPAPER,
+    W_SL_FPS_SYSMON,
+    W_SL_FPS_MEMO,
+    W_SL_FPS_VIEW,
+    W_SL_FPS_CURRENCY,
+    W_SL_FPS_NEWS,
+    W_SL_FPS_CALENDAR,
+    W_SL_FPS_STOCK,
     W_SL_STSIZE,   
     W_SL_STOPA,    
     W_SL_CCSIZE,   
@@ -532,7 +553,6 @@ enum
     W_DD_WALLKIND,     
     W_BTN_WALLFILE,    
     W_BTN_WALLVIDEO,   
-    W_SEG_WALLFPS,     
     W_SEG_WALLSPD,     
     W_TG_SMON,         
     W_DD_SMVAR,        
@@ -632,6 +652,32 @@ static int WidgetZOrderControlId(int group, int index)
     return W_SEG_INSTANCE_ZORDER_BASE + group * W_SEG_INSTANCE_ZORDER_COUNT + index;
 }
 
+static void Section(const wchar_t *title);
+static void CardBegin(int height);
+static void CardEnd(void);
+static void RowText(int row, int rowHeight, const wchar_t *title, const wchar_t *description, int reserve, BOOL enabled);
+static int RowTop(int row, int rowHeight);
+static int RightX(int width);
+static void Slider(int id, int x, int y, int width, int value, const wchar_t *label, BOOL enabled);
+
+static const int kWidgetFpsSliderIds[WIDGET_FPS_COUNT] = {
+    W_SL_FPS_DOCK, W_SL_FPS_LAUNCHER, W_SL_FPS_SEARCH, W_SL_FPS_PHOTO, W_SL_FPS_CLOCK,
+    W_SL_FPS_WEATHER, W_SL_FPS_WALLPAPER, W_SL_FPS_SYSMON, W_SL_FPS_MEMO, W_SL_FPS_VIEW,
+    W_SL_FPS_CURRENCY, W_SL_FPS_NEWS, W_SL_FPS_CALENDAR, W_SL_FPS_STOCK};
+
+static void WidgetFpsControl(WidgetFpsType type, BOOL enabled)
+{
+    wchar_t value[24];
+    _snwprintf(value, 24, L"%d FPS", Settings_GetWidgetFps(type));
+    value[23] = 0;
+    Section(L"描画性能");
+    CardBegin(RH);
+    RowText(0, RH, L"最大フレームレート", L"同じ種類の全ウィジェットに適用。データ取得間隔は変わりません", 290, enabled);
+    Slider(kWidgetFpsSliderIds[type], RightX(280), RowTop(0, RH) + (RH - 32) / 2, 280,
+           Settings_GetWidgetFps(type), value, enabled);
+    CardEnd();
+}
+
 enum
 {
     PAGE_GENERAL = 0,
@@ -701,6 +747,68 @@ static int g_commonTheme = -1;
 static BOOL g_autoStart;
 static float g_dpi = 1.0f;
 static wchar_t g_ini[MAX_PATH];
+static const wchar_t *const kWidgetFpsKeys[WIDGET_FPS_COUNT] = {
+    L"dock", L"launcher", L"search", L"photo", L"clock", L"weather", L"wallpaper",
+    L"sysmon", L"memo", L"view", L"currency", L"news", L"calendar", L"stock"};
+static const int kWidgetFpsDefaults[WIDGET_FPS_COUNT] = {
+    60, 60, 60, 60, 5, 60, 30, 60, 30, 60, 60, 60, 60, 60};
+
+static int NormalizeWidgetFps(int fps)
+{
+    if (fps < 5)
+        fps = 5;
+    if (fps > 120)
+        fps = 120;
+    return 5 + ((fps - 5 + 2) / 5) * 5;
+}
+
+int Settings_GetWidgetFps(WidgetFpsType type)
+{
+    if (type < 0 || type >= WIDGET_FPS_COUNT)
+        return 60;
+    if (type == WIDGET_FPS_WALLPAPER &&
+        GetPrivateProfileIntW(L"WidgetFPS", kWidgetFpsKeys[type], 0, g_ini) == 0)
+        return NormalizeWidgetFps(Wallpaper_GetFps());
+    return NormalizeWidgetFps((int)GetPrivateProfileIntW(
+        L"WidgetFPS", kWidgetFpsKeys[type], kWidgetFpsDefaults[type], g_ini));
+}
+
+static void Settings_SetWidgetFps(WidgetFpsType type, int fps)
+{
+    static const wchar_t *const values[] = {
+        L"5", L"10", L"15", L"20", L"25", L"30", L"35", L"40", L"45", L"50", L"55", L"60",
+        L"65", L"70", L"75", L"80", L"85", L"90", L"95", L"100", L"105", L"110", L"115", L"120"};
+    if (type < 0 || type >= WIDGET_FPS_COUNT)
+        return;
+    fps = NormalizeWidgetFps(fps);
+    WritePrivateProfileStringW(L"WidgetFPS", kWidgetFpsKeys[type], values[(fps - 5) / 5], g_ini);
+    switch (type)
+    {
+    case WIDGET_FPS_DOCK:
+        Dock_SetAnimationFps(fps);
+        break;
+    case WIDGET_FPS_LAUNCHER:
+        Launcher_SetAnimationFps(fps);
+        break;
+    case WIDGET_FPS_PHOTO:
+        PhotoFrame_SetAnimationFps(fps);
+        break;
+    case WIDGET_FPS_CLOCK:
+        Clock_SetAnimationFps(fps);
+        break;
+    case WIDGET_FPS_WALLPAPER:
+        Wallpaper_SetFps(fps);
+        break;
+    case WIDGET_FPS_MEMO:
+        Memo_SetAnimationFps(fps);
+        break;
+    case WIDGET_FPS_VIEW:
+        Viewfolder_SetAnimationFps(fps);
+        break;
+    default:
+        break;
+    }
+}
 
 static const Pal *g_pal = &PAL_LIGHT;
 static BOOL g_dark;
@@ -1526,6 +1634,22 @@ static void SliderRange(int id, int *mn, int *mx, int *step)
     case W_SL_CALOPA:
         *mn = 30, *mx = 100, *step = 5;
         break;
+    case W_SL_FPS_DOCK:
+    case W_SL_FPS_LAUNCHER:
+    case W_SL_FPS_SEARCH:
+    case W_SL_FPS_PHOTO:
+    case W_SL_FPS_CLOCK:
+    case W_SL_FPS_WEATHER:
+    case W_SL_FPS_WALLPAPER:
+    case W_SL_FPS_SYSMON:
+    case W_SL_FPS_MEMO:
+    case W_SL_FPS_VIEW:
+    case W_SL_FPS_CURRENCY:
+    case W_SL_FPS_NEWS:
+    case W_SL_FPS_CALENDAR:
+    case W_SL_FPS_STOCK:
+        *mn = 5, *mx = 120, *step = 5;
+        break;
     default: 
         *mn = 30, *mx = 100, *step = 5;
         break;
@@ -2044,6 +2168,7 @@ static void PageDock(void)
         Slider(W_SL_OPACITY, RightX(280), RowTop(4, RH) + (RH - 32) / 2, 280, v, lb, on);
     }
     CardEnd();
+    WidgetFpsControl(WIDGET_FPS_DOCK, on);
     Hint(L"アプリの追加はファイルやフォルダをドックへドラッグ&ドロップ、削除はドックの外へドラッグするか右クリックから行います。");
 }
 
@@ -2107,6 +2232,7 @@ static void PageLauncher(void)
         Stepper(W_STP_ROWS, RightX(148), RowTop(1, RH) + (RH - 34) / 2, t, on, rows > 0, rows < 20);
     }
     CardEnd();
+    WidgetFpsControl(WIDGET_FPS_LAUNCHER, on);
     Hint(L"アプリの追加・削除・並べ替えは、ランチャーを開いて右クリックメニューから行います。");
 }
 
@@ -2176,6 +2302,7 @@ static void PageSearch(void)
                mv ? 1 : 0, n > 0);
     }
     CardEnd();
+    WidgetFpsControl(WIDGET_FPS_SEARCH, n > 0);
 }
 
 
@@ -2250,6 +2377,7 @@ static void PagePhoto(void)
         Toggle(W_TG_PFMOVE, RightX(44), RowTop(0, RH) + (RH - 24) / 2, mv, TRUE);
     }
     CardEnd();
+    WidgetFpsControl(WIDGET_FPS_PHOTO, TRUE);
     Hint(L"デスクトップの画像を右クリックすると、大きさの変更や削除もできます。重なり順は画像ごとに設定できます (初期設定は最奥です)。");
 }
 
@@ -2323,6 +2451,7 @@ static void PageClock(void)
         WidgetZOrderRow(2, Clock_GetZOrder());
     }
     CardEnd();
+    WidgetFpsControl(WIDGET_FPS_CLOCK, on);
     Hint(L"デスクトップの時計を右クリックしても、デザインの変更や非表示ができます。");
 }
 
@@ -2414,6 +2543,7 @@ static void PageSysMon(void)
         WidgetZOrderRow(2, SysMon_GetZOrder());
     }
     CardEnd();
+    WidgetFpsControl(WIDGET_FPS_SYSMON, on);
     Hint(L"最後の1項目は消せません。デスクトップのモニタを右クリックしても、設定を変えられます。");
 }
 
@@ -2495,6 +2625,7 @@ static void PageMemo(void)
         WidgetZOrderRow(2, Memo_GetZOrder());
     }
     CardEnd();
+    WidgetFpsControl(WIDGET_FPS_MEMO, on);
     Hint(L"デスクトップのメモをダブルクリックすると書き込めます (外をクリックするか Esc で終わります)。メモを右クリックしても、色や大きさを変えられます。");
 }
 
@@ -2567,6 +2698,7 @@ static void PageViewfolder(void)
         Slider(W_SL_VFOPA, RightX(290), RowTop(1, RH) + (RH - 32) / 2, 290, Viewfolder_GetOpacity(), lb, on);
     }
     CardEnd();
+    WidgetFpsControl(WIDGET_FPS_VIEW, on);
     Hint(L"ビューはタイトルバーのドラッグで移動、右下の角で大きさを変えられます。ダブルクリックで巻き上げ、右クリックで名前の変更やビューごとのデザイン変更ができます。削除してもファイル自体は消えません。");
 }
 
@@ -2673,6 +2805,7 @@ static void PageWeather(void)
         WidgetZOrderRow(2, Weather_GetZOrder());
     }
     CardEnd();
+    WidgetFpsControl(WIDGET_FPS_WEATHER, on);
     Hint(L"天気は Open-Meteo (open-meteo.com) からインターネット経由で取得し、30分ごとに更新します。デスクトップの天気を右クリックしても、デザイン・場所・単位を変えられます。");
 }
 
@@ -2840,6 +2973,7 @@ static void PageCurrency(void)
         WidgetZOrderRow(2, Currency_GetZOrder(sel));
     }
     CardEnd();
+    WidgetFpsControl(WIDGET_FPS_CURRENCY, on);
     Hint(L"レートは CoinGecko (coingecko.com) から、5年・全期間のチャートは CryptoCompare から、インターネット経由で取得します (価格は5分ごとに更新。1か月以上のチャートは古くなったときだけ取り直します) (無料枠の制限があるため、手動更新は15秒に1回まで)。表示は情報提供のみで、投資の助言ではありません。デスクトップのレートを右クリックしても設定を変えられます。");
 }
 
@@ -3001,6 +3135,7 @@ static void PageStock(void)
         WidgetZOrderRow(2, Stock_GetZOrder(sel));
     }
     CardEnd();
+    WidgetFpsControl(WIDGET_FPS_STOCK, on);
     Hint(L"株価は Yahoo Finance からインターネット経由で取得し、5分ごとに更新します (手動更新は15秒に1回まで)。公式の API ではないため取得できなくなることがあり、遅れのある値の場合もあります。価格は各銘柄の取引通貨で表示します。情報提供のみで、投資の助言ではありません。");
 }
 
@@ -3046,10 +3181,12 @@ static void PageWallpaper(void)
     Section(L"動き");
     CardBegin(RH * 2);
     {
-        static const wchar_t *const fp[] = {L"15", L"30", L"60"};
         static const wchar_t *const sp[] = {L"ゆっくり", L"ふつう", L"はやい"};
-        RowText(0, RH, L"フレームレート (fps)", L"大きいほどなめらかですが、CPU を多く使います", 230, on);
-        Segmented(W_SEG_WALLFPS, RightX(210), RowTop(0, RH) + (RH - 34) / 2, 210, fp, 3, Wallpaper_GetFps(), on);
+        wchar_t fps[24];
+        _snwprintf(fps, 24, L"%d FPS", Wallpaper_GetFps());
+        fps[23] = 0;
+        RowText(0, RH, L"フレームレート (fps)", L"5〜120 FPS。高いほどなめらかですが、CPU を多く使います", 290, on);
+        Slider(W_SL_FPS_WALLPAPER, RightX(280), RowTop(0, RH) + (RH - 32) / 2, 280, Wallpaper_GetFps(), fps, on);
         RowText(1, RH, L"速さ", L"内蔵アニメの動く速さ (GIF・動画は元の速さのまま)", 230, on);
         Segmented(W_SEG_WALLSPD, RightX(210), RowTop(1, RH) + (RH - 34) / 2, 210, sp, 3, Wallpaper_GetSpeed(), on);
     }
@@ -3146,6 +3283,7 @@ static void PageNews(void)
         WidgetZOrderRow(2, News_GetZOrder());
     }
     CardEnd();
+    WidgetFpsControl(WIDGET_FPS_NEWS, on);
     Hint(L"ニュースは各配信元の RSS からインターネット経由で取得し、15分ごとに更新します。好きな RSS を足すには、exe と同じフォルダの news.ini の custom_url に https の URL を書いて、アプリを再起動してください (一覧の最後に出ます)。");
 }
 
@@ -3232,6 +3370,7 @@ static void PageCalendar(void)
         WidgetZOrderRow(2, Calendar_GetZOrder());
     }
     CardEnd();
+    WidgetFpsControl(WIDGET_FPS_CALENDAR, on);
     Hint(L"日付をダブルクリック (または右クリック →「メモ・色を編集」) すると、その日に色とメモを付けられます。メモのある日には小さな点が付き、マウスを重ねるとメモが表示されます。色・メモは exe と同じフォルダの calendar_notes.txt、そのほかの設定は calendar.ini に保存されます。祝日は内蔵の計算で表示するので、インターネット接続は不要です。");
 }
 
@@ -4014,6 +4153,22 @@ static void SetSlider(int id, int value, BOOL commit)
     case W_SL_CALOPA:
         Calendar_SetOpacity(value);
         break;
+    case W_SL_FPS_DOCK:
+    case W_SL_FPS_LAUNCHER:
+    case W_SL_FPS_SEARCH:
+    case W_SL_FPS_PHOTO:
+    case W_SL_FPS_CLOCK:
+    case W_SL_FPS_WEATHER:
+    case W_SL_FPS_WALLPAPER:
+    case W_SL_FPS_SYSMON:
+    case W_SL_FPS_MEMO:
+    case W_SL_FPS_VIEW:
+    case W_SL_FPS_CURRENCY:
+    case W_SL_FPS_NEWS:
+    case W_SL_FPS_CALENDAR:
+    case W_SL_FPS_STOCK:
+        Settings_SetWidgetFps((WidgetFpsType)(id - W_SL_FPS_DOCK), value);
+        break;
     }
     if (commit && id <= W_SL_OPACITY) 
         Dock_SaveSettings();
@@ -4066,6 +4221,21 @@ static int SliderGet(int id)
         return Calendar_GetSize();
     case W_SL_CALOPA:
         return Calendar_GetOpacity();
+    case W_SL_FPS_DOCK:
+    case W_SL_FPS_LAUNCHER:
+    case W_SL_FPS_SEARCH:
+    case W_SL_FPS_PHOTO:
+    case W_SL_FPS_CLOCK:
+    case W_SL_FPS_WEATHER:
+    case W_SL_FPS_WALLPAPER:
+    case W_SL_FPS_SYSMON:
+    case W_SL_FPS_MEMO:
+    case W_SL_FPS_VIEW:
+    case W_SL_FPS_CURRENCY:
+    case W_SL_FPS_NEWS:
+    case W_SL_FPS_CALENDAR:
+    case W_SL_FPS_STOCK:
+        return Settings_GetWidgetFps((WidgetFpsType)(id - W_SL_FPS_DOCK));
     default:
         return Dock_GetOpacity();
     }
@@ -4688,10 +4858,6 @@ static void Activate(HWND hwnd, const Hit *h)
         break;
     case W_TG_WALL:
         Wallpaper_SetEnabled(!Wallpaper_Enabled());
-        Redraw();
-        break;
-    case W_SEG_WALLFPS:
-        Wallpaper_SetFps(h->arg);
         Redraw();
         break;
     case W_SEG_WALLSPD:

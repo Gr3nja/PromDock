@@ -15,6 +15,7 @@
 #include <string.h>
 #include "localization.h"
 #include "widget_zorder.h"
+#include "widget_fps.h"
 
 #ifdef _MSC_VER
 #pragma comment(lib, "user32.lib")
@@ -1352,7 +1353,10 @@ static LRESULT CALLBACK MemoProc(HWND h, UINT m, WPARAM w, LPARAM l)
             g_pendingH = nh;
             if (!g_resizePending)
             {
-                if (SetTimer(h, TIMER_RESIZE, 33, NULL))
+                UINT interval = (UINT)(1000 / Settings_GetWidgetFps(WIDGET_FPS_MEMO));
+                if (interval < 33)
+                    interval = 33;
+                if (SetTimer(h, TIMER_RESIZE, interval, NULL))
                     g_resizePending = TRUE;
                 else
                     ApplyPendingSize();
@@ -1594,6 +1598,15 @@ int Memo_Length(void)
 {
     EnsureLoaded();
     return g_len;
+}
+
+void Memo_SetAnimationFps(int fps)
+{
+    UINT interval = (UINT)(1000 / (fps < 5 ? 5 : (fps > 120 ? 120 : fps)));
+    if (interval < 33)
+        interval = 33;
+    if (g_hwnd && g_sizing && g_resizePending)
+        SetTimer(g_hwnd, TIMER_RESIZE, interval, NULL);
 }
 
 void Memo_Init(HINSTANCE hInst)

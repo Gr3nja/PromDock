@@ -16,6 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "localization.h"
+#include "widget_fps.h"
 #include "widget_zorder.h"
 
 #ifdef _MSC_VER
@@ -512,7 +513,29 @@ static void FrameRender(Frame *f)
 static void FrameSchedule(Frame *f)
 {
     if (f->hwnd && f->nframes > 1 && f->delay)
-        SetTimer(f->hwnd, TIMER_ANIM, (UINT)ClampI(f->delay[f->cur < f->nframes ? f->cur : 0], 20, 60000), NULL);
+    {
+        int delay = ClampI(f->delay[f->cur < f->nframes ? f->cur : 0], 20, 60000);
+        int minimumDelay = 1000 / Settings_GetWidgetFps(WIDGET_FPS_PHOTO);
+        if (delay < minimumDelay)
+            delay = minimumDelay;
+        SetTimer(f->hwnd, TIMER_ANIM, (UINT)delay, NULL);
+    }
+}
+
+void PhotoFrame_SetAnimationFps(int fps)
+{
+    int minimumDelay = 1000 / (fps < 5 ? 5 : (fps > 120 ? 120 : fps));
+    for (int i = 0; i < g_nframes; i++)
+        if (g_frames[i] && g_frames[i]->nframes > 1 && g_frames[i]->delay && g_frames[i]->hwnd)
+        {
+            int delay = ClampI(g_frames[i]->delay[g_frames[i]->cur < g_frames[i]->nframes
+                                                        ? g_frames[i]->cur
+                                                        : 0],
+                               20, 60000);
+            if (delay < minimumDelay)
+                delay = minimumDelay;
+            SetTimer(g_frames[i]->hwnd, TIMER_ANIM, (UINT)delay, NULL);
+        }
 }
 
 /* ------------------------------------------------------------------ */

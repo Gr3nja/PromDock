@@ -35,6 +35,12 @@ int main(void)
         wcscmp(Locale_Translate(L"デスクトップの画像を右クリックすると、大きさの変更や削除もできます。重なり順は画像ごとに設定できます (初期設定は最奥です)。"),
                L"Right-click a desktop image to resize or remove it. Set the stacking order for each image individually (behind windows by default).") != 0 ||
         wcscmp(Locale_Translate(L"共通テーマ"), L"Shared widget theme") != 0 ||
+        wcscmp(Locale_Translate(L"描画性能"), L"Rendering performance") != 0 ||
+        wcscmp(Locale_Translate(L"最大フレームレート"), L"Maximum frame rate") != 0 ||
+        wcscmp(Locale_Translate(L"同じ種類の全ウィジェットに適用。データ取得間隔は変わりません"),
+               L"Applies to all widgets of this type. Data refresh intervals are unchanged.") != 0 ||
+        wcscmp(Locale_Translate(L"5〜120 FPS。高いほどなめらかですが、CPU を多く使います"),
+               L"5-120 FPS. Higher values look smoother but use more CPU.") != 0 ||
         wcscmp(Locale_Translate(L"ウィジェットの重なり順"), L"Widget stacking order") != 0 ||
         wcscmp(Locale_Translate(L"このウィジェットの表示位置を設定します。"),
                L"Choose this widget's stacking position.") != 0 ||
@@ -49,8 +55,8 @@ int main(void)
 
     if (Locale_Snwprintf(updatePrompt, sizeof(updatePrompt) / sizeof(updatePrompt[0]),
                          L"新しいバージョン %s が公開されています (現在: %s)。アップデートしますか？",
-                         L"1.3.20", L"1.3.19") <= 0 ||
-        wcscmp(updatePrompt, L"Version 1.3.20 is available (current: 1.3.19). Would you like to update?") != 0)
+                         L"1.3.22", L"1.3.21") <= 0 ||
+        wcscmp(updatePrompt, L"Version 1.3.22 is available (current: 1.3.21). Would you like to update?") != 0)
         return 5;
 
     if (Locale_Snwprintf(downloadError, sizeof(downloadError) / sizeof(downloadError[0]),

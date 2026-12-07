@@ -94,7 +94,7 @@ static const wchar_t *const kKindName[WK_COUNT] = {L"オーロラ", L"星空", L
                                                    L"バブル", L"画像・GIF", L"動画 (mp4)"};
 /* 内部バッファの横幅の上限 (これを画面いっぱいに引き伸ばす = 軽い)。画像は高画質のため大きめ */
 static const int kBufCap[WK_COUNT] = {640, 1280, 1280, 640, 1280, 1920, 640};
-static const int kFpsVal[3] = {15, 30, 60};
+static const int kLegacyFpsVal[3] = {15, 30, 60};
 static const float kSpeedMul[3] = {0.5f, 1.0f, 2.0f};
 
 #define TM_FRAME 1
@@ -103,7 +103,7 @@ static const float kSpeedMul[3] = {0.5f, 1.0f, 2.0f};
 static HINSTANCE g_hInst;
 static wchar_t g_ini[MAX_PATH];
 static BOOL g_on, g_inited;
-static int g_kind = WK_AURORA, g_fps = 1, g_speed = 1;
+static int g_kind = WK_AURORA, g_fps = 30, g_speed = 1;
 static wchar_t g_file[MAX_PATH];  /* 画像・GIF */
 static wchar_t g_vfile[MAX_PATH]; /* 動画 */
 
@@ -163,7 +163,8 @@ static void LoadIni(void)
         g_on = GetPrivateProfileIntW(L"Wallpaper", L"enabled", 0, g_ini) != 0;
     }
     g_kind = Clampi((int)GetPrivateProfileIntW(L"Wallpaper", L"kind", 0, g_ini), 0, WK_COUNT - 1);
-    g_fps = Clampi((int)GetPrivateProfileIntW(L"Wallpaper", L"fps", 1, g_ini), 0, 2);
+    int savedFps = (int)GetPrivateProfileIntW(L"Wallpaper", L"fps", 30, g_ini);
+    g_fps = savedFps >= 0 && savedFps <= 2 ? kLegacyFpsVal[savedFps] : Clampi(savedFps, 5, 120);
     g_speed = Clampi((int)GetPrivateProfileIntW(L"Wallpaper", L"speed", 1, g_ini), 0, 2);
     GetPrivateProfileStringW(L"Wallpaper", L"file", L"", g_file, MAX_PATH, g_ini);
     GetPrivateProfileStringW(L"Wallpaper", L"video", L"", g_vfile, MAX_PATH, g_ini);
@@ -1055,7 +1056,7 @@ static void Start(void)
     g_last = GetTickCount64();
     g_lastChk = 0;
     g_pause = FALSE;
-    SetTimer(g_host, TM_FRAME, (UINT)(1000 / kFpsVal[g_fps]), NULL);
+    SetTimer(g_host, TM_FRAME, (UINT)(1000 / g_fps), NULL);
     SetTimer(g_host, TM_WATCH, 2000, NULL);
 }
 
@@ -1188,9 +1189,9 @@ int Wallpaper_GetFps(void)
 void Wallpaper_SetFps(int i)
 {
     EnsureInit(NULL);
-    g_fps = Clampi(i, 0, 2);
+    g_fps = Clampi(i, 5, 120);
     if (g_on && g_host)
-        SetTimer(g_host, TM_FRAME, (UINT)(1000 / kFpsVal[g_fps]), NULL);
+        SetTimer(g_host, TM_FRAME, (UINT)(1000 / g_fps), NULL);
     SaveIni();
 }
 

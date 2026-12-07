@@ -1196,9 +1196,7 @@ static void EnsureTimer(void)
 {
     if (!g_animOn)
     {
-        UINT interval = (UINT)(1000 / Settings_GetWidgetFps(WIDGET_FPS_LAUNCHER));
-        if (interval < 16)
-            interval = 16;
+        UINT interval = (UINT)Settings_GetWidgetFpsInterval(WIDGET_FPS_LAUNCHER, 16);
         SetTimer(g_hwnd, TIMER_ANIM, interval, NULL);
         g_animOn = TRUE;
     }
@@ -1206,9 +1204,8 @@ static void EnsureTimer(void)
 
 void Launcher_SetAnimationFps(int fps)
 {
-    UINT interval = (UINT)(1000 / (fps < 5 ? 5 : (fps > 120 ? 120 : fps)));
-    if (interval < 16)
-        interval = 16;
+    (void)fps;
+    UINT interval = (UINT)Settings_GetWidgetFpsInterval(WIDGET_FPS_LAUNCHER, 16);
     if (g_hwnd && g_animOn)
         SetTimer(g_hwnd, TIMER_ANIM, interval, NULL);
 }

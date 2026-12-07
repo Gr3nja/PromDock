@@ -142,6 +142,7 @@ typedef struct Frame
     void *img;
     UINT nframes, cur;
     int *delay; /* コマごとの待ち時間 (ms) */
+    ULONGLONG nextFrameAt;
 
     HWND hwnd;
     HDC dc;
@@ -510,31 +511,40 @@ static void FrameRender(Frame *f)
     UpdateLayeredWindow(f->hwnd, NULL, NULL, &sz, f->dc, &src, 0, &bf, ULW_ALPHA);
 }
 
+static int FrameDelay(const Frame *f)
+{
+    UINT frame = f->cur < f->nframes ? f->cur : 0;
+    return ClampI(f->delay[frame], 20, 60000);
+}
+
 static void FrameSchedule(Frame *f)
 {
     if (f->hwnd && f->nframes > 1 && f->delay)
     {
-        int delay = ClampI(f->delay[f->cur < f->nframes ? f->cur : 0], 20, 60000);
-        int minimumDelay = 1000 / Settings_GetWidgetFps(WIDGET_FPS_PHOTO);
-        if (delay < minimumDelay)
-            delay = minimumDelay;
-        SetTimer(f->hwnd, TIMER_ANIM, (UINT)delay, NULL);
+        if (Settings_GetWidgetFpsMode(WIDGET_FPS_PHOTO))
+        {
+            if (!f->nextFrameAt)
+                f->nextFrameAt = GetTickCount64() + (ULONGLONG)FrameDelay(f);
+            SetTimer(f->hwnd, TIMER_ANIM,
+                     (UINT)Settings_GetWidgetFpsInterval(WIDGET_FPS_PHOTO, 0), NULL);
+        }
+        else
+        {
+            f->nextFrameAt = 0;
+            SetTimer(f->hwnd, TIMER_ANIM,
+                     (UINT)Settings_GetWidgetFpsInterval(WIDGET_FPS_PHOTO, FrameDelay(f)), NULL);
+        }
     }
 }
 
 void PhotoFrame_SetAnimationFps(int fps)
 {
-    int minimumDelay = 1000 / (fps < 5 ? 5 : (fps > 120 ? 120 : fps));
+    (void)fps;
     for (int i = 0; i < g_nframes; i++)
         if (g_frames[i] && g_frames[i]->nframes > 1 && g_frames[i]->delay && g_frames[i]->hwnd)
         {
-            int delay = ClampI(g_frames[i]->delay[g_frames[i]->cur < g_frames[i]->nframes
-                                                        ? g_frames[i]->cur
-                                                        : 0],
-                               20, 60000);
-            if (delay < minimumDelay)
-                delay = minimumDelay;
-            SetTimer(g_frames[i]->hwnd, TIMER_ANIM, (UINT)delay, NULL);
+            g_frames[i]->nextFrameAt = 0;
+            FrameSchedule(g_frames[i]);
         }
 }
 
@@ -703,9 +713,23 @@ static LRESULT CALLBACK FrameProc(HWND h, UINT m, WPARAM w, LPARAM l)
     case WM_TIMER:
         if (w == TIMER_ANIM)
         {
-            KillTimer(h, TIMER_ANIM);
-            if (f->nframes > 0)
-                f->cur = (f->cur + 1) % f->nframes;
+            if (Settings_GetWidgetFpsMode(WIDGET_FPS_PHOTO))
+            {
+                ULONGLONG now = GetTickCount64();
+                if (!f->nextFrameAt)
+                    f->nextFrameAt = now + (ULONGLONG)FrameDelay(f);
+                if (now >= f->nextFrameAt)
+                {
+                    f->cur = (f->cur + 1) % f->nframes;
+                    f->nextFrameAt += (ULONGLONG)FrameDelay(f);
+                }
+            }
+            else
+            {
+                KillTimer(h, TIMER_ANIM);
+                if (f->nframes > 0)
+                    f->cur = (f->cur + 1) % f->nframes;
+            }
             FrameRender(f);
             FrameSchedule(f);
         }

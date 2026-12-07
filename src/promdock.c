@@ -2306,9 +2306,7 @@ static void EnsureTimer(void)
 {
     if (!g_animOn)
     {
-        UINT interval = (UINT)(1000 / Settings_GetWidgetFps(WIDGET_FPS_DOCK));
-        if (interval < 16)
-            interval = 16;
+        UINT interval = (UINT)Settings_GetWidgetFpsInterval(WIDGET_FPS_DOCK, 16);
         SetTimer(g_hwnd, TIMER_ANIM, interval, NULL);
         g_animOn = TRUE;
     }
@@ -3229,9 +3227,8 @@ void Dock_SetEnabled(BOOL on)
 
 void Dock_SetAnimationFps(int fps)
 {
-    UINT interval = (UINT)(1000 / (fps < 5 ? 5 : (fps > 120 ? 120 : fps)));
-    if (interval < 16)
-        interval = 16;
+    (void)fps;
+    UINT interval = (UINT)Settings_GetWidgetFpsInterval(WIDGET_FPS_DOCK, 16);
     for (int i = 0; i < g_nDocks; i++)
         if (g_docks[i] && g_docks[i]->hwnd && g_docks[i]->animOn)
             SetTimer(g_docks[i]->hwnd, TIMER_ANIM, interval, NULL);

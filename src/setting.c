@@ -554,6 +554,20 @@ enum
     W_BTN_WALLFILE,    
     W_BTN_WALLVIDEO,   
     W_SEG_WALLSPD,     
+    W_SEG_FPS_MODE_DOCK,
+    W_SEG_FPS_MODE_LAUNCHER,
+    W_SEG_FPS_MODE_SEARCH,
+    W_SEG_FPS_MODE_PHOTO,
+    W_SEG_FPS_MODE_CLOCK,
+    W_SEG_FPS_MODE_WEATHER,
+    W_SEG_FPS_MODE_WALLPAPER,
+    W_SEG_FPS_MODE_SYSMON,
+    W_SEG_FPS_MODE_MEMO,
+    W_SEG_FPS_MODE_VIEW,
+    W_SEG_FPS_MODE_CURRENCY,
+    W_SEG_FPS_MODE_NEWS,
+    W_SEG_FPS_MODE_CALENDAR,
+    W_SEG_FPS_MODE_STOCK,
     W_TG_SMON,         
     W_DD_SMVAR,        
     W_DD_CLVAR,        
@@ -659,11 +673,25 @@ static void RowText(int row, int rowHeight, const wchar_t *title, const wchar_t 
 static int RowTop(int row, int rowHeight);
 static int RightX(int width);
 static void Slider(int id, int x, int y, int width, int value, const wchar_t *label, BOOL enabled);
+static void Segmented(int id, int x, int y, int width, const wchar_t *const *labels, int count, int selected, BOOL enabled);
 
 static const int kWidgetFpsSliderIds[WIDGET_FPS_COUNT] = {
     W_SL_FPS_DOCK, W_SL_FPS_LAUNCHER, W_SL_FPS_SEARCH, W_SL_FPS_PHOTO, W_SL_FPS_CLOCK,
     W_SL_FPS_WEATHER, W_SL_FPS_WALLPAPER, W_SL_FPS_SYSMON, W_SL_FPS_MEMO, W_SL_FPS_VIEW,
     W_SL_FPS_CURRENCY, W_SL_FPS_NEWS, W_SL_FPS_CALENDAR, W_SL_FPS_STOCK};
+static const int kWidgetFpsModeIds[WIDGET_FPS_COUNT] = {
+    W_SEG_FPS_MODE_DOCK, W_SEG_FPS_MODE_LAUNCHER, W_SEG_FPS_MODE_SEARCH, W_SEG_FPS_MODE_PHOTO,
+    W_SEG_FPS_MODE_CLOCK, W_SEG_FPS_MODE_WEATHER, W_SEG_FPS_MODE_WALLPAPER, W_SEG_FPS_MODE_SYSMON,
+    W_SEG_FPS_MODE_MEMO, W_SEG_FPS_MODE_VIEW, W_SEG_FPS_MODE_CURRENCY, W_SEG_FPS_MODE_NEWS,
+    W_SEG_FPS_MODE_CALENDAR, W_SEG_FPS_MODE_STOCK};
+
+static void WidgetFpsModeControl(WidgetFpsType type, int row, BOOL enabled)
+{
+    static const wchar_t *const modes[] = {L"上限", L"固定"};
+    RowText(row, RH, L"FPSモード", L"上限または固定の描画モードを選びます", 220, enabled);
+    Segmented(kWidgetFpsModeIds[type], RightX(180), RowTop(row, RH) + (RH - 34) / 2, 180,
+              modes, 2, Settings_GetWidgetFpsMode(type), enabled);
+}
 
 static void WidgetFpsControl(WidgetFpsType type, BOOL enabled)
 {
@@ -671,9 +699,10 @@ static void WidgetFpsControl(WidgetFpsType type, BOOL enabled)
     _snwprintf(value, 24, L"%d FPS", Settings_GetWidgetFps(type));
     value[23] = 0;
     Section(L"描画性能");
-    CardBegin(RH);
-    RowText(0, RH, L"最大フレームレート", L"同じ種類の全ウィジェットに適用。データ取得間隔は変わりません", 290, enabled);
-    Slider(kWidgetFpsSliderIds[type], RightX(280), RowTop(0, RH) + (RH - 32) / 2, 280,
+    CardBegin(RH * 2);
+    WidgetFpsModeControl(type, 0, enabled);
+    RowText(1, RH, L"フレームレート (fps)", L"同じ種類の全ウィジェットに適用。データ取得間隔は変わりません", 290, enabled);
+    Slider(kWidgetFpsSliderIds[type], RightX(280), RowTop(1, RH) + (RH - 32) / 2, 280,
            Settings_GetWidgetFps(type), value, enabled);
     CardEnd();
 }
@@ -773,6 +802,25 @@ int Settings_GetWidgetFps(WidgetFpsType type)
         L"WidgetFPS", kWidgetFpsKeys[type], kWidgetFpsDefaults[type], g_ini));
 }
 
+int Settings_GetWidgetFpsMode(WidgetFpsType type)
+{
+    if (type < 0 || type >= WIDGET_FPS_COUNT)
+        return 0;
+    wchar_t key[32];
+    _snwprintf(key, 32, L"%ls_mode", kWidgetFpsKeys[type]);
+    key[31] = 0;
+    return GetPrivateProfileIntW(L"WidgetFPS", key, 0, g_ini) != 0;
+}
+
+int Settings_GetWidgetFpsInterval(WidgetFpsType type, int minimumInterval)
+{
+    int fps = Settings_GetWidgetFps(type);
+    int interval = (1000 + fps - 1) / fps;
+    if (!Settings_GetWidgetFpsMode(type) && interval < minimumInterval)
+        interval = minimumInterval;
+    return interval;
+}
+
 static void Settings_SetWidgetFps(WidgetFpsType type, int fps)
 {
     static const wchar_t *const values[] = {
@@ -808,6 +856,17 @@ static void Settings_SetWidgetFps(WidgetFpsType type, int fps)
     default:
         break;
     }
+}
+
+static void Settings_SetWidgetFpsMode(WidgetFpsType type, int mode)
+{
+    if (type < 0 || type >= WIDGET_FPS_COUNT)
+        return;
+    wchar_t key[32];
+    _snwprintf(key, 32, L"%ls_mode", kWidgetFpsKeys[type]);
+    key[31] = 0;
+    WritePrivateProfileStringW(L"WidgetFPS", key, mode ? L"1" : L"0", g_ini);
+    Settings_SetWidgetFps(type, Settings_GetWidgetFps(type));
 }
 
 static const Pal *g_pal = &PAL_LIGHT;
@@ -3179,16 +3238,17 @@ static void PageWallpaper(void)
     CardEnd();
 
     Section(L"動き");
-    CardBegin(RH * 2);
+    CardBegin(RH * 3);
     {
         static const wchar_t *const sp[] = {L"ゆっくり", L"ふつう", L"はやい"};
         wchar_t fps[24];
         _snwprintf(fps, 24, L"%d FPS", Wallpaper_GetFps());
         fps[23] = 0;
-        RowText(0, RH, L"フレームレート (fps)", L"5〜120 FPS。高いほどなめらかですが、CPU を多く使います", 290, on);
-        Slider(W_SL_FPS_WALLPAPER, RightX(280), RowTop(0, RH) + (RH - 32) / 2, 280, Wallpaper_GetFps(), fps, on);
-        RowText(1, RH, L"速さ", L"内蔵アニメの動く速さ (GIF・動画は元の速さのまま)", 230, on);
-        Segmented(W_SEG_WALLSPD, RightX(210), RowTop(1, RH) + (RH - 34) / 2, 210, sp, 3, Wallpaper_GetSpeed(), on);
+        WidgetFpsModeControl(WIDGET_FPS_WALLPAPER, 0, on);
+        RowText(1, RH, L"フレームレート (fps)", L"5〜120 FPS。高いほどなめらかですが、CPU を多く使います", 290, on);
+        Slider(W_SL_FPS_WALLPAPER, RightX(280), RowTop(1, RH) + (RH - 32) / 2, 280, Wallpaper_GetFps(), fps, on);
+        RowText(2, RH, L"速さ", L"内蔵アニメの動く速さ (GIF・動画は元の速さのまま)", 230, on);
+        Segmented(W_SEG_WALLSPD, RightX(210), RowTop(2, RH) + (RH - 34) / 2, 210, sp, 3, Wallpaper_GetSpeed(), on);
     }
     CardEnd();
     Hint(L"フルスクリーンのゲーム・動画・プレゼンが前面にあるときは、自動で一時停止します。オフにすると元の壁紙に戻ります。");
@@ -4472,6 +4532,12 @@ static void Activate(HWND hwnd, const Hit *h)
 {
     if (!h || !h->en)
         return;
+    if (h->id >= W_SEG_FPS_MODE_DOCK && h->id <= W_SEG_FPS_MODE_STOCK)
+    {
+        Settings_SetWidgetFpsMode((WidgetFpsType)(h->id - W_SEG_FPS_MODE_DOCK), h->arg);
+        Redraw();
+        return;
+    }
     if (h->id >= W_SEG_INSTANCE_ZORDER_BASE &&
         h->id < W_SEG_INSTANCE_ZORDER_BASE + W_SEG_INSTANCE_ZORDER_COUNT * W_SEG_INSTANCE_ZORDER_GROUPS)
     {

@@ -21,5 +21,7 @@ typedef enum
 } WidgetFpsType;
 
 int Settings_GetWidgetFps(WidgetFpsType type);
+int Settings_GetWidgetFpsMode(WidgetFpsType type);
+int Settings_GetWidgetFpsInterval(WidgetFpsType type, int minimumInterval);
 
 #endif

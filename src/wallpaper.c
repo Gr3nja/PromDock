@@ -21,6 +21,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "localization.h"
+#include "widget_fps.h"
 
 #ifdef _MSC_VER
 #pragma comment(lib, "user32.lib")
@@ -957,7 +958,15 @@ static void Tick(void)
     if (g_pause)
         return;
     if (g_kind == WK_VIDEO)
-        return; /* 動画は VideoThread が届けるフレームを WM_WALLVIDEO で描く */
+    {
+        HDC dc = GetDC(g_wnd);
+        if (dc)
+        {
+            DrawVideoDC(dc);
+            ReleaseDC(g_wnd, dc);
+        }
+        return;
+    }
 
     if (g_kind == WK_IMAGE)
     {
@@ -969,6 +978,8 @@ static void Tick(void)
             g_nextFrame = now + (d < 20 ? 100 : (ULONGLONG)d);
             g_dirty = TRUE;
         }
+        if (Settings_GetWidgetFpsMode(WIDGET_FPS_WALLPAPER))
+            g_dirty = TRUE;
         if (!g_dirty)
             return;
         RenderImage();
@@ -1017,15 +1028,6 @@ static LRESULT CALLBACK HostProc(HWND h, UINT m, WPARAM w, LPARAM l)
         return 0;
     case WM_WALLVIDEO:
         InterlockedExchange(&g_mfNew, 0);
-        if (g_on && g_kind == WK_VIDEO && g_wnd && !g_pause)
-        {
-            HDC dc = GetDC(g_wnd);
-            if (dc)
-            {
-                DrawVideoDC(dc);
-                ReleaseDC(g_wnd, dc);
-            }
-        }
         return 0;
     case WM_DISPLAYCHANGE:
         if (g_on)
@@ -1056,7 +1058,7 @@ static void Start(void)
     g_last = GetTickCount64();
     g_lastChk = 0;
     g_pause = FALSE;
-    SetTimer(g_host, TM_FRAME, (UINT)(1000 / g_fps), NULL);
+    SetTimer(g_host, TM_FRAME, (UINT)Settings_GetWidgetFpsInterval(WIDGET_FPS_WALLPAPER, 0), NULL);
     SetTimer(g_host, TM_WATCH, 2000, NULL);
 }
 
@@ -1191,7 +1193,7 @@ void Wallpaper_SetFps(int i)
     EnsureInit(NULL);
     g_fps = Clampi(i, 5, 120);
     if (g_on && g_host)
-        SetTimer(g_host, TM_FRAME, (UINT)(1000 / g_fps), NULL);
+        SetTimer(g_host, TM_FRAME, (UINT)Settings_GetWidgetFpsInterval(WIDGET_FPS_WALLPAPER, 0), NULL);
     SaveIni();
 }
 

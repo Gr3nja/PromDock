@@ -1107,18 +1107,15 @@ static void StartSlide(Fence *f, float to)
     f->slideTo = to;
     if (f->hwnd && f->slide != to)
     {
-        UINT interval = (UINT)(1000 / Settings_GetWidgetFps(WIDGET_FPS_VIEW));
-        if (interval < 16)
-            interval = 16;
+        UINT interval = (UINT)Settings_GetWidgetFpsInterval(WIDGET_FPS_VIEW, 16);
         SetTimer(f->hwnd, TIMER_SLIDE, interval, NULL);
     }
 }
 
 void Viewfolder_SetAnimationFps(int fps)
 {
-    UINT interval = (UINT)(1000 / (fps < 5 ? 5 : (fps > 120 ? 120 : fps)));
-    if (interval < 16)
-        interval = 16;
+    (void)fps;
+    UINT interval = (UINT)Settings_GetWidgetFpsInterval(WIDGET_FPS_VIEW, 16);
     for (int i = 0; i < g_nf; i++)
         if (g_f[i] && g_f[i]->hwnd && g_f[i]->slide != g_f[i]->slideTo)
             SetTimer(g_f[i]->hwnd, TIMER_SLIDE, interval, NULL);

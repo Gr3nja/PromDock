@@ -1529,9 +1529,8 @@ static int TimeKey(void)
 
 void Clock_SetAnimationFps(int fps)
 {
-    UINT interval = (UINT)(1000 / (fps < 5 ? 5 : (fps > 120 ? 120 : fps)));
-    if (interval < 200)
-        interval = 200;
+    (void)fps;
+    UINT interval = (UINT)Settings_GetWidgetFpsInterval(WIDGET_FPS_CLOCK, 200);
     if (g_hwnd)
         SetTimer(g_hwnd, TIMER_TICK, interval, NULL);
 }
@@ -1839,7 +1838,7 @@ static LRESULT CALLBACK ClockProc(HWND h, UINT m, WPARAM w, LPARAM l)
         if (w == TIMER_TICK)
         {
             int k = TimeKey();
-            if (k != g_lastKey)
+            if (k != g_lastKey || Settings_GetWidgetFpsMode(WIDGET_FPS_CLOCK))
             {
                 g_lastKey = k;
                 ClockRender();

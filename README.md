@@ -4,7 +4,7 @@ Windows 向けのデスクトップドックとランチャー、各種ウィジ
 
 ## 導入方法
 ### Step1：DownloadZipからダウンロードをしてください。
-<img width="731" height="227" alt="image" src="https://github.com/user-attachments/assets/90e356b3-6ed6-4a7c-8cde-efc80477c2d3" />
+<img width="731" height="327" alt="image" src="https://github.com/user-attachments/assets/90e356b3-6ed6-4a7c-8cde-efc80477c2d3" />
 
 ### Step2：解凍してから、installerフォルダーを開いてください。
 <img width="701" height="279" alt="image" src="https://github.com/user-attachments/assets/8d18df20-c28e-4b64-85b5-b28e8506d0e6" />

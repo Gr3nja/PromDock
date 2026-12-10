@@ -312,6 +312,7 @@ typedef struct
     float labelRad;                     /* ラベルの角丸 (高さに対する比。0.5でピル) */
     Col labelTxt;                       /* ラベルの文字色 */
     float bevel;                        /* 立体感 (0で無し): 上面ハイライト + 金属の縁 + 下側の厚み */
+    BOOL plinth;                        /* TRUE: アイコンごとに立体の台座を描く (ホバーで持ち上がる) */
 } Theme;
 
 static const Theme g_themes[N_STYLES] = {
@@ -340,8 +341,11 @@ static const Theme g_themes[N_STYLES] = {
     {L"ノワール", FALSE, 14.0f, 10.0f, 8.0f, 10.0f, 6.0f, 1.0f, {6, 6, 7, 0.95f}, {14, 14, 15, 0.95f}, FALSE, {196, 164, 104, 0.35f}, {222, 190, 130, 0.85f}, 1.0f, 0.0f, 0.0f, {0, 0, 0, 0.60f}, 10.0f, 0, 2.2f, {222, 190, 130, 1.0f}, FALSE, 0.22f, {6, 6, 7, 0.96f, 222, 190, 130, 0.50f}, 0.18f, {240, 230, 210, 1.0f}},
 
     /* 8: ブラス (黒い金属の厚板 + 真鍮色の面取りと下縁。立体的な黒×ゴールド) */
-    {L"ブラス", FALSE, 16.0f, 12.0f, 10.0f, 12.0f, 8.0f, 1.0f, {34, 33, 32, 0.97f}, {8, 8, 8, 0.98f}, FALSE, {246, 214, 150, 0.95f}, {128, 98, 52, 0.95f}, 1.5f, 0.0f, 0.0f, {0, 0, 0, 0.70f}, 14.0f, 1, 2.6f, {232, 196, 124, 1.0f}, TRUE, 0.28f, {14, 13, 12, 0.96f, 214, 178, 108, 0.70f}, 0.20f, {244, 228, 196, 1.0f}, 1.0f},
+    {L"ブラス", FALSE, 16.0f, 17.0f, 10.0f, 12.0f, 8.0f, 1.0f, {34, 33, 32, 0.97f}, {8, 8, 8, 0.98f}, FALSE, {246, 214, 150, 0.95f}, {128, 98, 52, 0.95f}, 1.5f, 0.0f, 0.0f, {0, 0, 0, 0.70f}, 14.0f, 1, 2.6f, {232, 196, 124, 1.0f}, TRUE, 0.28f, {14, 13, 12, 0.96f, 214, 178, 108, 0.70f}, 0.20f, {244, 228, 196, 1.0f}, 1.0f, TRUE},
+
 };
+static const Theme g_plinthTheme = {L"", FALSE, 0, 0, 0, 0, 0, 1.0f, {118, 94, 52, 1.0f}, {24, 23, 22, 1.0f}, FALSE, {252, 222, 162, 0.95f}, {110, 84, 44, 0.95f}, 1.2f, 0.10f, 0.0f, {0, 0, 0, 0.55f}, 6.0f, 0, 0, {0, 0, 0, 0}, FALSE, 0.0f, {0, 0, 0, 0, 0, 0, 0, 0}, 0.0f, {0, 0, 0, 0}, 1.0f, FALSE};
+
 static const Theme *Th(void) { return &g_themes[g_style]; }
 
 /* ドックの形: 0=バー(従来) / 1=半円 (画面の端を中心にした円弧状に並ぶ) / 2=全円 (画面の端に接する完全な円環状に並ぶ)。デザインはバーと共通 */
@@ -1868,6 +1872,15 @@ static void DrawArcPanel(float s0, float s1, float ro0, float ro1, float rad, co
                             OVER(Lerpf(t->b0.r, t->b1.r, g), Lerpf(t->b0.g, t->b1.g, g), Lerpf(t->b0.b, t->b1.b, g),
                                  Lerpf(t->b0.a, t->b1.a, g) * bc);
                     }
+                    if (t->bevel > 0.0f)
+                    { /* DrawPanel と同じ立体感を円弧に沿って */
+                        float ramp = Clamp01(1.0f + dist / (5.0f * d));
+                        float fv = 1.0f - tv;
+                        OVER(255.0f, 226.0f, 160.0f, t->bevel * 0.34f * ramp * ramp * Clamp01(tv * 1.6f - 0.1f));
+                        OVER(0.0f, 0.0f, 0.0f, t->bevel * 0.30f * ramp * Clamp01(fv * 1.6f - 0.2f));
+                        float slab = Clamp01((0.34f - tv) / 0.34f);
+                        OVER(176.0f, 138.0f, 74.0f, t->bevel * 0.55f * slab * slab * outer);
+                    }
                 }
             }
 
@@ -1907,6 +1920,24 @@ static void DrawTile(const Item *it, DWORD now, int pass)
     static const Col acc = {96.0f, 165.0f, 255.0f, 0.85f};
     DrawPanel(uc - half, vc - half, uc + half, vc + half, it->sz * 0.26f, t,
               OpacityMul(), hot, (it->fg && it->nwin > 0) ? &acc : NULL, pass);
+}
+
+/* ブラス: アイコンごとの立体の台座。ホバーで持ち上がり、明るくなる。全円は帯が途切れないため描かない */
+static void DrawPlinth(const Item *it, DWORD now)
+{
+    if (it->sz < 4.0f || IsRing())
+        return;
+    float hot = (g_maxScale > 1.001f) ? Clamp01((it->scale - 1.0f) / (g_maxScale - 1.0f)) : 0.0f;
+    float up = hot * 5.0f * g_dpi + LiftOf(it, now);
+    float v0 = g_margin + g_pady * 0.62f + up, v1 = g_baseline + it->sz * 0.10f + up;
+    float half = it->sz * 0.58f, rad = 3.0f * g_dpi;
+    if (IsCircle())
+    {
+        float sc = (HALF_PI - it->ang) * g_Rref;
+        DrawArcPanel(sc - half, sc + half, g_ro0 + g_pady * 0.62f + up, v1, rad, &g_plinthTheme, 1.0f, 3);
+    }
+    else
+        DrawPanel(it->cx - half, v0, it->cx + half, v1, rad, &g_plinthTheme, 1.0f, hot, NULL, 3);
 }
 
 static void DrawItem(const Item *it, DWORD now)
@@ -2284,6 +2315,11 @@ static void Render(void)
         DrawPanel(g_barL, g_barV0, g_barR, g_barV1, r, th, OpacityMul(), 0.0f, NULL, 3);
         DrawDivider();
     }
+
+    if (th->plinth)
+        for (int i = 0; i < g_count; i++)
+            if (i != g_dragOut)
+                DrawPlinth(&g_items[i], now);
 
     if (g_count == 0)
         DrawEmptyMark(); /* アイコンが1つも無いドックも消えないよう、受け皿と「+」を必ず描く */

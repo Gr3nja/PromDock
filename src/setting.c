@@ -1,4 +1,3 @@
-
 #define _CRT_SECURE_NO_WARNINGS
 #define UNICODE
 #define _UNICODE
@@ -36,8 +35,6 @@
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
 #endif
 
-
-
 void Dock_SetEnabled(BOOL on);
 void Dock_Quit(void);
 void Dock_SaveSettings(void);
@@ -69,7 +66,7 @@ int Dock_GetType(void);
 void Dock_SetType(int t);
 int Dock_TypeCount(void);
 const wchar_t *Dock_TypeName(int i);
-BOOL Notice_Enabled(void); 
+BOOL Notice_Enabled(void);
 void Notice_SetEnabled(BOOL on);
 
 void Launcher_SetEnabled(BOOL on);
@@ -173,7 +170,6 @@ void Memo_ResetPosition(void);
 void Memo_Edit(void);
 int Memo_Length(void);
 
-
 BOOL Viewfolder_Enabled(void);
 void Viewfolder_SetEnabled(BOOL on);
 int Viewfolder_Count(void);
@@ -187,7 +183,6 @@ int Viewfolder_GetDesign(void);
 void Viewfolder_SetDesign(int d);
 int Viewfolder_DesignCount(void);
 const wchar_t *Viewfolder_DesignName(int i);
-
 
 BOOL Weather_Enabled(void);
 void Weather_SetEnabled(BOOL on);
@@ -213,7 +208,6 @@ void Weather_SetMovable(BOOL on);
 void Weather_ResetPosition(void);
 void Weather_Refresh(void);
 void Weather_Status(wchar_t *out, int cch);
-
 
 BOOL Currency_Enabled(void);
 void Currency_SetEnabled(BOOL on);
@@ -260,7 +254,6 @@ void Currency_SetWidgetOn(BOOL on);
 void Currency_Refresh(void);
 void Currency_Status(wchar_t *out, int cch);
 
-
 BOOL Stock_Enabled(void);
 void Stock_SetEnabled(BOOL on);
 int Stock_VariantCount(void);
@@ -304,7 +297,6 @@ void Stock_SetWidgetOn(BOOL on);
 void Stock_Refresh(void);
 void Stock_Status(wchar_t *out, int cch);
 
-
 BOOL News_Enabled(void);
 void News_SetEnabled(BOOL on);
 int News_SourceCount(void);
@@ -332,7 +324,6 @@ int News_CardStyleCount(void);
 const wchar_t *News_CardStyleName(int i);
 int News_GetCardStyle(void);
 void News_SetCardStyle(int i);
-
 
 BOOL Calendar_Enabled(void);
 void Calendar_SetEnabled(BOOL on);
@@ -398,7 +389,6 @@ void Wallpaper_SetSpeed(int i);
 void Wallpaper_FileLabel(wchar_t *out, int cch);
 BOOL Wallpaper_PickFile(HWND owner);
 
-
 BOOL Settings_Init(HINSTANCE hInst);
 void Settings_Open(void);
 void Settings_OpenPage(int page);
@@ -433,9 +423,8 @@ void Viewfolder_SetAnimationFps(int fps);
 
 #define TIMER_ANIM 1
 #define TIMER_NOTICE 2
-#define TIMER_FLASH 3 
-#define SB_LIMIT 8    
-
+#define TIMER_FLASH 3
+#define SB_LIMIT 8
 
 #define WIN_W 880
 #define WIN_H 640
@@ -446,13 +435,12 @@ void Viewfolder_SetAnimationFps(int fps);
 #define CW (WIN_W - SIDE_W - 72)
 #define RH 64
 
-#define NAV_TOP 116                                              
-#define SQ_TOP 72                                                
-#define NAV_PITCH 42                                             
-#define NAV_H 38                                                 
-#define NAV_VIEW_H (WIN_H - NAV_TOP - 8)                         
-#define NAV_TOTAL (PAGE_COUNT * NAV_PITCH - (NAV_PITCH - NAV_H)) 
-
+#define NAV_TOP 116
+#define SQ_TOP 72
+#define NAV_PITCH 42
+#define NAV_H 38
+#define NAV_VIEW_H (WIN_H - NAV_TOP - 8)
+#define NAV_TOTAL (PAGE_COUNT * NAV_PITCH - (NAV_PITCH - NAV_H))
 
 enum
 {
@@ -463,7 +451,7 @@ enum
     W_TG_LN,
     W_TG_AUTOSTART,
     W_TG_AUTOHIDE,
-    W_TG_NOTICE, 
+    W_TG_NOTICE,
     W_SEG_THEME,
     W_SEG_ACCENT,
     W_SEG_LANGUAGE,
@@ -472,28 +460,28 @@ enum
     W_SEG_EDGE,
     W_SEG_LNSTYLE,
     W_SEG_LNEDGE,
-    W_SEG_DKSTYLE, 
-    W_SEG_DKTYPE,  
-    W_SEG_DKZ,     
-    W_SEG_DKSEL,   
+    W_SEG_DKSTYLE,
+    W_SEG_DKTYPE,
+    W_SEG_DKZ,
+    W_SEG_DKSEL,
     W_SL_HIDEMS,
     W_SL_ICON,
     W_SL_ZOOM,
     W_SL_OPACITY,
-    W_SL_PFSIZE,   
-    W_SL_CLSIZE,   
-    W_SL_CLOPA,    
-    W_SL_WSIZE,    
-    W_SL_WOPA,     
-    W_SL_SMSIZE,   
-    W_SL_SMOPA,    
-    W_SL_MEMOSIZE, 
-    W_SL_MEMOOPA,  
-    W_SL_VFOPA,    
-    W_SL_NWSIZE,   
-    W_SL_NWOPA,    
-    W_SL_CALSIZE,  
-    W_SL_CALOPA,   
+    W_SL_PFSIZE,
+    W_SL_CLSIZE,
+    W_SL_CLOPA,
+    W_SL_WSIZE,
+    W_SL_WOPA,
+    W_SL_SMSIZE,
+    W_SL_SMOPA,
+    W_SL_MEMOSIZE,
+    W_SL_MEMOOPA,
+    W_SL_VFOPA,
+    W_SL_NWSIZE,
+    W_SL_NWOPA,
+    W_SL_CALSIZE,
+    W_SL_CALOPA,
     W_SL_FPS_DOCK,
     W_SL_FPS_LAUNCHER,
     W_SL_FPS_SEARCH,
@@ -508,20 +496,20 @@ enum
     W_SL_FPS_NEWS,
     W_SL_FPS_CALENDAR,
     W_SL_FPS_STOCK,
-    W_SL_STSIZE,   
-    W_SL_STOPA,    
-    W_SL_CCSIZE,   
-    W_SL_CCOPA,    
+    W_SL_STSIZE,
+    W_SL_STOPA,
+    W_SL_CCSIZE,
+    W_SL_CCOPA,
     W_STP_COLS,
     W_STP_ROWS,
     W_DD_HOTKEY,
     W_DD_BROWSER,
     W_DD_ENGINE,
-    W_DD_LNDESIGN, 
-    W_DD_SBDESIGN, 
+    W_DD_LNDESIGN,
+    W_DD_SBDESIGN,
     W_BTN_RESETPOS,
-    W_BTN_DKADD, 
-    W_BTN_DKDEL, 
+    W_BTN_DKADD,
+    W_BTN_DKDEL,
     W_BTN_OPENDIR,
     W_BTN_UPDATE_NOW,
     W_BTN_QUIT,
@@ -533,27 +521,27 @@ enum
     W_BTN_PFADD,
     W_BTN_PFDEL,
     W_SEG_CLSTYLE,
-    W_SEG_CLVAR, 
+    W_SEG_CLVAR,
     W_TG_CLOCK,
     W_TG_CL24,
     W_TG_CLSEC,
     W_TG_CLDATE,
     W_TG_CLMOVE,
     W_BTN_CLRESET,
-    W_TG_WEATHER,      
-    W_SEG_WVAR,        
-    W_SEG_WUNIT,       
-    W_DD_WCITY,        
-    W_DD_WVAR,         
-    W_BTN_WCOORD,      
-    W_BTN_WREFRESH,    
-    W_TG_WMOVE,        
-    W_BTN_WRESET,      
-    W_TG_WALL,         
-    W_DD_WALLKIND,     
-    W_BTN_WALLFILE,    
-    W_BTN_WALLVIDEO,   
-    W_SEG_WALLSPD,     
+    W_TG_WEATHER,
+    W_SEG_WVAR,
+    W_SEG_WUNIT,
+    W_DD_WCITY,
+    W_DD_WVAR,
+    W_BTN_WCOORD,
+    W_BTN_WREFRESH,
+    W_TG_WMOVE,
+    W_BTN_WRESET,
+    W_TG_WALL,
+    W_DD_WALLKIND,
+    W_BTN_WALLFILE,
+    W_BTN_WALLVIDEO,
+    W_SEG_WALLSPD,
     W_SEG_FPS_MODE_DOCK,
     W_SEG_FPS_MODE_LAUNCHER,
     W_SEG_FPS_MODE_SEARCH,
@@ -568,82 +556,82 @@ enum
     W_SEG_FPS_MODE_NEWS,
     W_SEG_FPS_MODE_CALENDAR,
     W_SEG_FPS_MODE_STOCK,
-    W_TG_SMON,         
-    W_DD_SMVAR,        
-    W_DD_CLVAR,        
-    W_SEG_SMINT,       
-    W_TG_SMCPU,        
-    W_TG_SMMEM,        
-    W_TG_SMDISK,       
-    W_TG_SMNET,        
-    W_TG_SMMOVE,       
-    W_BTN_SMRESET,     
-    W_TG_MEMO,         
-    W_SEG_MEMODES,     
-    W_SEG_MEMOCOL,     
-    W_BTN_MEMOEDIT,    
-    W_TG_MEMOMOVE,     
-    W_BTN_MEMORESET,   
-    W_TG_VF,           
-    W_BTN_VFNEW,       
-    W_BTN_VFNEWFOLDER, 
-    W_SEG_VFDES,       
-    W_BTN_VFDEL,       
-    W_TG_CC,           
-    W_TG_CCOIN,        
-    W_DD_CCVAR,        
-    W_DD_CCMAIN,       
-    W_SEG_CCTHEME,     
-    W_SEG_CCVS,        
-    W_SEG_CCUD,        
-    W_BTN_CCREFRESH,   
-    W_TG_CCMOVE,       
-    W_BTN_CCRESET,     
-    W_SEG_CCRANGE,     
-    W_BTN_CCSEARCH,    
-    W_BTN_CCDEL,       
-    W_SEG_CCWSEL,      
-    W_TG_CCWON,        
-    W_BTN_CCWADD,      
-    W_BTN_CCWDEL,      
-    W_TG_ST,           
-    W_TG_STSYM,        
-    W_DD_STVAR,        
-    W_DD_STMAIN,       
-    W_SEG_STTHEME,     
-    W_SEG_STUD,        
-    W_BTN_STREFRESH,   
-    W_TG_STMOVE,       
-    W_BTN_STRESET,     
-    W_SEG_STRANGE,     
-    W_BTN_STSEARCH,    
-    W_BTN_STDEL,       
-    W_SEG_STWSEL,      
-    W_TG_STWON,        
-    W_BTN_STWADD,      
-    W_BTN_STWDEL,      
-    W_TG_NEWS,         
-    W_DD_NWSRC,        
-    W_SEG_NWCNT,       
-    W_DD_NWCARD,       
-    W_TG_NWTHUMB,      
-    W_DD_NWSHAPE,      
-    W_BTN_NWREFRESH,   
-    W_TG_NWMOVE,       
-    W_BTN_NWRESET,     
-    W_TG_CAL,          
-    W_DD_CALVAR,       
-    W_SEG_CALWS,       
-    W_TG_CALHOL,       
-    W_TG_CALMOVE,      
-    W_BTN_CALRESET,    
-    W_BTN_CALCLEAR,    
+    W_TG_SMON,
+    W_DD_SMVAR,
+    W_DD_CLVAR,
+    W_SEG_SMINT,
+    W_TG_SMCPU,
+    W_TG_SMMEM,
+    W_TG_SMDISK,
+    W_TG_SMNET,
+    W_TG_SMMOVE,
+    W_BTN_SMRESET,
+    W_TG_MEMO,
+    W_SEG_MEMODES,
+    W_SEG_MEMOCOL,
+    W_BTN_MEMOEDIT,
+    W_TG_MEMOMOVE,
+    W_BTN_MEMORESET,
+    W_TG_VF,
+    W_BTN_VFNEW,
+    W_BTN_VFNEWFOLDER,
+    W_SEG_VFDES,
+    W_BTN_VFDEL,
+    W_TG_CC,
+    W_TG_CCOIN,
+    W_DD_CCVAR,
+    W_DD_CCMAIN,
+    W_SEG_CCTHEME,
+    W_SEG_CCVS,
+    W_SEG_CCUD,
+    W_BTN_CCREFRESH,
+    W_TG_CCMOVE,
+    W_BTN_CCRESET,
+    W_SEG_CCRANGE,
+    W_BTN_CCSEARCH,
+    W_BTN_CCDEL,
+    W_SEG_CCWSEL,
+    W_TG_CCWON,
+    W_BTN_CCWADD,
+    W_BTN_CCWDEL,
+    W_TG_ST,
+    W_TG_STSYM,
+    W_DD_STVAR,
+    W_DD_STMAIN,
+    W_SEG_STTHEME,
+    W_SEG_STUD,
+    W_BTN_STREFRESH,
+    W_TG_STMOVE,
+    W_BTN_STRESET,
+    W_SEG_STRANGE,
+    W_BTN_STSEARCH,
+    W_BTN_STDEL,
+    W_SEG_STWSEL,
+    W_TG_STWON,
+    W_BTN_STWADD,
+    W_BTN_STWDEL,
+    W_TG_NEWS,
+    W_DD_NWSRC,
+    W_SEG_NWCNT,
+    W_DD_NWCARD,
+    W_TG_NWTHUMB,
+    W_DD_NWSHAPE,
+    W_BTN_NWREFRESH,
+    W_TG_NWMOVE,
+    W_BTN_NWRESET,
+    W_TG_CAL,
+    W_DD_CALVAR,
+    W_SEG_CALWS,
+    W_TG_CALHOL,
+    W_TG_CALMOVE,
+    W_BTN_CALRESET,
+    W_BTN_CALCLEAR,
     W_BTN_OK,
     W_BTN_EXIT,
-    W_NAVSCROLL, 
-    W_SQFIELD,   
-    W_SQCLEAR,   
-    W_SQRES,     
+    W_NAVSCROLL,
+    W_SQFIELD,
+    W_SQCLEAR,
+    W_SQRES,
     W_BTN_ABOUT_DISCORD,
     W_BTN_ABOUT_LICENSE,
     W_BTN_ABOUT_UPDATE,
@@ -748,25 +736,24 @@ static const Pal PAL_GREEN_DARK = {0x1C1D21, 0x16171A, 0x27282D, 0x373940, 0xF2F
 
 typedef struct
 {
-    RECT r;       
-    int id, arg;  
-    BOOL en;      
-    BOOL content; 
-    int x0, x1;   
+    RECT r;
+    int id, arg;
+    BOOL en;
+    BOOL content;
+    int x0, x1;
 } Hit;
-
 
 static HINSTANCE g_hInst;
 static HWND g_host, g_set;
 static HFONT g_fBody, g_fSmall, g_fSec, g_fHead, g_fApp, g_fBtn;
 static HICON g_icon;
-static HICON g_iconSm; 
+static HICON g_iconSm;
 static HBITMAP g_discordMark;
 static HANDLE g_mutex;
 static UINT g_msgTaskbar;
 static BOOL g_dockOn = TRUE, g_lnOn = TRUE, g_first, g_accepted, g_trayAdded;
-static int g_lnDesign = 0;              
-static int g_lnStyle = 0, g_lnEdge = 0; 
+static int g_lnDesign = 0;
+static int g_lnStyle = 0, g_lnEdge = 0;
 static int g_theme = 0;
 static int g_accent = 1;
 static int g_commonTheme = -1;
@@ -872,38 +859,35 @@ static void Settings_SetWidgetFpsMode(WidgetFpsType type, int mode)
 static const Pal *g_pal = &PAL_LIGHT;
 static BOOL g_dark;
 
-
 static HDC g_mem;
 static HBITMAP g_dib, g_oldBmp;
 static uint32_t *g_px;
 static int g_pw, g_ph;
 static RECT g_clip;
-static int g_oy; 
-
+static int g_oy;
 
 static int g_page = PAGE_GENERAL;
-static int g_navTop;       
-static int g_navSeen = -1; 
-static int g_navWheel;     
+static int g_navTop;
+static int g_navSeen = -1;
+static int g_navWheel;
 static int g_scroll[PAGE_COUNT];
 static int g_contentH;
-static Hit g_hit[256]; 
+static Hit g_hit[256];
 static int g_nhit;
 static int g_hoverId, g_hoverArg, g_pressId, g_pressArg, g_focusId, g_focusArg;
 static BOOL g_kbd, g_tracking, g_dragSlider;
 static int g_dragId;
-static int g_sbBrowser, g_sbEngine; 
-static int g_pfNewSize = 400;       
+static int g_sbBrowser, g_sbEngine;
+static int g_pfNewSize = 400;
 static wchar_t g_notice[160];
 static DWORD g_noticeTick;
 static BOOL g_noticeWarn;
 
-
-#define NAV_ANIM (W_COUNT + 8 + 32)             
-#define SCROLL_ANIM (NAV_ANIM + PAGE_COUNT + 1) 
-#define NAV_SCR_ANIM (SCROLL_ANIM + PAGE_COUNT) 
-#define SQ_SCR_ANIM (NAV_SCR_ANIM + 1)          
-#define ANIM_N (SQ_SCR_ANIM + 1)                
+#define NAV_ANIM (W_COUNT + 8 + 32)
+#define SCROLL_ANIM (NAV_ANIM + PAGE_COUNT + 1)
+#define NAV_SCR_ANIM (SCROLL_ANIM + PAGE_COUNT)
+#define SQ_SCR_ANIM (NAV_SCR_ANIM + 1)
+#define ANIM_N (SQ_SCR_ANIM + 1)
 static float g_av[ANIM_N], g_at[ANIM_N];
 static BOOL g_ainit[ANIM_N];
 
@@ -913,9 +897,6 @@ static float FY(int y) { return (y + g_oy) * g_dpi; }
 static int DY(int y) { return (int)((y + g_oy) * g_dpi + 0.5f); }
 static float Clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 static int ClampInt(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
-
-
-
 
 static float RRectCov(float x, float y, float L, float T, float R, float B, float rad)
 {
@@ -930,7 +911,6 @@ static float RRectCov(float x, float y, float L, float T, float R, float B, floa
     float c = 0.5f - d;
     return c < 0 ? 0 : (c > 1 ? 1 : c);
 }
-
 
 static HICON LoadAppIco(int px)
 {
@@ -968,8 +948,8 @@ static HICON MakeAppIcon(void)
             float fx = x + 0.5f, fy = y + 0.5f;
             float a = RRectCov(fx, fy, 1, 1, 31, 31, 8);
             float t = fy / N;
-            float r = 70 - 30 * t, g = 120 - 50 * t, b = 235 - 45 * t; 
-            float w = 0;                                               
+            float r = 70 - 30 * t, g = 120 - 50 * t, b = 235 - 45 * t;
+            float w = 0;
             for (int cy = 0; cy < 3; cy++)
                 for (int cx = 0; cx < 3; cx++)
                 {
@@ -994,9 +974,6 @@ static HICON MakeAppIcon(void)
     DeleteObject(mask);
     return h;
 }
-
-
-
 
 static void LoadSettings(void)
 {
@@ -1024,7 +1001,8 @@ static void LoadSettings(void)
     int savedCommonTheme = (int)GetPrivateProfileIntW(L"PromDock", L"common_theme", COMMON_THEME_NONE_VALUE, g_ini);
     g_commonTheme = savedCommonTheme >= 0 && savedCommonTheme < 3
                         ? savedCommonTheme
-                        : savedCommonTheme == COMMON_THEME_DEFAULT_VALUE ? COMMON_THEME_DEFAULT : -1;
+                    : savedCommonTheme == COMMON_THEME_DEFAULT_VALUE ? COMMON_THEME_DEFAULT
+                                                                     : -1;
     Locale_SetMode((int)GetPrivateProfileIntW(L"PromDock", L"language", LOCALE_ENGLISH, g_ini));
 }
 
@@ -1051,7 +1029,8 @@ static void SaveSettings(void)
     WritePrivateProfileStringW(L"PromDock", L"language", b, g_ini);
     int savedCommonTheme = g_commonTheme == COMMON_THEME_DEFAULT
                                ? COMMON_THEME_DEFAULT_VALUE
-                               : g_commonTheme >= 0 && g_commonTheme < 3 ? g_commonTheme : COMMON_THEME_NONE_VALUE;
+                           : g_commonTheme >= 0 && g_commonTheme < 3 ? g_commonTheme
+                                                                     : COMMON_THEME_NONE_VALUE;
     _snwprintf(b, 8, L"%d", savedCommonTheme);
     b[7] = 0;
     WritePrivateProfileStringW(L"PromDock", L"common_theme", b, g_ini);
@@ -1204,7 +1183,7 @@ static void ApplyCommonTheme(int theme)
     }
 
     int stockTheme = FindChoiceByName(Stock_ThemeCount(), Stock_ThemeName,
-                                     useDefault ? L"スタンダード" : name);
+                                      useDefault ? L"スタンダード" : name);
     if (stockTheme < 0)
         complete = FALSE;
     else
@@ -1224,11 +1203,10 @@ static void ApplyCommonTheme(int theme)
     Notice(complete ? L"共通テーマを一括適用しました。" : L"一部のウィジェットにテーマを適用できませんでした。", !complete);
 }
 
-
 static void ApplyAll(void)
 {
     SaveSettings();
-    Dock_SetEnabled(g_dockOn); 
+    Dock_SetEnabled(g_dockOn);
     Launcher_SetStyle(g_lnStyle, g_lnEdge);
     Launcher_SetDesign(g_lnDesign);
     Launcher_SetEnabled(g_lnOn);
@@ -1240,7 +1218,6 @@ BOOL Settings_LauncherEnabled(void) { return g_lnOn; }
 int Settings_LauncherStyle(void) { return g_lnStyle; }
 int Settings_LauncherEdge(void) { return g_lnEdge; }
 int Settings_LauncherDesign(void) { return g_lnDesign; }
-
 
 #define RUNKEY L"Software\\Microsoft\\Windows\\CurrentVersion\\Run"
 static BOOL AutoStartGet(void)
@@ -1273,7 +1250,6 @@ static void AutoStartSet(BOOL on)
         RegDeleteValueW(k, L"PromDock");
     RegCloseKey(k);
 }
-
 
 static BOOL SystemIsDark(void)
 {
@@ -1316,9 +1292,6 @@ static void Notice(const wchar_t *s, BOOL warn)
     }
 }
 
-
-
-
 static uint32_t Mix(uint32_t a, uint32_t b, float t)
 {
     t = Clampf(t, 0, 1);
@@ -1341,7 +1314,6 @@ static void PutPx(int x, int y, uint32_t c, float a)
     *p = Mix(*p, c, a);
 }
 
-
 static void FillRRd(float L, float T, float R, float B, float rad, uint32_t c, float alpha)
 {
     int x0 = (int)floorf(L) - 1, x1 = (int)ceilf(R) + 1, y0 = (int)floorf(T) - 1, y1 = (int)ceilf(B) + 1;
@@ -1358,7 +1330,7 @@ static void FillRRd(float L, float T, float R, float B, float rad, uint32_t c, f
         for (int x = x0; x < x1; x++)
         {
             float px = x + 0.5f, py = y + 0.5f;
-            
+
             if ((px >= L + rr && px <= R - rr && py >= T + 1 && py <= B - 1) ||
                 (py >= T + rr && py <= B - rr && px >= L + 1 && px <= R - 1))
                 PutPx(x, y, c, alpha);
@@ -1366,7 +1338,6 @@ static void FillRRd(float L, float T, float R, float B, float rad, uint32_t c, f
                 PutPx(x, y, c, RRectCov(px, py, L, T, R, B, rad) * alpha);
         }
 }
-
 
 static void StrokeRRd(float L, float T, float R, float B, float rad, float t, uint32_t c, float alpha)
 {
@@ -1387,7 +1358,7 @@ static void StrokeRRd(float L, float T, float R, float B, float rad, float t, ui
             float qx = x + 0.5f, qy = y + 0.5f;
             if ((qx >= L + rr && qx <= R - rr && qy >= T + t + 1 && qy <= B - t - 1) ||
                 (qy >= T + rr && qy <= B - rr && qx >= L + t + 1 && qx <= R - t - 1))
-                continue; 
+                continue;
             float o = RRectCov(x + 0.5f, y + 0.5f, L, T, R, B, rad);
             if (o <= 0)
                 continue;
@@ -1396,8 +1367,7 @@ static void StrokeRRd(float L, float T, float R, float B, float rad, float t, ui
         }
 }
 
-
-static BOOL g_sqCollect; 
+static BOOL g_sqCollect;
 static void LineD(float ax, float ay, float bx, float by, float th, uint32_t c, float alpha)
 {
     if (g_sqCollect)
@@ -1416,7 +1386,6 @@ static void LineD(float ax, float ay, float bx, float by, float th, uint32_t c, 
             PutPx(x, y, c, Clampf(0.5f - d, 0, 1) * alpha);
         }
 }
-
 
 static void RR(int x, int y, int w, int h, int rad, uint32_t c, float a)
 {
@@ -1455,9 +1424,6 @@ static void Txt(const wchar_t *s, int x, int y, int w, int h, HFONT f, uint32_t 
 #define FL_R (DT_RIGHT | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX)
 #define FL_W (DT_LEFT | DT_WORDBREAK | DT_NOPREFIX)
 
-
-
-
 static BOOL IsHover(int id, int arg) { return g_hoverId == id && g_hoverArg == arg; }
 static BOOL IsFocus(int id, int arg) { return g_kbd && g_focusId == id && g_focusArg == arg; }
 
@@ -1494,10 +1460,7 @@ static Hit *HitAt(int px, int py)
     return NULL;
 }
 
-
-
-
-static BOOL g_inContent; 
+static BOOL g_inContent;
 
 static float AnimVal(int id, float target)
 {
@@ -1523,7 +1486,6 @@ static void Toggle(int id, int x, int y, BOOL on, BOOL en)
     Dot(x + kx, y + 12.0f, kr, g_pal->knob, a);
     AddHit(x, y, 44, 24, id, 0, en, g_inContent, 12);
 }
-
 
 static void ToggleA(int id, int arg, int x, int y, BOOL on, BOOL en)
 {
@@ -1559,7 +1521,7 @@ static void Segmented(int id, int x, int y, int w, const wchar_t *const *labels,
 
 static void Button(int id, int arg, int x, int y, int w, int h, const wchar_t *label, int style, BOOL en)
 {
-    
+
     float a = en ? 1.0f : 0.45f;
     BOOL hv = IsHover(id, arg) && en;
     uint32_t fill, tx;
@@ -1624,7 +1586,6 @@ static void Stepper(int id, int x, int y, const wchar_t *text, BOOL en, BOOL can
 {
     StepperA(id, 0, x, y, text, en, canMinus, canPlus);
 }
-
 
 static void SliderRange(int id, int *mn, int *mx, int *step)
 {
@@ -1709,7 +1670,7 @@ static void SliderRange(int id, int *mn, int *mx, int *step)
     case W_SL_FPS_STOCK:
         *mn = 5, *mx = 120, *step = 5;
         break;
-    default: 
+    default:
         *mn = 30, *mx = 100, *step = 5;
         break;
     }
@@ -1738,12 +1699,6 @@ static void Slider(int id, int x, int y, int w, int value, const wchar_t *label,
     }
 }
 
-
-
-
-
-
-
 #define SQ_MAX 1200
 #define SQ_RES 48
 #define SQ_ROW_PITCH 52
@@ -1751,9 +1706,9 @@ static void Slider(int id, int x, int y, int w, int value, const wchar_t *label,
 typedef struct
 {
     short page;
-    int y, rh; 
+    int y, rh;
     wchar_t title[56], desc[80], sec[40];
-    wchar_t ft[56], fd[80], fs[40]; 
+    wchar_t ft[56], fd[80], fs[40];
 } SqEntry;
 static SqEntry g_sq[SQ_MAX];
 static int g_sqN, g_sqPage;
@@ -1764,10 +1719,9 @@ static int g_sqContentH[PAGE_COUNT];
 static wchar_t g_sqQ[64];
 static int g_sqLen, g_sqCaret;
 static int g_sqRes[SQ_RES], g_sqResN, g_sqCur, g_sqTop;
-static int g_sqCaretX, g_sqCaretY; 
+static int g_sqCaretX, g_sqCaretY;
 static int g_flashPage = -1, g_flashY;
 static DWORD g_flashTick;
-
 
 static wchar_t SqFoldCh(wchar_t c)
 {
@@ -1820,7 +1774,7 @@ static float SqFlashAlpha(void)
     return fade * (0.35f + 0.65f * pulse);
 }
 
-static int g_y; 
+static int g_y;
 static int g_cardTop, g_cardH;
 
 static void Section(const wchar_t *t)
@@ -1851,7 +1805,6 @@ static void CardBegin(int h)
     RRs(CX, g_y, CW, h, 12, 1.0f, g_pal->border, 1.0f);
 }
 static void CardEnd(void) { g_y = g_cardTop + g_cardH + 22; }
-
 
 static void RowText(int i, int rh, const wchar_t *title, const wchar_t *desc, int reserve, BOOL en)
 {
@@ -1900,9 +1853,6 @@ static void Hint(const wchar_t *t)
     Txt(t, CX + 4, g_y, CW - 8, 36, g_fSmall, g_pal->sub, FL_W);
     g_y += 40;
 }
-
-
-
 
 static void VkName(int vk, wchar_t *out, int cch)
 {
@@ -2033,7 +1983,6 @@ static void PageGeneral(void)
         RowText(3, RH, L"共通テーマ", L"テーマを一括適用します。デフォルトで標準デザインに戻します。", 315, TRUE);
         Segmented(W_SEG_COMMON_THEME, RightX(300), RowTop(3, RH) + (RH - 34) / 2, 300, sharedThemes, 4,
                   g_commonTheme, TRUE);
-
     }
     CardEnd();
 
@@ -2128,7 +2077,6 @@ static void PageAbout(void)
     CardEnd();
 }
 
-
 static void PageDock(void)
 {
     BOOL on = g_dockOn;
@@ -2198,10 +2146,10 @@ static void PageDock(void)
         RowText(0, RH, L"ドックの形", L"バー: 横長 / 半円: 端を中心に円弧状 / 全円: 端に接する円環状", 250, on);
         Segmented(W_SEG_DKTYPE, RightX(240), RowTop(0, RH) + (RH - 34) / 2, 240, tn, tc, Dock_GetType(), on);
 
-        const wchar_t *dn[8];
+        const wchar_t *dn[12];
         int dc = Dock_StyleCount();
-        if (dc > 8)
-            dc = 8;
+        if (dc > 12)
+            dc = 12;
         for (int i = 0; i < dc; i++)
             dn[i] = Dock_StyleName(i);
         RowText(1, RH, L"デザイン", L"バー・サークルのどちらにも適用されます", 466, on);
@@ -2338,7 +2286,7 @@ static void PageSearch(void)
         if (i > 0)
             RR(CX + 18, top, CW - 36, 1, 0, g_pal->sep, 1.0f);
         RR(CX + 18, top + 16, 28, 28, 8, g_pal->accent, g_dark ? 0.28f : 0.14f);
-        
+
         float mx = CX + 30.5f, my = (float)(top + 29.0f);
         Dot(mx, my, 5.2f, g_pal->accent, 1.0f);
         Dot(mx, my, 3.4f, Mix(g_pal->card, g_pal->accent, g_dark ? 0.28f : 0.14f), 1.0f);
@@ -2363,7 +2311,6 @@ static void PageSearch(void)
     CardEnd();
     WidgetFpsControl(WIDGET_FPS_SEARCH, n > 0);
 }
-
 
 static void PicGlyph(float cx, float cy, uint32_t c)
 {
@@ -2440,7 +2387,6 @@ static void PagePhoto(void)
     Hint(L"デスクトップの画像を右クリックすると、大きさの変更や削除もできます。重なり順は画像ごとに設定できます (初期設定は最奥です)。");
 }
 
-
 static void ClockGlyph(float cx, float cy, uint32_t c, uint32_t bg)
 {
     Dot(cx, cy, 9.0f, c, 1.0f);
@@ -2513,7 +2459,6 @@ static void PageClock(void)
     WidgetFpsControl(WIDGET_FPS_CLOCK, on);
     Hint(L"デスクトップの時計を右クリックしても、デザインの変更や非表示ができます。");
 }
-
 
 static void SysMonGlyph(float cx, float cy, uint32_t c, uint32_t bg)
 {
@@ -2606,7 +2551,6 @@ static void PageSysMon(void)
     Hint(L"最後の1項目は消せません。デスクトップのモニタを右クリックしても、設定を変えられます。");
 }
 
-
 static void MemoGlyph(float cx, float cy, uint32_t c, uint32_t bg)
 {
     (void)bg;
@@ -2688,7 +2632,6 @@ static void PageMemo(void)
     Hint(L"デスクトップのメモをダブルクリックすると書き込めます (外をクリックするか Esc で終わります)。メモを右クリックしても、色や大きさを変えられます。");
 }
 
-
 static void ViewGlyph(float cx, float cy, uint32_t c, uint32_t bg)
 {
     (void)bg;
@@ -2761,14 +2704,13 @@ static void PageViewfolder(void)
     Hint(L"ビューはタイトルバーのドラッグで移動、右下の角で大きさを変えられます。ダブルクリックで巻き上げ、右クリックで名前の変更やビューごとのデザイン変更ができます。削除してもファイル自体は消えません。");
 }
 
-
 static void WeatherGlyph(float cx, float cy, uint32_t c, uint32_t bg)
 {
     Dot(cx - 4.5f, cy - 4.5f, 3.6f, c, 1.0f);
     Ln(cx - 4.5f, cy - 10.5f, cx - 4.5f, cy - 8.8f, 1.5f, c, 1.0f);
     Ln(cx - 10.5f, cy - 4.5f, cx - 8.8f, cy - 4.5f, 1.5f, c, 1.0f);
     Ln(cx - 8.8f, cy - 8.8f, cx - 7.6f, cy - 7.6f, 1.5f, c, 1.0f);
-    Dot(cx + 1.0f, cy + 1.0f, 6.0f, bg, 1.0f); 
+    Dot(cx + 1.0f, cy + 1.0f, 6.0f, bg, 1.0f);
     Dot(cx - 1.5f, cy + 3.0f, 4.0f, c, 1.0f);
     Dot(cx + 2.5f, cy + 0.5f, 5.0f, c, 1.0f);
     Dot(cx + 7.0f, cy + 3.5f, 3.4f, c, 1.0f);
@@ -2868,14 +2810,13 @@ static void PageWeather(void)
     Hint(L"天気は Open-Meteo (open-meteo.com) からインターネット経由で取得し、30分ごとに更新します。デスクトップの天気を右クリックしても、デザイン・場所・単位を変えられます。");
 }
 
-
 static void CurrencyGlyph(float cx, float cy, uint32_t c, uint32_t bg)
 {
     Dot(cx, cy, 9.5f, c, 1.0f);
     Dot(cx, cy, 7.9f, bg, 1.0f);
-    Ln(cx - 3.6f, cy - 4.6f, cx, cy + 0.4f, 1.7f, c, 1.0f); 
+    Ln(cx - 3.6f, cy - 4.6f, cx, cy + 0.4f, 1.7f, c, 1.0f);
     Ln(cx + 3.6f, cy - 4.6f, cx, cy + 0.4f, 1.7f, c, 1.0f);
-    Ln(cx, cy + 0.4f, cx, cy + 5.2f, 1.7f, c, 1.0f); 
+    Ln(cx, cy + 0.4f, cx, cy + 5.2f, 1.7f, c, 1.0f);
     Ln(cx - 3.4f, cy + 1.2f, cx + 3.4f, cy + 1.2f, 1.4f, c, 1.0f);
     Ln(cx - 3.4f, cy + 3.4f, cx + 3.4f, cy + 3.4f, 1.4f, c, 1.0f);
 }
@@ -2883,7 +2824,7 @@ static void CurrencyGlyph(float cx, float cy, uint32_t c, uint32_t bg)
 static void PageCurrency(void)
 {
     BOOL master = Currency_Enabled();
-    BOOL on = master && Currency_WidgetOn(); 
+    BOOL on = master && Currency_WidgetOn();
     int var = Currency_GetVariant();
     int nw = Currency_WidgetCount(), sel = Currency_GetSelected();
     Section(L"通貨レート");
@@ -2936,7 +2877,7 @@ static void PageCurrency(void)
 
         RowText(1, RH, L"このデザインの表示内容", vd[ClampInt(var, 0, 7)], 0, on);
 
-        BOOL themed = var <= 5; 
+        BOOL themed = var <= 5;
         static const wchar_t *const th[4] = {L"スタンダード", L"ネオン", L"オーロラ", L"ノワール"};
         RowText(2, RH, L"テーマ (背景の配色)", themed ? L"背景があるデザインに適用されます" : L"このデザインは背景がないため、テーマは使いません", 400, on);
         Segmented(W_SEG_CCTHEME, RightX(390), RowTop(2, RH) + (RH - 34) / 2, 390, th, 4, Currency_GetTheme(), on && themed);
@@ -3036,7 +2977,6 @@ static void PageCurrency(void)
     Hint(L"レートは CoinGecko (coingecko.com) から、5年・全期間のチャートは CryptoCompare から、インターネット経由で取得します (価格は5分ごとに更新。1か月以上のチャートは古くなったときだけ取り直します) (無料枠の制限があるため、手動更新は15秒に1回まで)。表示は情報提供のみで、投資の助言ではありません。デスクトップのレートを右クリックしても設定を変えられます。");
 }
 
-
 static void StockGlyph(float cx, float cy, uint32_t c)
 {
     Ln(cx - 8, cy - 7, cx - 8, cy + 7, 1.6f, c, 1.0f);
@@ -3049,7 +2989,7 @@ static void StockGlyph(float cx, float cy, uint32_t c)
 static void PageStock(void)
 {
     BOOL master = Stock_Enabled();
-    BOOL on = master && Stock_WidgetOn(); 
+    BOOL on = master && Stock_WidgetOn();
     int var = Stock_GetVariant();
     int nw = Stock_WidgetCount(), sel = Stock_GetSelected();
     Section(L"株価");
@@ -3102,7 +3042,7 @@ static void PageStock(void)
 
         RowText(1, RH, L"このデザインの表示内容", vd[ClampInt(var, 0, 7)], 0, on);
 
-        BOOL themed = var <= 5; 
+        BOOL themed = var <= 5;
         static const wchar_t *const th[4] = {L"スタンダード", L"ネオン", L"オーロラ", L"ノワール"};
         RowText(2, RH, L"テーマ (背景の配色)", themed ? L"背景があるデザインに適用されます" : L"このデザインは背景がないため、テーマは使いません", 400, on);
         Segmented(W_SEG_STTHEME, RightX(390), RowTop(2, RH) + (RH - 34) / 2, 390, th, 4, Stock_GetTheme(), on && themed);
@@ -3198,7 +3138,6 @@ static void PageStock(void)
     Hint(L"株価は Yahoo Finance からインターネット経由で取得し、5分ごとに更新します (手動更新は15秒に1回まで)。公式の API ではないため取得できなくなることがあり、遅れのある値の場合もあります。価格は各銘柄の取引通貨で表示します。情報提供のみで、投資の助言ではありません。");
 }
 
-
 static void WallpaperGlyph(float cx, float cy, uint32_t c, uint32_t bg)
 {
     Dot(cx, cy - 1.0f, 9.0f, c, 1.0f);
@@ -3253,7 +3192,6 @@ static void PageWallpaper(void)
     CardEnd();
     Hint(L"フルスクリーンのゲーム・動画・プレゼンが前面にあるときは、自動で一時停止します。オフにすると元の壁紙に戻ります。");
 }
-
 
 static void NewsGlyph(float cx, float cy, uint32_t c, uint32_t bg)
 {
@@ -3347,7 +3285,6 @@ static void PageNews(void)
     Hint(L"ニュースは各配信元の RSS からインターネット経由で取得し、15分ごとに更新します。好きな RSS を足すには、exe と同じフォルダの news.ini の custom_url に https の URL を書いて、アプリを再起動してください (一覧の最後に出ます)。");
 }
 
-
 static void CalendarGlyph(float cx, float cy, uint32_t c, uint32_t bg)
 {
     FillRRd(F(0) + (cx - 9) * g_dpi, FY(0) + (cy - 8) * g_dpi, (cx + 9) * g_dpi, FY(0) + (cy + 8) * g_dpi, 2.5f * g_dpi,
@@ -3434,9 +3371,6 @@ static void PageCalendar(void)
     Hint(L"日付をダブルクリック (または右クリック →「メモ・色を編集」) すると、その日に色とメモを付けられます。メモのある日には小さな点が付き、マウスを重ねるとメモが表示されます。色・メモは exe と同じフォルダの calendar_notes.txt、そのほかの設定は calendar.ini に保存されます。祝日は内蔵の計算で表示するので、インターネット接続は不要です。");
 }
 
-
-
-
 static const wchar_t *const kNavName[PAGE_COUNT] = {L"全般", L"ドック", L"ランチャー", L"検索バー", L"画像・GIF追加", L"時計", L"天気", L"壁紙（試験的）", L"システムモニタ", L"メモ", L"ビュー", L"通貨", L"ニュース", L"カレンダー", L"株価", L"アプリ情報"};
 static const wchar_t *const kPageSub[PAGE_COUNT] = {
     L"使う機能の切り替えと、アプリ全体の設定です。",
@@ -3460,7 +3394,7 @@ static void NavIcon(int page, float cx, float cy, uint32_t c, uint32_t bg)
 {
     switch (page)
     {
-    case PAGE_GENERAL: 
+    case PAGE_GENERAL:
         for (int i = 0; i < 3; i++)
         {
             float y = cy - 6 + i * 6;
@@ -3468,14 +3402,14 @@ static void NavIcon(int page, float cx, float cy, uint32_t c, uint32_t bg)
             Dot(cx + (i == 1 ? 3.0f : (i == 0 ? -3.0f : 1.0f)), y, 2.6f, c, 1.0f);
         }
         break;
-    case PAGE_DOCK: 
+    case PAGE_DOCK:
         FillRRd(F(0) + (cx - 9) * g_dpi, FY(0) + (cy + 2) * g_dpi, (cx + 9) * g_dpi, FY(0) + (cy + 8) * g_dpi,
                 3 * g_dpi, c, 1.0f);
         for (int i = 0; i < 3; i++)
             FillRRd((cx - 7 + i * 5.6f) * g_dpi, FY(0) + (cy - 7) * g_dpi, (cx - 7 + i * 5.6f + 4) * g_dpi,
                     FY(0) + (cy - 3) * g_dpi, 1.2f * g_dpi, c, 1.0f);
         break;
-    case PAGE_LAUNCHER: 
+    case PAGE_LAUNCHER:
         for (int j = 0; j < 3; j++)
             for (int i = 0; i < 3; i++)
                 FillRRd((cx - 8 + i * 6.0f) * g_dpi, FY(0) + (cy - 8 + j * 6.0f) * g_dpi,
@@ -3521,7 +3455,7 @@ static void NavIcon(int page, float cx, float cy, uint32_t c, uint32_t bg)
         Dot(cx, cy - 3.2f, 1.1f, c, 1.0f);
         Ln(cx, cy - 0.5f, cx, cy + 4.0f, 1.8f, c, 1.0f);
         break;
-    default: 
+    default:
         Dot(cx - 2, cy - 2, 6.2f, c, 1.0f);
         Dot(cx - 2, cy - 2, 4.4f, bg, 1.0f);
         Ln(cx + 2.6f, cy + 2.6f, cx + 8, cy + 8, 2.0f, c, 1.0f);
@@ -3584,7 +3518,6 @@ static void DrawPageBody(int p)
     }
 }
 
-
 static void SqBuild(void)
 {
     RECT sc = g_clip;
@@ -3615,7 +3548,6 @@ static void SqBuild(void)
     g_nhit = sn;
     g_inContent = sic;
 }
-
 
 static void SqSearch(void)
 {
@@ -3663,7 +3595,7 @@ static void SqSearch(void)
         if (!ok)
             continue;
         if (e->rh < 0)
-            sc += 2; 
+            sc += 2;
         int pos = g_sqResN;
         while (pos > 0 && score[pos - 1] < sc)
             pos--;
@@ -3682,7 +3614,6 @@ static void SqSearch(void)
     }
 }
 
-
 static void NavReveal(int n)
 {
     int t = n * NAV_PITCH, b = t + NAV_H, viewH = NAV_VIEW_H;
@@ -3693,7 +3624,6 @@ static void NavReveal(int n)
         g_navTop = b + 4 - viewH;
     g_navTop = ClampInt(g_navTop, 0, maxScr);
 }
-
 
 static void SqRevealRes(void)
 {
@@ -3707,13 +3637,11 @@ static void SqRevealRes(void)
     g_sqTop = ClampInt(g_sqTop, 0, maxScr);
 }
 
-
 static void NavFade(int y, int dir)
 {
     for (int k = 0; k < 14; k++)
         RR(0, dir > 0 ? y + k : y - k, SIDE_W - 1, 1, 0, g_pal->side, 1.0f - k / 14.0f);
 }
-
 
 static void NavScrollDeco(float sc, int maxScr, int viewH, int total, int listT, int listB)
 {
@@ -3728,7 +3656,6 @@ static void NavScrollDeco(float sc, int maxScr, int viewH, int total, int listT,
     FillRRd(F(SIDE_W - 8), ty * g_dpi, F(SIDE_W - 5), (ty + th) * g_dpi, 1.5f * g_dpi, g_pal->sub, 0.45f);
 }
 
-
 static void DrawSearchField(void)
 {
     int x = 14, y = SQ_TOP, w = SIDE_W - 28, h = 32;
@@ -3740,7 +3667,6 @@ static void DrawSearchField(void)
     else
         RRs(x, y, w, h, 10, 1.0f, g_pal->border, 1.0f);
 
-    
     float mx = (float)(x + 18), my = y + h * 0.5f;
     uint32_t ic = g_sqFocus ? g_pal->accent : g_pal->sub;
     Dot(mx - 1.5f, my - 1.5f, 5.2f, ic, 1.0f);
@@ -3752,7 +3678,7 @@ static void DrawSearchField(void)
     SelectObject(g_mem, g_fBody);
     if (g_sqCaret > 0)
         GetTextExtentPoint32W(g_mem, g_sqQ, g_sqCaret, &a);
-    int offDev = a.cx > S(tw) ? a.cx - S(tw) : 0; 
+    int offDev = a.cx > S(tw) ? a.cx - S(tw) : 0;
     RECT keep = g_clip;
     if (g_clip.left < S(tx))
         g_clip.left = S(tx);
@@ -3770,7 +3696,7 @@ static void DrawSearchField(void)
 
     AddHit(x, y, g_sqLen > 0 ? w - 32 : w, h, W_SQFIELD, 0, TRUE, FALSE, 10);
     if (g_sqLen > 0)
-    { 
+    {
         float cx = (float)(x + w - 18);
         BOOL ch = IsHover(W_SQCLEAR, 0);
         Dot(cx, my, 8.0f, g_pal->sub, ch ? 0.5f : 0.28f);
@@ -3779,7 +3705,6 @@ static void DrawSearchField(void)
         AddHit(x + w - 32, y + 4, 28, 24, W_SQCLEAR, 0, TRUE, FALSE, 12);
     }
 }
-
 
 static void DrawSearchResults(int listT, int listB, int viewH, uint32_t selBg)
 {
@@ -3844,12 +3769,10 @@ static void DrawSidebar(void)
     FillRRd(0, 0, F(SIDE_W), (float)g_ph, 0, g_pal->side, 1.0f);
     RR(SIDE_W - 1, 0, 1, WIN_H, 0, g_pal->border, 0.8f);
 
-    
     Txt(L"PromDock", 24, 12, SIDE_W - 48, 30, g_fApp, g_pal->text, FL_L);
     Txt(L"設定", 24, 14, SIDE_W - 48, 26, g_fSmall, g_pal->sub, FL_R);
     DrawSearchField();
 
-    
     int viewH = NAV_VIEW_H, total = NAV_TOTAL;
     int maxScr = total > viewH ? total - viewH : 0;
     if (g_page != g_navSeen)
@@ -3861,7 +3784,6 @@ static void DrawSidebar(void)
     float sc = Clampf(AnimVal(NAV_SCR_ANIM, (float)g_navTop), 0.0f, (float)maxScr);
     int scI = (int)(sc + 0.5f);
 
-    
     int listT = NAV_TOP - 6, listB = NAV_TOP + viewH;
     if (g_clip.top < S(listT))
         g_clip.top = S(listT);
@@ -3876,7 +3798,6 @@ static void DrawSidebar(void)
         return;
     }
 
-    
     float pos = AnimVal(NAV_ANIM + PAGE_COUNT, (float)g_page);
     {
         float py = (float)NAV_TOP + pos * NAV_PITCH - (float)scI;
@@ -3892,18 +3813,18 @@ static void DrawSidebar(void)
             continue;
         BOOL sel = i == g_page;
         float hv = AnimVal(NAV_ANIM + i, IsHover(W_NAV, i) ? 1.0f : 0.0f);
-        float sa = Clampf(1.0f - fabsf(pos - (float)i), 0.0f, 1.0f); 
+        float sa = Clampf(1.0f - fabsf(pos - (float)i), 0.0f, 1.0f);
         float ha = hv * (1.0f - sa);
         uint32_t base = Mix(g_pal->side, g_pal->fieldHover, 0.75f * ha);
-        uint32_t bg = Mix(base, selBg, sa); 
+        uint32_t bg = Mix(base, selBg, sa);
         if (ha > 0.01f)
             RR(x, y, w, h, 10, g_pal->fieldHover, 0.75f * ha);
-        int nx = (int)(2.0f * ha + 0.5f); 
+        int nx = (int)(2.0f * ha + 0.5f);
         float act = hv > sa ? hv : sa;
         NavIcon(i, (float)(x + 30 + nx), (float)y + NAV_H * 0.5f, Mix(g_pal->sub, g_pal->accent, sa), bg);
         Txt(kNavName[i], x + 54 + nx, y, w - 60 - nx, h, sel ? g_fSec : g_fBody,
             Mix(g_pal->sub, g_pal->text, 0.62f + 0.38f * act), FL_L);
-        
+
         int hy = y < NAV_TOP ? NAV_TOP : y, hb = y + h > listB ? listB : y + h;
         if (hb - hy >= 10)
             AddHit(x, hy, w, hb - hy, W_NAV, i, TRUE, FALSE, 10);
@@ -3947,7 +3868,7 @@ static void DrawFooter(void)
         Button(W_BTN_OK, 0, WIN_W - 36 - 112, y + (FOOT_H - 38) / 2, 112, 38, L"閉じる", 1, TRUE);
 }
 
-static float g_scrollShown; 
+static float g_scrollShown;
 
 static void DrawScrollbar(int vh)
 {
@@ -3964,7 +3885,7 @@ static void DrawScrollbar(int vh)
 static void DrawAll(void)
 {
     g_nhit = 0;
-    
+
     g_clip.left = 0;
     g_clip.top = 0;
     g_clip.right = g_pw;
@@ -3981,7 +3902,6 @@ static void DrawAll(void)
     g_scrollShown = AnimVal(SCROLL_ANIM + g_page, (float)g_scroll[g_page]);
     g_scrollShown = Clampf(g_scrollShown, 0.0f, (float)maxScroll);
 
-    
     g_clip.left = S(SIDE_W);
     g_clip.top = S(HEAD_H);
     g_clip.right = g_pw;
@@ -3993,7 +3913,6 @@ static void DrawAll(void)
     g_contentH = g_y + 8;
     g_inContent = FALSE;
 
-    
     g_clip.left = 0;
     g_clip.top = 0;
     g_clip.right = g_pw;
@@ -4004,15 +3923,11 @@ static void DrawAll(void)
     DrawSidebar();
 }
 
-
-
-
 static void Redraw(void)
 {
     if (g_set)
         InvalidateRect(g_set, NULL, FALSE);
 }
-
 
 static void SqChanged(void)
 {
@@ -4021,7 +3936,7 @@ static void SqChanged(void)
     if (g_sqLen == 0)
     {
         g_sqResN = 0;
-        g_sqDirty = TRUE; 
+        g_sqDirty = TRUE;
     }
     else
     {
@@ -4090,7 +4005,7 @@ static void SqGo(int e)
         g_page = p;
         g_focusId = W_NONE;
     }
-    g_contentH = g_sqContentH[p]; 
+    g_contentH = g_sqContentH[p];
     int vh = WIN_H - FOOT_H - HEAD_H, mx = g_contentH - vh;
     g_scroll[p] = ClampInt(q->y - 16, 0, mx < 0 ? 0 : mx);
     if (q->rh >= 0)
@@ -4117,7 +4032,6 @@ static void SetPage(int p)
     g_focusId = W_NONE;
     Redraw();
 }
-
 
 static void ToggleFeature(int which)
 {
@@ -4230,7 +4144,7 @@ static void SetSlider(int id, int value, BOOL commit)
         Settings_SetWidgetFps((WidgetFpsType)(id - W_SL_FPS_DOCK), value);
         break;
     }
-    if (commit && id <= W_SL_OPACITY) 
+    if (commit && id <= W_SL_OPACITY)
         Dock_SaveSettings();
     Redraw();
 }
@@ -4309,7 +4223,6 @@ static void SliderFromX(const Hit *h, int px, BOOL commit)
     SetSlider(h->id, mn + (int)(t * (mx - mn) + 0.5f), commit);
 }
 
-
 static const int kHotkeys[] = {VK_F1, VK_F2, VK_F3, VK_F4, VK_F5, VK_F6, VK_F7,
                                VK_F8, VK_F9, VK_F10, VK_F11, VK_F12, VK_PAUSE, VK_SCROLL};
 #define N_HOTKEYS ((int)(sizeof(kHotkeys) / sizeof(kHotkeys[0])))
@@ -4350,7 +4263,7 @@ static void ShowDropdown(HWND hwnd, const Hit *h)
         for (int i = 0; i < n; i++)
         {
             if (i == 1 || i == 6)
-                AppendMenuW(m, MF_SEPARATOR, 0, NULL); 
+                AppendMenuW(m, MF_SEPARATOR, 0, NULL);
             AppendMenuW(m, MF_STRING | (i == g_lnDesign ? MF_CHECKED : 0), (UINT_PTR)(i + 1), Launcher_DesignName(i));
         }
     }
@@ -4769,7 +4682,7 @@ static void Activate(HWND hwnd, const Hit *h)
         Redraw();
         break;
     case W_BTN_DEL:
-        SearchBar_Remove(h->arg); 
+        SearchBar_Remove(h->arg);
         Redraw();
         break;
     case W_BTN_MOVE:
@@ -4801,7 +4714,7 @@ static void Activate(HWND hwnd, const Hit *h)
         break;
     }
     case W_BTN_PFDEL:
-        PhotoFrame_Remove(h->arg); 
+        PhotoFrame_Remove(h->arg);
         Redraw();
         break;
     case W_TG_CLOCK:
@@ -5069,7 +4982,7 @@ static void Activate(HWND hwnd, const Hit *h)
         Redraw();
         break;
     case W_BTN_CCSEARCH:
-        EnableWindow(hwnd, FALSE); 
+        EnableWindow(hwnd, FALSE);
         Currency_SearchAdd(hwnd);
         EnableWindow(hwnd, TRUE);
         SetForegroundWindow(hwnd);
@@ -5130,7 +5043,7 @@ static void Activate(HWND hwnd, const Hit *h)
         Redraw();
         break;
     case W_BTN_STSEARCH:
-        EnableWindow(hwnd, FALSE); 
+        EnableWindow(hwnd, FALSE);
         Stock_SearchAdd(hwnd);
         EnableWindow(hwnd, TRUE);
         SetForegroundWindow(hwnd);
@@ -5160,12 +5073,11 @@ static void Activate(HWND hwnd, const Hit *h)
     }
 }
 
-
 static void FocusMove(int dir)
 {
     if (g_nhit <= 0)
         return;
-    
+
     if (g_kbd && g_focusId == W_NAV)
     {
         int n = g_focusArg + dir;
@@ -5189,7 +5101,7 @@ static void FocusMove(int dir)
         {
             g_focusId = g_hit[i].id;
             g_focusArg = g_hit[i].arg;
-            
+
             if (g_hit[i].content)
             {
                 int top = (int)(g_hit[i].r.top / g_dpi), bot = (int)(g_hit[i].r.bottom / g_dpi);
@@ -5226,7 +5138,7 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     {
     case WM_CREATE:
     {
-        g_set = hwnd; 
+        g_set = hwnd;
         RECT rc;
         GetClientRect(hwnd, &rc);
         g_pw = rc.right;
@@ -5287,7 +5199,7 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 float d = g_at[i] - g_av[i];
                 if (fabsf(d) > (i >= SCROLL_ANIM ? 0.4f : 0.003f))
                 {
-                    g_av[i] += d * (i >= SCROLL_ANIM ? 0.22f : 0.42f); 
+                    g_av[i] += d * (i >= SCROLL_ANIM ? 0.22f : 0.42f);
                     any = TRUE;
                 }
                 else
@@ -5395,7 +5307,7 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             g_dragSlider = FALSE;
             if (GetCapture() == hwnd)
                 ReleaseCapture();
-            SetSlider(g_dragId, SliderGet(g_dragId), TRUE); 
+            SetSlider(g_dragId, SliderGet(g_dragId), TRUE);
             g_pressId = W_NONE;
             return 0;
         }
@@ -5406,7 +5318,7 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         g_pressId = W_NONE;
         if (h && h->en && h->id == id && h->arg == arg)
         {
-            Hit copy = *h; 
+            Hit copy = *h;
             Activate(hwnd, &copy);
         }
         return 0;
@@ -5423,10 +5335,10 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     case WM_MOUSEWHEEL:
     {
         int d = GET_WHEEL_DELTA_WPARAM(wp);
-        POINT pt = {GET_X_LPARAM(lp), GET_Y_LPARAM(lp)}; 
+        POINT pt = {GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
         ScreenToClient(hwnd, &pt);
         if (pt.x < S(SIDE_W))
-        { 
+        {
             if (g_sqLen > 0)
             {
                 int tot = g_sqResN * SQ_ROW_PITCH - (SQ_ROW_PITCH - SQ_ROW_H);
@@ -5461,7 +5373,7 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
         }
         if (!g_sqFocus)
-        { 
+        {
             if (c == 32 || (GetKeyState(VK_CONTROL) & 0x8000))
                 return 0;
             g_sqFocus = TRUE;
@@ -5472,7 +5384,7 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     }
 
     case WM_IME_STARTCOMPOSITION:
-    { 
+    {
         g_sqFocus = TRUE;
         HIMC imc = ImmGetContext(hwnd);
         if (imc)
@@ -5492,13 +5404,13 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             ImmReleaseContext(hwnd, imc);
         }
         Redraw();
-        break; 
+        break;
     }
 
     case WM_KEYDOWN:
     {
         if ((GetKeyState(VK_CONTROL) & 0x8000) && wp == 'F')
-        { 
+        {
             g_sqFocus = TRUE;
             g_sqCaret = g_sqLen;
             Redraw();
@@ -5550,7 +5462,7 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             case VK_DELETE:
                 SqDelete(g_sqCaret);
                 return 0;
-            case VK_SPACE: 
+            case VK_SPACE:
                 return 0;
             case VK_TAB:
                 g_sqFocus = FALSE;
@@ -5613,17 +5525,19 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                      h->id == W_SEG_CLSTYLE || h->id == W_SEG_CLVAR || h->id == W_SEG_DKSTYLE || h->id == W_SEG_DKTYPE || h->id == W_SEG_DKZ || h->id == W_SEG_DKSEL || h->id == W_SEG_WVAR || h->id == W_SEG_WUNIT || h->id == W_SEG_SMINT || h->id == W_SEG_NWCNT || h->id == W_SEG_CALWS)
             {
                 int n = (h->id >= W_SEG_INSTANCE_ZORDER_BASE &&
-                         h->id < W_SEG_INSTANCE_ZORDER_BASE + W_SEG_INSTANCE_ZORDER_COUNT * W_SEG_INSTANCE_ZORDER_GROUPS) ? 2
-                                                          : h->id == W_SEG_DKSEL ? Dock_Count() : h->id == W_SEG_DKZ ? 2
-                                                          : h->id == W_SEG_DKTYPE                          ? Dock_TypeCount()
-                                                          : h->id == W_SEG_DKSTYLE                         ? Dock_StyleCount()
-                                                          : h->id == W_SEG_THEME                           ? 3
-                                                          : h->id == W_SEG_ACCENT                          ? 2
-                                                          : h->id == W_SEG_LANGUAGE                        ? 3
-                                                          : h->id == W_SEG_COMMON_THEME                    ? 4
-                                                          : h->id == W_SEG_WIDGET_ZORDER                   ? 2
-                                                          : h->id == W_SEG_SMINT                           ? 3
-                                                                                                           : ((h->id == W_SEG_LNSTYLE || h->id == W_SEG_CLSTYLE || h->id == W_SEG_WUNIT || h->id == W_SEG_CALWS) ? 2 : (h->id == W_SEG_WVAR ? Weather_VariantCount() : (h->id == W_SEG_CLVAR ? Clock_VariantCount(Clock_GetStyle()) : 4)));
+                         h->id < W_SEG_INSTANCE_ZORDER_BASE + W_SEG_INSTANCE_ZORDER_COUNT * W_SEG_INSTANCE_ZORDER_GROUPS)
+                            ? 2
+                        : h->id == W_SEG_DKSEL         ? Dock_Count()
+                        : h->id == W_SEG_DKZ           ? 2
+                        : h->id == W_SEG_DKTYPE        ? Dock_TypeCount()
+                        : h->id == W_SEG_DKSTYLE       ? Dock_StyleCount()
+                        : h->id == W_SEG_THEME         ? 3
+                        : h->id == W_SEG_ACCENT        ? 2
+                        : h->id == W_SEG_LANGUAGE      ? 3
+                        : h->id == W_SEG_COMMON_THEME  ? 4
+                        : h->id == W_SEG_WIDGET_ZORDER ? 2
+                        : h->id == W_SEG_SMINT         ? 3
+                                                       : ((h->id == W_SEG_LNSTYLE || h->id == W_SEG_CLSTYLE || h->id == W_SEG_WUNIT || h->id == W_SEG_CALWS) ? 2 : (h->id == W_SEG_WVAR ? Weather_VariantCount() : (h->id == W_SEG_CLVAR ? Clock_VariantCount(Clock_GetStyle()) : 4)));
                 int a = ClampInt(h->arg + d, 0, n - 1);
                 Hit copy = *h;
                 copy.arg = a;
@@ -5674,8 +5588,8 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
 static void OpenSettingsWindow(int page)
 {
-    g_navSeen = -1; 
-    g_sqQ[0] = 0;   
+    g_navSeen = -1;
+    g_sqQ[0] = 0;
     g_sqLen = g_sqCaret = g_sqResN = 0;
     g_sqFocus = FALSE;
     g_sqDirty = TRUE;
@@ -5725,12 +5639,10 @@ static void OpenSettingsWindow(int page)
     SetForegroundWindow(g_set);
 }
 
-
 BOOL Settings_IsDark(void) { return g_theme == 2 ? TRUE : (g_theme == 1 ? FALSE : SystemIsDark()); }
 
 void Settings_Open(void) { OpenSettingsWindow(-1); }
 void Settings_OpenPage(int page) { OpenSettingsWindow(page); }
-
 
 BOOL Settings_PreTranslate(MSG *m)
 {
@@ -5749,9 +5661,6 @@ void Settings_RefreshCurrency(void) { Redraw(); }
 void Settings_RefreshStock(void) { Redraw(); }
 void Settings_RefreshNews(void) { Redraw(); }
 void Settings_RefreshCalendar(void) { Redraw(); }
-
-
-
 
 static void AddTray(void)
 {
@@ -5809,7 +5718,7 @@ static LRESULT CALLBACK HostProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     if (g_msgTaskbar && msg == g_msgTaskbar)
     {
         g_trayAdded = FALSE;
-        AddTray(); 
+        AddTray();
         return 0;
     }
     switch (msg)
@@ -5820,7 +5729,7 @@ static LRESULT CALLBACK HostProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         else if (LOWORD(lp) == WM_RBUTTONUP)
             ShowTrayMenu(hwnd);
         return 0;
-    case WM_SHOWSETTINGS: 
+    case WM_SHOWSETTINGS:
         OpenSettingsWindow(-1);
         return 0;
     case WM_QUERYENDSESSION:
@@ -5836,7 +5745,6 @@ static LRESULT CALLBACK HostProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
-
 static HFONT MakeFont(const LOGFONTW *base, int px, int weight)
 {
     LOGFONTW lf = *base;
@@ -5851,7 +5759,6 @@ BOOL Settings_Init(HINSTANCE hInst)
 {
     g_hInst = hInst;
 
-    
     g_mutex = CreateMutexW(NULL, FALSE, L"PromDockSingleton");
     if (GetLastError() == ERROR_ALREADY_EXISTS)
     {
@@ -5887,7 +5794,6 @@ BOOL Settings_Init(HINSTANCE hInst)
     else
         wcscpy(g_ini, L"settings.ini");
 
-    
     {
         RECT wa;
         SystemParametersInfoW(SPI_GETWORKAREA, 0, &wa, 0);
@@ -5900,7 +5806,7 @@ BOOL Settings_Init(HINSTANCE hInst)
 
     g_icon = LoadAppIco(GetSystemMetrics(SM_CXICON));
     g_iconSm = LoadAppIco(GetSystemMetrics(SM_CXSMICON));
-    if (!g_icon) 
+    if (!g_icon)
         g_icon = MakeAppIcon();
     if (!g_iconSm)
         g_iconSm = g_icon;
@@ -5932,7 +5838,7 @@ BOOL Settings_Init(HINSTANCE hInst)
 
     if (g_first)
     {
-        
+
         OpenSettingsWindow(PAGE_GENERAL);
         MSG m;
         while (g_set && GetMessageW(&m, NULL, 0, 0) > 0)
@@ -5941,7 +5847,7 @@ BOOL Settings_Init(HINSTANCE hInst)
             DispatchMessageW(&m);
         }
         if (!g_accepted)
-        { 
+        {
             Settings_Shutdown();
             return FALSE;
         }
@@ -5949,7 +5855,7 @@ BOOL Settings_Init(HINSTANCE hInst)
     }
 
     AddTray();
-    Wallpaper_Init(hInst); 
+    Wallpaper_Init(hInst);
     Updater_CheckOnStartup(g_host);
     return TRUE;
 }

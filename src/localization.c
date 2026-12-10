@@ -180,6 +180,7 @@ static const LocaleEntry g_english[] = {
     {L"ネオン", L"Neon"},
     {L"オーロラ", L"Aurora"},
     {L"ノワール", L"Noir"},
+    {L"ブラス", L"Brass"},
     {L"デフォルト", L"Default"},
     {L"CPU", L"CPU"},
     {L"メモリ", L"Memory"},

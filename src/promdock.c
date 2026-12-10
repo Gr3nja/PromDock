@@ -1,4 +1,3 @@
-
 #define _CRT_SECURE_NO_WARNINGS
 #define UNICODE
 #define _UNICODE
@@ -285,7 +284,7 @@ static DockState *NewDock(void)
 /*   バーの形・色・影・枠線・実行中の目印・ラベルをテーマごとに持つ。            */
 /*   新しいデザインは g_themes に1行足して N_STYLES を増やすだけ。            */
 /* ------------------------------------------------------------------ */
-#define N_STYLES 8
+#define N_STYLES 9
 typedef struct
 {
     float r, g, b, a; /* r,g,b: 0..255 / a: 0..1 */
@@ -312,6 +311,7 @@ typedef struct
     Style label;                        /* ラベルの背景・枠線 */
     float labelRad;                     /* ラベルの角丸 (高さに対する比。0.5でピル) */
     Col labelTxt;                       /* ラベルの文字色 */
+    float bevel;                        /* 立体感 (0で無し): 上面ハイライト + 金属の縁 + 下側の厚み */
 } Theme;
 
 static const Theme g_themes[N_STYLES] = {
@@ -338,6 +338,9 @@ static const Theme g_themes[N_STYLES] = {
 
     /* 7: ノワール (黒 + シャンパンゴールドの細い縁と目印。ほぼ直角に近い角丸) */
     {L"ノワール", FALSE, 14.0f, 10.0f, 8.0f, 10.0f, 6.0f, 1.0f, {6, 6, 7, 0.95f}, {14, 14, 15, 0.95f}, FALSE, {196, 164, 104, 0.35f}, {222, 190, 130, 0.85f}, 1.0f, 0.0f, 0.0f, {0, 0, 0, 0.60f}, 10.0f, 0, 2.2f, {222, 190, 130, 1.0f}, FALSE, 0.22f, {6, 6, 7, 0.96f, 222, 190, 130, 0.50f}, 0.18f, {240, 230, 210, 1.0f}},
+
+    /* 8: ブラス (黒い金属の厚板 + 真鍮色の面取りと下縁。立体的な黒×ゴールド) */
+    {L"ブラス", FALSE, 16.0f, 12.0f, 10.0f, 12.0f, 8.0f, 1.0f, {34, 33, 32, 0.97f}, {8, 8, 8, 0.98f}, FALSE, {246, 214, 150, 0.95f}, {128, 98, 52, 0.95f}, 1.5f, 0.0f, 0.0f, {0, 0, 0, 0.70f}, 14.0f, 1, 2.6f, {232, 196, 124, 1.0f}, TRUE, 0.28f, {14, 13, 12, 0.96f, 214, 178, 108, 0.70f}, 0.20f, {244, 228, 196, 1.0f}, 1.0f},
 };
 static const Theme *Th(void) { return &g_themes[g_style]; }
 
@@ -1738,6 +1741,17 @@ static void DrawPanel(float u0, float v0, float u1, float v1, float rad, const T
                             OVER(Lerpf(c0->r, c1->r, g), Lerpf(c0->g, c1->g, g), Lerpf(c0->b, c1->b, g),
                                  Lerpf(c0->a, c1->a, g) * bc);
                         }
+                    }
+                    if (t->bevel > 0.0f)
+                    {                        /* 立体感: 面取りの明暗 (外側=金の反射 / 内側=影) と、下面の厚み */
+                        float depth = -dist; /* 縁からの内向き距離 */
+                        float bz = 5.0f * d; /* 面取り幅 */
+                        float ramp = Clamp01(1.0f - depth / bz);
+                        float fv = 1.0f - tv; /* 画面端側ほど大 */
+                        OVER(255.0f, 226.0f, 160.0f, t->bevel * 0.34f * ramp * ramp * Clamp01(tv * 1.6f - 0.1f));
+                        OVER(0.0f, 0.0f, 0.0f, t->bevel * 0.30f * ramp * Clamp01(fv * 1.6f - 0.2f));
+                        float slab = Clamp01((0.34f - tv) / 0.34f); /* 画面端寄りの帯 = 台座の側面 */
+                        OVER(176.0f, 138.0f, 74.0f, t->bevel * 0.55f * slab * slab * outer);
                     }
                 }
             }

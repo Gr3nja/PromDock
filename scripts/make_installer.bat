@@ -8,6 +8,7 @@ rem ============================================================
 setlocal
 cd /d "%~dp0.."
 set "RC=0"
+set "OUTDIR=%CD%\output"
 
 rem --- build.bat の最後の pause を抑止 (こちらで最後に1回だけ待つ) ---
 set "NOPAUSE=1"
@@ -40,19 +41,38 @@ if not exist installer\PromDock.iss (
   goto :done
 )
 
+for /f "tokens=3" %%V in ('findstr /b /c:"#define MyAppVersion" installer\PromDock.iss') do set "APPVER=%%~V"
+if not defined APPVER (
+  echo [ERROR] MyAppVersion was not found in installer\PromDock.iss.
+  set "RC=1"
+  goto :done
+)
+if not exist "%OUTDIR%" mkdir "%OUTDIR%"
+if errorlevel 1 (
+  echo [ERROR] Could not create output folder: "%OUTDIR%"
+  set "RC=1"
+  goto :done
+)
+
 rem --- resources\promdock.ico があればインストーラーのアイコンにも使う (無くてもOK) ---
 set "ISARGS=/Q"
 if exist resources\promdock.ico set "ISARGS=%ISARGS% /DUseIcon"
 
-"%ISCC%" %ISARGS% installer\PromDock.iss
+"%ISCC%" %ISARGS% /O"%OUTDIR%" installer\PromDock.iss
 if errorlevel 1 (
   echo.
   echo [ERROR] Installer build failed.
   set "RC=1"
   goto :done
 )
+if not exist "%OUTDIR%\PromDock_Setup_%APPVER%.exe" (
+  echo.
+  echo [ERROR] Installer was not created: "%OUTDIR%\PromDock_Setup_%APPVER%.exe"
+  set "RC=1"
+  goto :done
+)
 echo.
-echo Installer OK: see the "output" folder.
+echo Installer OK: "%OUTDIR%\PromDock_Setup_%APPVER%.exe"
 
 :done
 rem --- keep the window open when launched by double-click ---

@@ -325,6 +325,26 @@ const wchar_t *News_CardStyleName(int i);
 int News_GetCardStyle(void);
 void News_SetCardStyle(int i);
 
+BOOL GitHub_Enabled(void);
+void GitHub_SetEnabled(BOOL on);
+void GitHub_RepositoryLabel(wchar_t *out, int cch);
+BOOL GitHub_PickRepository(HWND owner);
+void GitHub_Refresh(void);
+void GitHub_Status(wchar_t *out, int cch);
+int GitHub_GetSize(void);
+void GitHub_SetSize(int pct);
+int GitHub_GetOpacity(void);
+void GitHub_SetOpacity(int pct);
+BOOL GitHub_Movable(void);
+void GitHub_SetMovable(BOOL on);
+void GitHub_ResetPosition(void);
+int GitHub_GetZOrder(void);
+void GitHub_SetZOrder(int zOrder);
+int GitHub_GetWidgetDesign(void);
+void GitHub_SetWidgetDesign(int design);
+int GitHub_GetGraphDesign(void);
+void GitHub_SetGraphDesign(int design);
+
 BOOL Calendar_Enabled(void);
 void Calendar_SetEnabled(BOOL on);
 int Calendar_VariantCount(void);
@@ -482,6 +502,8 @@ enum
     W_SL_NWOPA,
     W_SL_CALSIZE,
     W_SL_CALOPA,
+    W_SL_GHSIZE,
+    W_SL_GHOPA,
     W_SL_FPS_DOCK,
     W_SL_FPS_LAUNCHER,
     W_SL_FPS_SEARCH,
@@ -619,6 +641,13 @@ enum
     W_BTN_NWREFRESH,
     W_TG_NWMOVE,
     W_BTN_NWRESET,
+    W_TG_GITHUB,
+    W_BTN_GHREPO,
+    W_BTN_GHREFRESH,
+    W_TG_GHMOVE,
+    W_BTN_GHRESET,
+    W_SEG_GHSTYLE,
+    W_SEG_GHGRAPHSTYLE,
     W_TG_CAL,
     W_DD_CALVAR,
     W_SEG_CALWS,
@@ -709,6 +738,7 @@ enum
     PAGE_MEMO,
     PAGE_VIEW,
     PAGE_CURRENCY,
+    PAGE_GITHUB,
     PAGE_NEWS,
     PAGE_CALENDAR,
     PAGE_STOCK,
@@ -1071,6 +1101,9 @@ static void SetPageWidgetZOrder(int zOrder)
     case PAGE_CURRENCY:
         Currency_SetZOrder(Currency_GetSelected(), zOrder);
         break;
+    case PAGE_GITHUB:
+        GitHub_SetZOrder(zOrder);
+        break;
     case PAGE_NEWS:
         News_SetZOrder(zOrder);
         break;
@@ -1419,6 +1452,23 @@ static void Txt(const wchar_t *s, int x, int y, int w, int h, HFONT f, uint32_t 
     SelectClipRgn(g_mem, NULL);
     DeleteObject(rg);
 }
+
+static void StrikeText(HFONT f, int x, int y, const wchar_t *s)
+{
+    SIZE sz;
+    HGDIOBJ old = SelectObject(g_mem, f);
+    if (GetTextExtentPoint32W(g_mem, s, (int)wcslen(s), &sz))
+    {
+        uint32_t col = g_dark ? 0xD8A0A0 : 0xA83A3A;
+        Ln((float)x - 3.0f, (float)y, (float)x + (float)sz.cx / g_dpi + 3.0f, (float)y,
+           2.2f, col, 1.0f);
+        Ln((float)x - 3.0f, (float)y + 1.2f,
+           (float)x + (float)sz.cx / g_dpi + 3.0f, (float)y + 1.2f,
+           0.55f, col, 0.55f);
+    }
+    SelectObject(g_mem, old);
+}
+
 #define FL_L (DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX)
 #define FL_C (DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX)
 #define FL_R (DT_RIGHT | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX)
@@ -1654,6 +1704,12 @@ static void SliderRange(int id, int *mn, int *mx, int *step)
     case W_SL_CALOPA:
         *mn = 30, *mx = 100, *step = 5;
         break;
+    case W_SL_GHSIZE:
+        *mn = 70, *mx = 150, *step = 5;
+        break;
+    case W_SL_GHOPA:
+        *mn = 30, *mx = 100, *step = 5;
+        break;
     case W_SL_FPS_DOCK:
     case W_SL_FPS_LAUNCHER:
     case W_SL_FPS_SEARCH:
@@ -1886,7 +1942,7 @@ static void PageGeneral(void)
     }
 
     Section(L"機能");
-    CardBegin(RH * 14);
+    CardBegin(RH * 15);
     {
         RowText(0, RH, L"ドック", L"画面の端にアプリを並べて、ワンクリックで起動・切り替え", 150, TRUE);
         int t = RowTop(0, RH);
@@ -1960,6 +2016,12 @@ static void PageGeneral(void)
         t = RowTop(13, RH);
         Toggle(W_TG_ST, RightX(44), t + (RH - 24) / 2, Stock_Enabled(), TRUE);
         Button(W_GOTO, PAGE_STOCK, RightX(44) - 12 - 88, t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, TRUE);
+
+        RowText(14, RH, L"GitHub", L"デスクトップに置く、公開リポジトリの概要とスター数", 150, FALSE);
+        t = RowTop(14, RH);
+        Toggle(W_TG_GITHUB, RightX(44), t + (RH - 24) / 2, FALSE, FALSE);
+        Button(W_GOTO, PAGE_GITHUB, RightX(44) - 12 - 88, t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, FALSE);
+        StrikeText(g_fBody, CX + 18, t + 11 + 11, L"GitHub");
     }
     CardEnd();
 
@@ -3202,6 +3264,90 @@ static void NewsGlyph(float cx, float cy, uint32_t c, uint32_t bg)
     Ln(cx - 5.5f, cy + 3.5f, cx + 0.5f, cy + 3.5f, 1.2f, bg, 1.0f);
 }
 
+static void GitHubGlyph(float cx, float cy, uint32_t c, uint32_t bg)
+{
+    Dot(cx, cy, 9.0f, c, 1.0f);
+    Dot(cx, cy, 6.2f, bg, 1.0f);
+    Ln(cx - 3.5f, cy + 2.5f, cx + 3.5f, cy + 2.5f, 1.4f, c, 1.0f);
+    Ln(cx - 1.5f, cy - 4.0f, cx - 1.5f, cy + 2.5f, 1.4f, c, 1.0f);
+    Ln(cx + 1.5f, cy - 4.0f, cx + 1.5f, cy + 2.5f, 1.4f, c, 1.0f);
+}
+
+static void PageGitHub(void)
+{
+    BOOL on = GitHub_Enabled();
+    Section(L"GitHub");
+    CardBegin(RH);
+    {
+        RowText(0, RH, L"デスクトップにGitHubを表示", L"公開リポジトリの概要とスター数を表示します", 60, TRUE);
+        Toggle(W_TG_GITHUB, RightX(44), RowTop(0, RH) + (RH - 24) / 2, on, TRUE);
+    }
+    CardEnd();
+
+    Section(L"リポジトリ");
+    CardBegin(RH * 2);
+    {
+        wchar_t repo[128];
+        GitHub_RepositoryLabel(repo, 128);
+        RowText(0, RH, L"公開リポジトリ", repo, 140, on);
+        Button(W_BTN_GHREPO, 0, RightX(130), RowTop(0, RH) + (RH - 34) / 2, 130, 34,
+               L"リポジトリを変更", 0, on);
+
+        wchar_t status[96];
+        GitHub_Status(status, 96);
+        RowText(1, RH, L"リポジトリのデータ", status, 140, on);
+        Button(W_BTN_GHREFRESH, 0, RightX(130), RowTop(1, RH) + (RH - 34) / 2, 130, 34,
+               L"今すぐ更新", 0, on);
+    }
+    CardEnd();
+
+    Section(L"デザイン");
+    CardBegin(RH * 4);
+    {
+        wchar_t label[16];
+        _snwprintf(label, 16, L"%d%%", GitHub_GetSize());
+        label[15] = 0;
+        RowText(0, RH, L"大きさ", L"GitHubウィジェット全体の大きさ", 300, on);
+        Slider(W_SL_GHSIZE, RightX(290), RowTop(0, RH) + (RH - 32) / 2, 290,
+               GitHub_GetSize(), label, on);
+
+        _snwprintf(label, 16, L"%d%%", GitHub_GetOpacity());
+        label[15] = 0;
+        RowText(1, RH, L"背景の濃さ", L"カードの背景の濃さ", 300, on);
+        Slider(W_SL_GHOPA, RightX(290), RowTop(1, RH) + (RH - 32) / 2, 290,
+               GitHub_GetOpacity(), label, on);
+
+        static const wchar_t *const widgetStyles[] = {L"標準", L"ライト", L"ネオン", L"オーロラ"};
+        RowText(2, RH, L"ウィジェットのデザイン", L"カードの配色と文字色を切り替えます", 250, on);
+        Segmented(W_SEG_GHSTYLE, RightX(246), RowTop(2, RH) + (RH - 34) / 2, 246,
+                  widgetStyles, 4, GitHub_GetWidgetDesign(), on);
+
+        static const wchar_t *const graphStyles[] = {L"GitHub", L"Ocean", L"Aurora", L"Sunset"};
+        RowText(3, RH, L"Contribution Graph", L"活動グラフの配色を切り替えます", 250, on);
+        Segmented(W_SEG_GHGRAPHSTYLE, RightX(246), RowTop(3, RH) + (RH - 34) / 2, 246,
+                  graphStyles, 4, GitHub_GetGraphDesign(), on);
+    }
+    CardEnd();
+
+    Section(L"配置");
+    CardBegin(RH * 3);
+    {
+        BOOL movable = GitHub_Movable();
+        RowText(0, RH, L"ドラッグで移動できるようにする",
+                movable ? L"オフにすると、GitHubを誤って動かさなくなります"
+                        : L"オンにすると、GitHubをドラッグで好きな場所へ置けます",
+                60, TRUE);
+        Toggle(W_TG_GHMOVE, RightX(44), RowTop(0, RH) + (RH - 24) / 2, movable, TRUE);
+
+        RowText(1, RH, L"位置をリセット", L"GitHubを初期位置に戻します", 140, on);
+        Button(W_BTN_GHRESET, 0, RightX(130), RowTop(1, RH) + (RH - 34) / 2, 130, 34,
+               L"初期位置に戻す", 0, on);
+        WidgetZOrderRow(2, GitHub_GetZOrder());
+    }
+    CardEnd();
+    Hint(L"GitHub APIと公開プロフィールページからリポジトリ情報とContribution Graphを取得し、30分ごとに更新します。プライベートリポジトリやログインは未対応です。");
+}
+
 static void PageNews(void)
 {
     BOOL on = News_Enabled();
@@ -3371,7 +3517,7 @@ static void PageCalendar(void)
     Hint(L"日付をダブルクリック (または右クリック →「メモ・色を編集」) すると、その日に色とメモを付けられます。メモのある日には小さな点が付き、マウスを重ねるとメモが表示されます。色・メモは exe と同じフォルダの calendar_notes.txt、そのほかの設定は calendar.ini に保存されます。祝日は内蔵の計算で表示するので、インターネット接続は不要です。");
 }
 
-static const wchar_t *const kNavName[PAGE_COUNT] = {L"全般", L"ドック", L"ランチャー", L"検索バー", L"画像・GIF追加", L"時計", L"天気", L"壁紙（試験的）", L"システムモニタ", L"メモ", L"ビュー", L"通貨", L"ニュース", L"カレンダー", L"株価", L"アプリ情報"};
+static const wchar_t *const kNavName[PAGE_COUNT] = {L"全般", L"ドック", L"ランチャー", L"検索バー", L"画像・GIF追加", L"時計", L"天気", L"壁紙（試験的）", L"システムモニタ", L"メモ", L"ビュー", L"通貨", L"GitHub", L"ニュース", L"カレンダー", L"株価", L"アプリ情報"};
 static const wchar_t *const kPageSub[PAGE_COUNT] = {
     L"使う機能の切り替えと、アプリ全体の設定です。",
     L"画面の端に置く、アプリのランチバーの設定です。",
@@ -3385,6 +3531,7 @@ static const wchar_t *const kPageSub[PAGE_COUNT] = {
     L"デスクトップに置く、付箋のようなメモ帳の設定です。",
     L"デスクトップに置く、ファイルをまとめるビュー (フォルダー) を管理します。",
     L"デスクトップに置く、仮想通貨のレート (価格・値動き・チャート) の設定です。",
+    L"デスクトップに置く、公開GitHubリポジトリの概要とスター数の設定です。",
     L"デスクトップに置く、最新ニュースの見出し一覧の設定です。",
     L"デスクトップに置く、月のカレンダー (日本の祝日つき) の設定です。",
     L"デスクトップに置く、株価 (価格・値動き・チャート) の設定です。",
@@ -3440,6 +3587,9 @@ static void NavIcon(int page, float cx, float cy, uint32_t c, uint32_t bg)
     case PAGE_CURRENCY:
         CurrencyGlyph(cx, cy, c, bg);
         break;
+    case PAGE_GITHUB:
+        GitHubGlyph(cx, cy, c, bg);
+        break;
     case PAGE_STOCK:
         StockGlyph(cx, cy, c);
         break;
@@ -3465,6 +3615,8 @@ static void NavIcon(int page, float cx, float cy, uint32_t c, uint32_t bg)
 
 static void DrawPageBody(int p)
 {
+    if (p == PAGE_GITHUB)
+        p = PAGE_GENERAL;
     switch (p)
     {
     case PAGE_GENERAL:
@@ -3499,6 +3651,9 @@ static void DrawPageBody(int p)
         break;
     case PAGE_CURRENCY:
         PageCurrency();
+        break;
+    case PAGE_GITHUB:
+        PageGitHub();
         break;
     case PAGE_STOCK:
         PageStock();
@@ -3824,10 +3979,12 @@ static void DrawSidebar(void)
         NavIcon(i, (float)(x + 30 + nx), (float)y + NAV_H * 0.5f, Mix(g_pal->sub, g_pal->accent, sa), bg);
         Txt(kNavName[i], x + 54 + nx, y, w - 60 - nx, h, sel ? g_fSec : g_fBody,
             Mix(g_pal->sub, g_pal->text, 0.62f + 0.38f * act), FL_L);
+        if (i == PAGE_GITHUB)
+            StrikeText(sel ? g_fSec : g_fBody, x + 54 + nx, y + h / 2 - 1, kNavName[i]);
 
         int hy = y < NAV_TOP ? NAV_TOP : y, hb = y + h > listB ? listB : y + h;
         if (hb - hy >= 10)
-            AddHit(x, hy, w, hb - hy, W_NAV, i, TRUE, FALSE, 10);
+            AddHit(x, hy, w, hb - hy, W_NAV, i, i != PAGE_GITHUB, FALSE, 10);
     }
     NavScrollDeco(sc, maxScr, viewH, total, listT, listB);
     g_clip = save;
@@ -4000,6 +4157,8 @@ static void SqGo(int e)
         return;
     const SqEntry *q = &g_sq[e];
     int p = q->page;
+    if (p == PAGE_GITHUB)
+        return;
     if (p != g_page)
     {
         g_page = p;
@@ -4028,6 +4187,8 @@ static void SqOpenCur(void)
 
 static void SetPage(int p)
 {
+    if (p == PAGE_GITHUB)
+        return;
     g_page = ClampInt(p, 0, PAGE_COUNT - 1);
     g_focusId = W_NONE;
     Redraw();
@@ -4127,6 +4288,12 @@ static void SetSlider(int id, int value, BOOL commit)
     case W_SL_CALOPA:
         Calendar_SetOpacity(value);
         break;
+    case W_SL_GHSIZE:
+        GitHub_SetSize(value);
+        break;
+    case W_SL_GHOPA:
+        GitHub_SetOpacity(value);
+        break;
     case W_SL_FPS_DOCK:
     case W_SL_FPS_LAUNCHER:
     case W_SL_FPS_SEARCH:
@@ -4195,6 +4362,10 @@ static int SliderGet(int id)
         return Calendar_GetSize();
     case W_SL_CALOPA:
         return Calendar_GetOpacity();
+    case W_SL_GHSIZE:
+        return GitHub_GetSize();
+    case W_SL_GHOPA:
+        return GitHub_GetOpacity();
     case W_SL_FPS_DOCK:
     case W_SL_FPS_LAUNCHER:
     case W_SL_FPS_SEARCH:
@@ -4843,6 +5014,14 @@ static void Activate(HWND hwnd, const Hit *h)
         Wallpaper_SetSpeed(h->arg);
         Redraw();
         break;
+    case W_SEG_GHSTYLE:
+        GitHub_SetWidgetDesign(h->arg);
+        Redraw();
+        break;
+    case W_SEG_GHGRAPHSTYLE:
+        GitHub_SetGraphDesign(h->arg);
+        Redraw();
+        break;
     case W_BTN_WALLFILE:
         if (Wallpaper_PickFile(hwnd))
             Notice(L"壁紙に設定しました。", FALSE);
@@ -4881,6 +5060,26 @@ static void Activate(HWND hwnd, const Hit *h)
     case W_TG_NEWS:
         News_SetEnabled(!News_Enabled());
         Redraw();
+        break;
+    case W_TG_GITHUB:
+        GitHub_SetEnabled(!GitHub_Enabled());
+        Redraw();
+        break;
+    case W_BTN_GHREPO:
+        GitHub_PickRepository(hwnd);
+        Redraw();
+        break;
+    case W_BTN_GHREFRESH:
+        GitHub_Refresh();
+        Redraw();
+        break;
+    case W_TG_GHMOVE:
+        GitHub_SetMovable(!GitHub_Movable());
+        Redraw();
+        break;
+    case W_BTN_GHRESET:
+        GitHub_ResetPosition();
+        Notice(L"GitHubを画面の右下に戻しました。", FALSE);
         break;
     case W_SEG_NWCNT:
         News_SetCountIdx(h->arg);
@@ -5595,7 +5794,9 @@ static void OpenSettingsWindow(int page)
     g_sqDirty = TRUE;
     g_flashPage = -1;
     if (page >= 0)
-        g_page = ClampInt(page, 0, PAGE_COUNT - 1);
+    {
+        g_page = page == PAGE_GITHUB ? PAGE_GENERAL : ClampInt(page, 0, PAGE_COUNT - 1);
+    }
     if (g_set)
     {
         ShowWindow(g_set, SW_SHOWNORMAL);

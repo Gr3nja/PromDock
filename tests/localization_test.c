@@ -35,6 +35,22 @@ int main(void)
         wcscmp(Locale_Translate(L"デスクトップの画像を右クリックすると、大きさの変更や削除もできます。重なり順は画像ごとに設定できます (初期設定は最奥です)。"),
                L"Right-click a desktop image to resize or remove it. Set the stacking order for each image individually (behind windows by default).") != 0 ||
         wcscmp(Locale_Translate(L"共通テーマ"), L"Shared widget theme") != 0 ||
+        wcscmp(Locale_Translate(L"公開リポジトリ"), L"Public repository") != 0 ||
+        wcscmp(Locale_Translate(L"ウィジェットのデザイン"), L"Widget design") != 0 ||
+        wcscmp(Locale_Translate(L"カードの配色と文字色を切り替えます"),
+               L"Switch the card colors and text colors.") != 0 ||
+        wcscmp(Locale_Translate(L"Contribution Graph"), L"Contribution graph") != 0 ||
+        wcscmp(Locale_Translate(L"活動グラフの配色を切り替えます"),
+               L"Switch the contribution graph colors.") != 0 ||
+        wcscmp(Locale_Translate(L"Sunset"), L"Sunset") != 0 ||
+        wcscmp(Locale_Translate(L"GitHubリポジトリ"), L"GitHub repository") != 0 ||
+        wcscmp(Locale_Translate(L"owner/repository の形式で入力してください。"),
+               L"Enter the repository in owner/repository format.") != 0 ||
+        wcscmp(Locale_Translate(L"リポジトリを変更"), L"Change repository") != 0 ||
+        wcscmp(Locale_Translate(L"取得に失敗しました"), L"Retrieval failed") != 0 ||
+        wcscmp(Locale_Translate(L"スター"), L"Stars") != 0 ||
+        wcscmp(Locale_Translate(L"フォーク"), L"Forks") != 0 ||
+        wcscmp(Locale_Translate(L"最終更新"), L"Last updated") != 0 ||
         wcscmp(Locale_Translate(L"描画性能"), L"Rendering performance") != 0 ||
         wcscmp(Locale_Translate(L"FPSモード"), L"FPS mode") != 0 ||
         wcscmp(Locale_Translate(L"上限または固定の描画モードを選びます"),
@@ -59,8 +75,8 @@ int main(void)
 
     if (Locale_Snwprintf(updatePrompt, sizeof(updatePrompt) / sizeof(updatePrompt[0]),
                          L"新しいバージョン %s が公開されています (現在: %s)。アップデートしますか？",
-                         L"1.3.23", L"1.3.22") <= 0 ||
-        wcscmp(updatePrompt, L"Version 1.3.23 is available (current: 1.3.22). Would you like to update?") != 0)
+                         L"1.4.27", L"1.4.26") <= 0 ||
+        wcscmp(updatePrompt, L"Version 1.4.27 is available (current: 1.4.26). Would you like to update?") != 0)
         return 5;
 
     if (Locale_Snwprintf(downloadError, sizeof(downloadError) / sizeof(downloadError[0]),

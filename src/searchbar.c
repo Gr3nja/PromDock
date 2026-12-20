@@ -1,4 +1,3 @@
-
 #define _CRT_SECURE_NO_WARNINGS
 #define UNICODE
 #define _UNICODE
@@ -15,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "localization.h"
+#include "widget_style.h"
 #include "widget_zorder.h"
 
 #ifdef _MSC_VER
@@ -606,7 +606,12 @@ static void GetGeo(Geo *g)
     g->T = M;
     g->R = M + g_PW;
     g->B = M + g_PH;
-    g->rad = Th()->rad * d; /* 角丸はデザインごと */
+    g->rad = Th()->rad * d;             /* 角丸はデザインごと */
+    if (WidgetStyle_Applies(Th()->rad)) /* 角丸の統一 (高さの半分 = 完全な丸みまで) */
+    {
+        float r = (float)WidgetStyle_GetCorner() * d, m = g_PH * 0.5f;
+        g->rad = r > m ? m : r;
+    }
     g->cy = M + g_PH * 0.5f;
     g->bdCx = g->L;
     g->bdR = 0;
@@ -1418,6 +1423,13 @@ void SearchBar_SetDesign(int d)
         if (g_bars[i]->hwnd)
             BarRender(g_bars[i]);
     SaveBars();
+}
+
+void SearchBar_RefreshStyle(void)
+{
+    for (int i = 0; i < g_nbars; i++)
+        if (g_bars[i]->hwnd)
+            BarRender(g_bars[i]);
 }
 
 void SearchBar_BrowserLabel(int i, wchar_t *out, int cch)

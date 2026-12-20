@@ -1,4 +1,3 @@
-
 #define _CRT_SECURE_NO_WARNINGS
 #define UNICODE
 #define _UNICODE
@@ -18,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "localization.h"
+#include "widget_style.h"
 #include "widget_zorder.h"
 #include <ctype.h>
 
@@ -1129,9 +1129,20 @@ static float Rect4Dist(float px, float py, float W, float H, float rtl, float rt
 }
 
 /* カード全体を g_card の形で塗る */
+/* 角丸 (デバイスpx)。角丸の統一がオンなら共通の大きさを使う。v: そのデザイン本来の角丸 (論理px) */
+static float CR(float v)
+{
+    if (!WidgetStyle_Applies(v))
+        return U(v);
+    float r = U((float)WidgetStyle_GetCorner()), m = fminf((float)g_W, (float)g_H) * 0.5f;
+    return r > m ? m : r;
+}
+
 static void DrawCard(float alpha, int headH)
 {
     float W = (float)g_W, H = (float)g_H, hw = W * 0.5f, hh = H * 0.5f;
+    /* 角丸のデザイン (四角・面取り・リーフは形そのものがデザインなので対象外) */
+    float r28 = CR(28), r16 = CR(16), r14 = CR(14), r6 = CR(6);
     for (int y = 0; y < g_H; y++)
         for (int x = 0; x < g_W; x++)
         {
@@ -1139,7 +1150,7 @@ static void DrawCard(float alpha, int headH)
             switch (g_card)
             {
             case 1: /* 大きい角丸 */
-                d = Rect4Dist(px, py, W, H, U(28), U(28), U(28), U(28));
+                d = Rect4Dist(px, py, W, H, r28, r28, r28, r28);
                 break;
             case 2: /* 四角 */
                 d = Rect4Dist(px, py, W, H, 0, 0, 0, 0);
@@ -1156,13 +1167,13 @@ static void DrawCard(float alpha, int headH)
                 d = Rect4Dist(px, py, W, H, U(30), U(4), U(30), U(4));
                 break;
             case 8: /* ネオン */
-                d = Rect4Dist(px, py, W, H, U(16), U(16), U(16), U(16));
+                d = Rect4Dist(px, py, W, H, r16, r16, r16, r16);
                 break;
             case 10: /* ノワール (ほぼ直角に近い角丸) */
-                d = Rect4Dist(px, py, W, H, U(6), U(6), U(6), U(6));
+                d = Rect4Dist(px, py, W, H, r6, r6, r6, r6);
                 break;
             default: /* 0:角丸 / 5,6,7,9 は角丸の上に飾りを足す */
-                d = Rect4Dist(px, py, W, H, U(14), U(14), U(14), U(14));
+                d = Rect4Dist(px, py, W, H, r14, r14, r14, r14);
                 break;
             }
             float cov = Clamp01(0.5f - d);
@@ -2061,6 +2072,11 @@ void News_SetOpacity(int pct)
         return;
     g_opa = pct;
     SaveNews();
+    NewsRender();
+}
+
+void News_RefreshStyle(void)
+{
     NewsRender();
 }
 

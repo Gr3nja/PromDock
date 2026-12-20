@@ -19,6 +19,7 @@
 #include "updater.h"
 #include "version.h"
 #include "widget_zorder.h"
+#include "widget_style.h"
 
 #ifdef _MSC_VER
 #pragma comment(lib, "user32.lib")
@@ -438,6 +439,14 @@ void Clock_SetAnimationFps(int fps);
 void Memo_SetAnimationFps(int fps);
 void Viewfolder_SetAnimationFps(int fps);
 
+/* 角丸の統一を各ウィジェットへ反映する (各ウィジェット側で再描画する) */
+void SearchBar_RefreshStyle(void);
+void Clock_RefreshStyle(void);
+void Weather_RefreshStyle(void);
+void Currency_RefreshStyle(void);
+void News_RefreshStyle(void);
+void Calendar_RefreshStyle(void);
+
 #define WM_TRAY (WM_APP + 10)
 #define WM_SHOWSETTINGS (WM_APP + 11)
 
@@ -446,8 +455,14 @@ void Viewfolder_SetAnimationFps(int fps);
 #define TIMER_FLASH 3
 #define SB_LIMIT 8
 
-#define WIN_W 880
-#define WIN_H 640
+/* 設定ウィンドウのクライアント領域サイズ(論理px)。ウィンドウのリサイズで変化する。 */
+#define WIN_W_DEF 880
+#define WIN_H_DEF 640
+#define WIN_W_MIN 680
+#define WIN_H_MIN 480
+static int g_winW = WIN_W_DEF, g_winH = WIN_H_DEF;
+#define WIN_W g_winW
+#define WIN_H g_winH
 #define SIDE_W 224
 #define HEAD_H 104
 #define FOOT_H 68
@@ -472,6 +487,7 @@ enum
     W_TG_AUTOSTART,
     W_TG_AUTOHIDE,
     W_TG_NOTICE,
+    W_TG_CORNER,
     W_SEG_THEME,
     W_SEG_ACCENT,
     W_SEG_LANGUAGE,
@@ -522,6 +538,7 @@ enum
     W_SL_STOPA,
     W_SL_CCSIZE,
     W_SL_CCOPA,
+    W_SL_CORNER,
     W_STP_COLS,
     W_STP_ROWS,
     W_DD_HOTKEY,
@@ -1641,6 +1658,9 @@ static void SliderRange(int id, int *mn, int *mx, int *step)
 {
     switch (id)
     {
+    case W_SL_CORNER:
+        *mn = 0, *mx = WIDGET_CORNER_MAX, *step = 2;
+        break;
     case W_SL_HIDEMS:
         *mn = 100, *mx = 5000, *step = 100;
         break;
@@ -2026,7 +2046,7 @@ static void PageGeneral(void)
     CardEnd();
 
     Section(L"外観");
-    CardBegin(RH * 4);
+    CardBegin(RH * 6);
     {
         static const wchar_t *const th[] = {L"自動", L"ライト", L"ダーク"};
         RowText(0, RH, L"テーマ", L"Windows の設定に合わせるか、ライト・ダークを固定します", 250, TRUE);
@@ -2045,6 +2065,15 @@ static void PageGeneral(void)
         RowText(3, RH, L"共通テーマ", L"テーマを一括適用します。デフォルトで標準デザインに戻します。", 315, TRUE);
         Segmented(W_SEG_COMMON_THEME, RightX(300), RowTop(3, RH) + (RH - 34) / 2, 300, sharedThemes, 4,
                   g_commonTheme, TRUE);
+
+        BOOL unify = WidgetStyle_GetUnify();
+        RowText(4, RH, L"角丸を統一", L"天気・時計・検索バーなどの角丸を同じ大きさにそろえます。四角のデザインはそのままです", 60, TRUE);
+        Toggle(W_TG_CORNER, RightX(44), RowTop(4, RH) + (RH - 24) / 2, unify, TRUE);
+
+        wchar_t lb[16];
+        _snwprintf(lb, 16, L"%d px", WidgetStyle_GetCorner());
+        RowText(5, RH, L"角丸の大きさ", L"0 で角のない四角、大きいほど丸くなります", 315, unify);
+        Slider(W_SL_CORNER, RightX(290), RowTop(5, RH) + (RH - 32) / 2, 290, WidgetStyle_GetCorner(), lb, unify);
     }
     CardEnd();
 
@@ -4014,7 +4043,10 @@ static void DrawFooter(void)
         msg = g_notice;
         col = g_noticeWarn ? g_pal->danger : g_pal->accent;
     }
-    Txt(msg, CX, y, 370, FOOT_H, g_fSmall, col, FL_L);
+    int msgW = WIN_W - CX - (g_first ? 36 + 112 + 12 + 88 : 36 + 112) - 16;
+    if (msgW < 120)
+        msgW = 120;
+    Txt(msg, CX, y, msgW, FOOT_H, g_fSmall, col, FL_L);
 
     if (g_first)
     {
@@ -4214,6 +4246,16 @@ static void ToggleFeature(int which)
     Redraw();
 }
 
+static void ApplyCornerStyle(void)
+{
+    SearchBar_RefreshStyle();
+    Clock_RefreshStyle();
+    Weather_RefreshStyle();
+    Currency_RefreshStyle();
+    News_RefreshStyle();
+    Calendar_RefreshStyle();
+}
+
 static void SetSlider(int id, int value, BOOL commit)
 {
     int mn, mx, st;
@@ -4222,6 +4264,10 @@ static void SetSlider(int id, int value, BOOL commit)
     value = ClampInt(value, mn, mx);
     switch (id)
     {
+    case W_SL_CORNER:
+        WidgetStyle_SetCorner(value);
+        ApplyCornerStyle();
+        break;
     case W_SL_HIDEMS:
         Dock_SetHideMs(value);
         break;
@@ -4320,6 +4366,8 @@ static int SliderGet(int id)
 {
     switch (id)
     {
+    case W_SL_CORNER:
+        return WidgetStyle_GetCorner();
     case W_SL_HIDEMS:
         return Dock_GetHideMs();
     case W_SL_ICON:
@@ -4666,6 +4714,11 @@ static void Activate(HWND hwnd, const Hit *h)
     case W_TG_AUTOHIDE:
         Dock_SetAutoHide(!Dock_GetAutoHide());
         Dock_SaveSettings();
+        Redraw();
+        break;
+    case W_TG_CORNER:
+        WidgetStyle_SetUnify(!WidgetStyle_GetUnify());
+        ApplyCornerStyle();
         Redraw();
         break;
     case W_TG_NOTICE:
@@ -5328,6 +5381,40 @@ static Hit *FocusedHit(void)
     return NULL;
 }
 
+static void ResizeBackBuffer(HWND hwnd, int w, int h)
+{
+    if (w <= 0 || h <= 0 || (w == g_pw && h == g_ph && g_dib))
+        return;
+    BITMAPINFO bi;
+    memset(&bi, 0, sizeof(bi));
+    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bi.bmiHeader.biWidth = w;
+    bi.bmiHeader.biHeight = -h;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+    HDC sdc = GetDC(hwnd);
+    uint32_t *px = NULL;
+    HBITMAP nb = CreateDIBSection(sdc, &bi, DIB_RGB_COLORS, (void **)&px, NULL, 0);
+    ReleaseDC(hwnd, sdc);
+    if (!nb || !px)
+    {
+        if (nb)
+            DeleteObject(nb);
+        return; /* 失敗時は従来のバッファを使い続ける */
+    }
+    if (g_mem)
+    {
+        SelectObject(g_mem, nb);
+        if (g_dib)
+            DeleteObject(g_dib);
+    }
+    g_dib = nb;
+    g_px = px;
+    g_pw = w;
+    g_ph = h;
+}
+
 static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     if (Updater_HandleMessage(hwnd, msg, wp, lp))
@@ -5364,6 +5451,34 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         g_hoverId = g_pressId = g_focusId = W_NONE;
         g_kbd = FALSE;
         ApplyTheme();
+        return 0;
+    }
+
+    case WM_GETMINMAXINFO:
+    {
+        MINMAXINFO *mmi = (MINMAXINFO *)lp;
+        DWORD st = (DWORD)GetWindowLongPtrW(hwnd, GWL_STYLE);
+        DWORD exs = (DWORD)GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+        RECT r = {0, 0, S(g_first ? WIN_W_DEF : WIN_W_MIN), S(WIN_H_MIN)};
+        AdjustWindowRectEx(&r, st, FALSE, exs);
+        mmi->ptMinTrackSize.x = r.right - r.left;
+        mmi->ptMinTrackSize.y = r.bottom - r.top;
+        return 0;
+    }
+
+    case WM_SIZE:
+    {
+        if (wp == SIZE_MINIMIZED)
+            return 0;
+        int cw = LOWORD(lp), ch = HIWORD(lp);
+        if (cw <= 0 || ch <= 0)
+            return 0;
+        ResizeBackBuffer(hwnd, cw, ch);
+        /* 論理サイズ。切り上げて、描画範囲がバッファ全体を覆うようにする */
+        g_winW = (int)ceilf(g_pw / g_dpi - 0.01f);
+        g_winH = (int)ceilf(g_ph / g_dpi - 0.01f);
+        InvalidateRect(hwnd, NULL, FALSE);
+        UpdateWindow(hwnd);
         return 0;
     }
 
@@ -5485,7 +5600,7 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             g_focusId = h->id;
             g_focusArg = h->arg;
             SetCapture(hwnd);
-            if (h->id >= W_SL_HIDEMS && h->id <= W_SL_CCOPA)
+            if (h->id >= W_SL_HIDEMS && h->id <= W_SL_CORNER)
             {
                 g_dragSlider = TRUE;
                 g_dragId = h->id;
@@ -5698,7 +5813,7 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             if (!h || !h->en)
                 return 0;
             int d = wp == VK_LEFT ? -1 : 1;
-            if (h->id >= W_SL_HIDEMS && h->id <= W_SL_CCOPA)
+            if (h->id >= W_SL_HIDEMS && h->id <= W_SL_CORNER)
             {
                 int mn, mx, st;
                 SliderRange(h->id, &mn, &mx, &st);
@@ -5820,13 +5935,27 @@ static void OpenSettingsWindow(int page)
         RegisterClassExW(&wc);
         reg = TRUE;
     }
-    DWORD style = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+    DWORD style = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_THICKFRAME;
     DWORD ex = WS_EX_TOPMOST;
+    RECT wa;
+    SystemParametersInfoW(SPI_GETWORKAREA, 0, &wa, 0);
+    /* 前回のサイズを引き継ぐ。ただし作業領域からはみ出さないようにする */
+    {
+        RECT lim = {0, 0, 0, 0};
+        AdjustWindowRectEx(&lim, style, FALSE, ex);
+        int maxCW = (wa.right - wa.left) - (lim.right - lim.left);
+        int maxCH = (wa.bottom - wa.top) - (lim.bottom - lim.top);
+        int minW = g_first ? WIN_W_DEF : WIN_W_MIN;
+        if (S(g_winW) > maxCW)
+            g_winW = (int)(maxCW / g_dpi);
+        if (S(g_winH) > maxCH)
+            g_winH = (int)(maxCH / g_dpi);
+        g_winW = ClampInt(g_winW, minW, 100000);
+        g_winH = ClampInt(g_winH, WIN_H_MIN, 100000);
+    }
     RECT rc = {0, 0, S(WIN_W), S(WIN_H)};
     AdjustWindowRectEx(&rc, style, FALSE, ex);
     int w = rc.right - rc.left, h = rc.bottom - rc.top;
-    RECT wa;
-    SystemParametersInfoW(SPI_GETWORKAREA, 0, &wa, 0);
     int x = wa.left + ((wa.right - wa.left) - w) / 2, y = wa.top + ((wa.bottom - wa.top) - h) / 2;
     if (y < wa.top)
         y = wa.top;
@@ -6000,7 +6129,7 @@ BOOL Settings_Init(HINSTANCE hInst)
         SystemParametersInfoW(SPI_GETWORKAREA, 0, &wa, 0);
         float maxH = (float)(wa.bottom - wa.top - GetSystemMetrics(SM_CYCAPTION) - 2 * GetSystemMetrics(SM_CYFRAME) - 8);
         float maxW = (float)(wa.right - wa.left - 2 * GetSystemMetrics(SM_CXFRAME) - 8);
-        float lim = fminf(maxW / WIN_W, maxH / WIN_H);
+        float lim = fminf(maxW / WIN_W_DEF, maxH / WIN_H_DEF);
         if (lim > 0.5f && g_dpi > lim)
             g_dpi = lim;
     }

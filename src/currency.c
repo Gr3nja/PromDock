@@ -1,4 +1,3 @@
-
 #define _CRT_SECURE_NO_WARNINGS
 #define UNICODE
 #define _UNICODE
@@ -14,6 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "localization.h"
+#include "widget_style.h"
 #include "widget_zorder.h"
 
 #ifdef _MSC_VER
@@ -1460,6 +1460,9 @@ static void DrawThemeBg(const CcTheme *T, float rad)
         }
 }
 
+/* 角丸 (デバイスpx)。角丸の統一がオンなら共通の大きさを使う (はみ出しは BgStd で抑える) */
+static float CR(float v) { return WidgetStyle_Applies(v) ? U((float)WidgetStyle_GetCorner()) : U(v); }
+
 /* 背景ありのデザイン: テーマに合わせて背景を塗り、文字色を決める */
 static void BgStd(float stdRad)
 {
@@ -1472,7 +1475,7 @@ static void BgStd(float stdRad)
             g_ac[i] = T->acc[i];
             g_dc3[i] = T->dat[i];
         }
-        DrawThemeBg(T, fminf(T->rad * U(1.0f), fminf((float)g_W, (float)g_H) * 0.5f));
+        DrawThemeBg(T, fminf(CR(T->rad), fminf((float)g_W, (float)g_H) * 0.5f));
     }
     else
     {
@@ -1884,7 +1887,7 @@ static void CoinHead(int coin, float cx, float cy, float rad, BOOL shadow)
 /* 0: カード (メイン通貨を1つ) */
 static void RenderCard(void)
 {
-    BgStd(U(16));
+    BgStd(CR(16));
     const CoinData *D = &g_coin[g_main];
     CoinHead(g_main, U(28), U(30), U(12), FALSE);
     if (!D->valid)
@@ -1923,7 +1926,7 @@ static void Header(void)
 /* 1: リスト / 2: ウォッチ (チャート付き) */
 static void RenderRows(BOOL spark)
 {
-    BgStd(U(16));
+    BgStd(CR(16));
     Header();
     int idx[8];
     int n = DispList(idx, RowsMax(spark ? V_WATCH : V_LIST));
@@ -1957,7 +1960,7 @@ static void RenderRows(BOOL spark)
 /* 3: チャート (大) */
 static void RenderChart(void)
 {
-    BgStd(U(18));
+    BgStd(CR(18));
     const CoinData *D = &g_coin[g_main];
     CoinHead(g_main, U(28), U(30), U(12), FALSE);
     if (!D->valid)
@@ -1991,7 +1994,7 @@ static void RenderChart(void)
 /* 4: ストリップ (横一列) */
 static void RenderStrip(void)
 {
-    BgStd(U(16));
+    BgStd(CR(16));
     int idx[8];
     int n = DispList(idx, RowsMax(V_STRIP));
     if (!AnyData(idx, n))
@@ -2024,7 +2027,7 @@ static void RenderStrip(void)
 /* 5: ミニ (小さな丸い帯) */
 static void RenderMini(void)
 {
-    BgStd(U(28));
+    BgStd(CR(28));
     const CoinData *D = &g_coin[g_main];
     Badge(U(28), g_H * 0.5f, U(15), g_main);
     if (!D->valid)
@@ -3344,6 +3347,11 @@ void Currency_SetOpacity(int pct)
         return;
     g_opa = pct;
     SaveCurrency();
+    CurrencyRender();
+}
+
+void Currency_RefreshStyle(void)
+{
     CurrencyRender();
 }
 

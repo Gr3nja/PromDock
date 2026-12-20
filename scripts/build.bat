@@ -116,6 +116,11 @@ if not exist "src\calendar.c" (
     set "RC=1"
     goto :done
 )
+if not exist "src\widget_style.c" (
+    echo [ERROR] src\widget_style.c not found.
+    set "RC=1"
+    goto :done
+)
 
 rem --- 1) already in a developer prompt? ---
 where cl >nul 2>nul
@@ -170,7 +175,7 @@ if exist "resources\promdock.ico" if exist "resources\promdock.rc" (
 )
 
 echo Building PromDock ...
-cl /nologo /O2 /W3 /utf-8 /Fobuild\ /Febuild\PromDock.exe "%SRC%" src\launcher.c src\setting.c src\localization.c src\updater.c src\searchbar.c src\photoframe.c src\clock.c src\weather.c src\wallpaper.c src\sysmon.c src\notice.c src\memo.c src\viewfolder.c src\currency.c src\stock.c src\news.c src\github.c src\github_parse.c src\calendar.c %RES% /link /SUBSYSTEM:WINDOWS
+cl /nologo /O2 /W3 /utf-8 /Fobuild\ /Febuild\PromDock.exe "%SRC%" src\launcher.c src\setting.c src\localization.c src\updater.c src\searchbar.c src\photoframe.c src\clock.c src\weather.c src\wallpaper.c src\sysmon.c src\notice.c src\memo.c src\viewfolder.c src\currency.c src\stock.c src\news.c src\github.c src\github_parse.c src\calendar.c src\widget_style.c %RES% /link /SUBSYSTEM:WINDOWS
 if errorlevel 1 (
     echo.
     echo [ERROR] Build failed.

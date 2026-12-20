@@ -1,4 +1,3 @@
-
 #define _CRT_SECURE_NO_WARNINGS
 #define UNICODE
 #define _UNICODE
@@ -14,6 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "localization.h"
+#include "widget_style.h"
 #include "widget_zorder.h"
 
 #ifdef _MSC_VER
@@ -1081,6 +1081,15 @@ static BOOL NoData(BOOL shadow)
 }
 
 /* カード。sky: スカイ(青) / th >= 0: 0:ネオン 1:オーロラ 2:ノワール */
+/* 角丸 (デバイスpx)。角丸の統一がオンなら共通の大きさを使う。v: そのデザイン本来の角丸 (論理px) */
+static float CR(float v)
+{
+    if (!WidgetStyle_Applies(v))
+        return U(v);
+    float r = U((float)WidgetStyle_GetCorner()), m = fminf((float)g_W, (float)g_H) * 0.5f;
+    return r > m ? m : r;
+}
+
 static void RenderCard(BOOL sky, int th)
 {
     const WxTheme *T = th >= 0 ? &kTh[th] : NULL;
@@ -1099,15 +1108,15 @@ static void RenderCard(BOOL sky, int th)
         }
         dA1 = 0.68f;
         dA2 = 0.82f;
-        DrawThemeBg(T, T->rad * U(1.0f));
+        DrawThemeBg(T, CR(T->rad));
     }
     else if (sky)
     {
-        DrawBgC(U(16), g_opa / 100.0f, 58, 108, 182);
+        DrawBgC(CR(16), g_opa / 100.0f, 58, 108, 182);
         lc[0] = lc[1] = lc[2] = 255;
     }
     else
-        DrawBg(U(16), g_opa / 100.0f);
+        DrawBg(CR(16), g_opa / 100.0f);
     Txt(g_fSm, LocName(), U(16), U(18), 0, lc[0], lc[1], lc[2], 0.92f, FALSE);
     if (NoData(FALSE))
         return;
@@ -1158,7 +1167,7 @@ static void RenderForecast(void)
 {
     const float gr = 226, gg = 200, gb = 150;
     float pad = U(18);
-    DrawBg(U(18), g_opa / 100.0f);
+    DrawBg(CR(18), g_opa / 100.0f);
     Txt(g_fSm, LocName(), pad, U(18), 0, gr, gg, gb, 0.92f, FALSE);
     if (NoData(FALSE))
         return;
@@ -1202,7 +1211,7 @@ static void RenderForecast(void)
 static void RenderTall(void)
 {
     const float gr = 214, gg = 184, gb = 132;
-    DrawBg(U(20), g_opa / 100.0f);
+    DrawBg(CR(20), g_opa / 100.0f);
     Txt(g_fSm, LocName(), g_W * 0.5f, U(22), 1, gr, gg, gb, 0.92f, FALSE);
     if (NoData(FALSE))
         return;
@@ -1228,7 +1237,7 @@ static void RenderTall(void)
 /* 4: ミニ (小さな丸い帯: アイコン + 気温 + 場所) */
 static void RenderMini(void)
 {
-    DrawBg(U(28), g_opa / 100.0f);
+    DrawBg(CR(28), g_opa / 100.0f);
     if (NoData(FALSE))
         return;
     int kind;
@@ -1245,7 +1254,7 @@ static void RenderMini(void)
 static void RenderWeek(void)
 {
     const float gr = 214, gg = 184, gb = 132;
-    DrawBg(U(18), g_opa / 100.0f);
+    DrawBg(CR(18), g_opa / 100.0f);
     Txt(g_fSm, LocName(), U(16), U(18), 0, gr, gg, gb, 0.92f, FALSE);
     if (NoData(FALSE))
         return;
@@ -2017,6 +2026,11 @@ void Weather_SetOpacity(int pct)
         return;
     g_opa = pct;
     SaveWeather();
+    WeatherRender();
+}
+
+void Weather_RefreshStyle(void)
+{
     WeatherRender();
 }
 

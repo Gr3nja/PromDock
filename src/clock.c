@@ -1,4 +1,3 @@
-
 #define _CRT_SECURE_NO_WARNINGS
 #define UNICODE
 #define _UNICODE
@@ -13,6 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "localization.h"
+#include "widget_style.h"
 #include "widget_zorder.h"
 #include "widget_fps.h"
 
@@ -442,6 +442,15 @@ static float RRectDist(float px, float py, float L, float T, float R, float B, f
 }
 
 /* 背景: 枠線・グラデーションなしの単色チャコール半透明 */
+/* 角丸 (デバイスpx)。角丸の統一がオンなら共通の大きさを使う。v: そのデザイン本来の角丸 (論理px) */
+static float CR(float v, float sc)
+{
+    if (!WidgetStyle_Applies(v))
+        return v * g_dpi * sc;
+    float r = (float)WidgetStyle_GetCorner() * g_dpi * sc, m = fminf((float)g_W, (float)g_H) * 0.5f;
+    return r > m ? m : r;
+}
+
 static void DrawBg(float rad, float alpha)
 {
     for (int y = 0; y < g_H; y++)
@@ -862,10 +871,10 @@ static void RenderDigital(const SYSTEMTIME *st, int th)
             dt[i] = T->dat[i];
         }
         dtA = 0.72f;
-        DrawThemeBg(T, T->rad * g_dpi * sc);
+        DrawThemeBg(T, CR(T->rad, sc));
     }
     else
-        DrawBg(14.0f * g_dpi * sc, g_opa / 100.0f);
+        DrawBg(CR(14.0f, sc), g_opa / 100.0f);
 
     int hr = st->wHour;
     BOOL pm = hr >= 12;
@@ -1269,7 +1278,7 @@ static void RenderSeg7(const SYSTEMTIME *st)
 {
     const float gr = 214, gg = 184, gb = 132;
     float sc = g_size / 100.0f;
-    DrawBg(14.0f * g_dpi * sc, g_opa / 100.0f);
+    DrawBg(CR(14.0f, sc), g_opa / 100.0f);
     float dh, dw, t, sp, colW;
     Seg7Metrics(&dh, &dw, &t, &sp, &colW);
     int hr = st->wHour;
@@ -1396,7 +1405,7 @@ static void FillRRect(float L, float T, float R, float B, float rad, float r, fl
 static void RenderFlip(const SYSTEMTIME *st)
 {
     float sc = g_size / 100.0f;
-    DrawBg(20.0f * g_dpi * sc, g_opa / 100.0f);
+    DrawBg(CR(20.0f, sc), g_opa / 100.0f);
     int hr = st->wHour;
     BOOL pm = hr >= 12;
     if (!g_h24)
@@ -2048,6 +2057,11 @@ void Clock_SetOpacity(int pct)
         return;
     g_opa = pct;
     SaveClock();
+    ClockRedraw();
+}
+
+void Clock_RefreshStyle(void)
+{
     ClockRedraw();
 }
 

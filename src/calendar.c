@@ -1,4 +1,3 @@
-
 #define _CRT_SECURE_NO_WARNINGS
 #define UNICODE
 #define _UNICODE
@@ -16,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "localization.h"
+#include "widget_style.h"
 #include "widget_zorder.h"
 
 #ifdef _MSC_VER
@@ -686,6 +686,15 @@ static float RRectDist(float px, float py, float L, float T, float R, float B, f
     return sqrtf(ox * ox + oy * oy) + fminf(fmaxf(qx, qy), 0) - rad;
 }
 
+/* 角丸 (デバイスpx)。角丸の統一がオンなら共通の大きさを使う。v: そのデザイン本来の角丸 (論理px) */
+static float CR(float v, float sc)
+{
+    if (!WidgetStyle_Applies(v))
+        return v * g_dpi * sc;
+    float r = (float)WidgetStyle_GetCorner() * g_dpi * sc, m = fminf((float)g_W, (float)g_H) * 0.5f;
+    return r > m ? m : r;
+}
+
 static void DrawBg(float rad, float alpha)
 {
     for (int y = 0; y < g_H; y++)
@@ -1031,11 +1040,11 @@ static void CalRender(void)
     BOOL plain = g_var == 1; /* 背景なし: 文字に影を付ける */
 
     if (g_var == 0)
-        DrawBg(14.0f * g_dpi * sc, g_opa / 100.0f);
+        DrawBg(CR(14.0f, sc), g_opa / 100.0f);
     else if (g_var == 1)
         HitFill();
     else
-        DrawThemeBg(&kTh[g_var - 2], kTh[g_var - 2].rad * g_dpi * sc);
+        DrawThemeBg(&kTh[g_var - 2], CR(kTh[g_var - 2].rad, sc));
 
     int pad, cw, ch, headH, wkH;
     Metrics(&pad, &cw, &ch, &headH, &wkH);
@@ -2239,6 +2248,11 @@ void Calendar_SetOpacity(int pct)
         return;
     g_opa = pct;
     SaveCal();
+    CalRender();
+}
+
+void Calendar_RefreshStyle(void)
+{
     CalRender();
 }
 

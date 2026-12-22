@@ -3,7 +3,7 @@
 ; 事前に scripts\build.bat を実行して build\PromDock.exe を作っておくこと
 
 #define MyAppName      "PromDock"
-#define MyAppVersion   "1.6.30"
+#define MyAppVersion   "1.7.32"
 #define MyAppPublisher "Gr3nja"
 #define MyAppExeName   "PromDock.exe"
 

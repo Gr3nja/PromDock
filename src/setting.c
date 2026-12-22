@@ -177,6 +177,9 @@ int Viewfolder_Count(void);
 void Viewfolder_Name(int i, wchar_t *out, int cch);
 void Viewfolder_Detail(int i, wchar_t *out, int cch);
 BOOL Viewfolder_Remove(int i, HWND owner);
+BOOL Viewfolder_GetPinned(int index);
+void Viewfolder_SetPinned(int index, BOOL pinned);
+BOOL Viewfolder_RenameFromSettings(int index, HWND owner);
 BOOL Viewfolder_AddFromSettings(HWND owner, BOOL folder);
 int Viewfolder_GetOpacity(void);
 void Viewfolder_SetOpacity(int pct);
@@ -616,6 +619,8 @@ enum
     W_BTN_VFNEWFOLDER,
     W_SEG_VFDES,
     W_BTN_VFDEL,
+    W_BTN_VFREN,
+    W_TG_VFPIN,
     W_TG_CC,
     W_TG_CCOIN,
     W_DD_CCVAR,
@@ -2760,20 +2765,49 @@ static void PageViewfolder(void)
     Section(L"ビューの一覧");
     {
         int n = Viewfolder_Count();
-        CardBegin(RH * (n > 0 ? n : 1));
         if (n == 0)
+        {
+            CardBegin(RH);
             RowText(0, RH, L"まだビューがありません", L"上のボタンか、Ctrl+Alt+V (マウスの位置に作成) で追加できます", 0, FALSE);
+            CardEnd();
+        }
+        /* 1つのビューにつき1枚のカード (2行): 1行目 = 番号・名前・操作 / 2行目 = ピン留めと重なり順
+           ビューごとにカードを分けて番号を付けることで、同じ名前のビューが並んでも見分けられる */
         for (int i = 0; i < n; i++)
         {
-            wchar_t nm[64], dt[MAX_PATH + 32];
+            wchar_t nm[64], dt[MAX_PATH + 32], num[16];
             Viewfolder_Name(i, nm, 64);
             Viewfolder_Detail(i, dt, MAX_PATH + 32);
-            RowText(i, RH, nm, dt, 280, TRUE);
-            WidgetZOrderControl(WidgetZOrderControlId(WIDGET_ZORDER_VIEW, i), RightX(280),
-                                RowTop(i, RH) + (RH - 34) / 2, Viewfolder_GetZOrder(i), TRUE);
-            Button(W_BTN_VFDEL, i, RightX(88), RowTop(i, RH) + (RH - 34) / 2, 88, 34, L"削除", 0, TRUE);
+            _snwprintf(num, 16, L"%d", i + 1);
+            num[15] = 0;
+
+            CardBegin(RH * 2);
+            int top0 = RowTop(0, RH);
+
+            /* 1行目: 番号バッジ + 名前 + 詳細 + 操作ボタン */
+            RR(CX + 18, top0 + 16, 28, 28, 8, g_pal->accent, g_dark ? 0.28f : 0.14f);
+            Txt(num, CX + 18, top0 + 16, 28, 28, g_fBody, g_pal->accent, FL_C);
+            {
+                int tw = RightX(200) - (CX + 58) - 8;
+                Txt(nm, CX + 58, top0 + 11, tw, 22, g_fBody, g_pal->text, FL_L);
+                Txt(dt, CX + 58, top0 + 33, tw, 20, g_fSmall, g_pal->sub, FL_L);
+            }
+            Button(W_BTN_VFREN, i, RightX(188), top0 + (RH - 34) / 2, 88, 34, L"名前を変更", 0, TRUE);
+            Button(W_BTN_VFDEL, i, RightX(88), top0 + (RH - 34) / 2, 88, 34, L"削除", 0, TRUE);
+
+            /* 2行目: 左に説明、右に「ピン留め [スイッチ]　重なり順 [最前列|最奥]」を横並びで配置 */
+            int top1 = RowTop(1, RH);
+            RowText(1, RH, L"表示設定", L"ピン留め: 移動と大きさの変更をロック (巻き上げは可) / 重なり順: 最前列=常に手前、最奥=他のウィンドウの背面", 400, TRUE);
+            Txt(L"ピン留め", RightX(390), top1, 60, RH, g_fSmall, g_pal->sub, FL_C);
+            ToggleA(W_TG_VFPIN, i, RightX(322), top1 + (RH - 24) / 2, Viewfolder_GetPinned(i), TRUE);
+            Txt(L"重なり順", RightX(248), top1, 60, RH, g_fSmall, g_pal->sub, FL_C);
+            WidgetZOrderControl(WidgetZOrderControlId(WIDGET_ZORDER_VIEW, i), RightX(180), top1 + (RH - 34) / 2,
+                                Viewfolder_GetZOrder(i), TRUE);
+            CardEnd();
+            g_y -= 8; /* ビュー同士のカードは少し詰めて、ひとまとまりに見せる */
         }
-        CardEnd();
+        if (n > 0)
+            g_y += 8;
     }
 
     Section(L"見た目");
@@ -2792,7 +2826,7 @@ static void PageViewfolder(void)
     }
     CardEnd();
     WidgetFpsControl(WIDGET_FPS_VIEW, on);
-    Hint(L"ビューはタイトルバーのドラッグで移動、右下の角で大きさを変えられます。ダブルクリックで巻き上げ、右クリックで名前の変更やビューごとのデザイン変更ができます。削除してもファイル自体は消えません。");
+    Hint(L"ビューはタイトルバーのドラッグで移動、右下の角で大きさを変えられます。ダブルクリックで巻き上げ、右クリックで名前の変更・ピン留め・ビューごとのデザイン変更ができます。削除してもファイル自体は消えません。");
 }
 
 static void WeatherGlyph(float cx, float cy, uint32_t c, uint32_t bg)
@@ -5053,6 +5087,14 @@ static void Activate(HWND hwnd, const Hit *h)
         break;
     case W_BTN_VFDEL:
         Viewfolder_Remove(h->arg, g_set);
+        Redraw();
+        break;
+    case W_BTN_VFREN:
+        Viewfolder_RenameFromSettings(h->arg, g_set);
+        Redraw();
+        break;
+    case W_TG_VFPIN:
+        Viewfolder_SetPinned(h->arg, !Viewfolder_GetPinned(h->arg));
         Redraw();
         break;
     case W_TG_WEATHER:

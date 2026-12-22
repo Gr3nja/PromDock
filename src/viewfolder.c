@@ -1,4 +1,3 @@
-
 #define _CRT_SECURE_NO_WARNINGS
 #define UNICODE
 #define _UNICODE
@@ -36,6 +35,9 @@ int Viewfolder_Count(void);
 void Viewfolder_Name(int i, wchar_t *out, int cch);
 void Viewfolder_Detail(int i, wchar_t *out, int cch);
 BOOL Viewfolder_Remove(int i, HWND owner);
+BOOL Viewfolder_GetPinned(int index);
+void Viewfolder_SetPinned(int index, BOOL pinned);
+BOOL Viewfolder_RenameFromSettings(int index, HWND owner);
 BOOL Viewfolder_AddFromSettings(HWND owner, BOOL folder);
 int Viewfolder_GetOpacity(void);
 void Viewfolder_SetOpacity(int pct);
@@ -68,6 +70,7 @@ void Settings_RefreshViewfolder(void);
 #define MENU_NEW 5
 #define MENU_DELETE 6
 #define MENU_AUTOHIDE 7
+#define MENU_PIN 8
 #define MENU_OPEN 10
 #define MENU_LOCATE 11
 #define MENU_REMOVE 12
@@ -112,6 +115,7 @@ typedef struct Fence
     wchar_t portal[MAX_PATH]; /* 空でなければ「実際のフォルダーの表示」 */
     int x, y, w, h, zOrder;   /* h は展開時の高さ (巻き上げ中も保持) */
     BOOL rolled;
+    BOOL pinned; /* ピン留め: ドラッグでの移動・大きさ変更をロックする (ビューごと) */
     int design;
     VItem *items;
     int n, cap;
@@ -638,6 +642,7 @@ static void Save(void)
         PutInt(buf, &p, cap, L"rolled", f->rolled ? 1 : 0);
         PutInt(buf, &p, cap, L"design", f->design);
         PutInt(buf, &p, cap, L"autohide", f->ah ? 1 : 0);
+        PutInt(buf, &p, cap, L"pinned", f->pinned ? 1 : 0);
         PutInt(buf, &p, cap, L"z_order", f->zOrder);
         PutKV(buf, &p, cap, L"portal", f->portal);
         if (!f->portal[0])
@@ -958,8 +963,13 @@ static void RenderFence(Fence *f)
         else
             FillTri(f, cx - r, cy - r * 0.5f, cx + r, cy - r * 0.5f, cx, cy + r, T->dat, 0.85f);
     }
-    RECT tt = {S(26), 0, W - S(8), th};
+    RECT tt = {S(26), 0, W - S(8) - (f->pinned ? S(14) : 0), th};
     TxtBlend(f, g_fontB, f->title, tt, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX, T->acc, 1.0f, all);
+    if (f->pinned) /* ピン留め中の目印: タイトル右端の小さな丸 */
+    {
+        RECT pr = {W - S(18), th / 2 - S(3), W - S(12), th / 2 + S(3)};
+        FillRR(f, pr, (float)S(3), T->acc, 0.9f, all);
+    }
 
     if (!f->rolled)
     {
@@ -1339,6 +1349,7 @@ static void FenceMenu(Fence *f, POINT scr)
         AppendMenuW(dm, MF_STRING | (i == f->design ? MF_CHECKED : 0), MENU_DESIGN + i, kDesignName[i]);
     AppendMenuW(m, MF_STRING, MENU_RENAME, L"名前を変更");
     AppendMenuW(m, MF_STRING, MENU_ROLL, f->rolled ? L"展開" : L"巻き上げ");
+    AppendMenuW(m, MF_STRING | (f->pinned ? MF_CHECKED : 0), MENU_PIN, L"ピン留め (移動・大きさ変更を固定)");
     AppendMenuW(m, MF_POPUP, (UINT_PTR)dm, L"デザイン");
     AppendMenuW(m, MF_STRING | (f->ah ? MF_CHECKED : 0), MENU_AUTOHIDE, L"端に隠す (近づくとスライド表示)");
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
@@ -1371,6 +1382,10 @@ static void FenceMenu(Fence *f, POINT scr)
         return;
     case MENU_ROLL:
         ToggleRoll(f);
+        break;
+    case MENU_PIN:
+        f->pinned = !f->pinned;
+        Save();
         break;
     case MENU_AUTOHIDE:
         f->ah = !f->ah;
@@ -1515,6 +1530,8 @@ static LRESULT CALLBACK FenceProc(HWND h, UINT m, WPARAM w, LPARAM l)
             PlaceFence(f, TRUE);
             y = (short)HIWORD(l); /* クライアント座標は変わらない */
         }
+        if (f->pinned) /* ピン留め中は移動も大きさ変更もしない (ダブルクリックの巻き上げは使える) */
+            return 0;
         if (InGrip(f, x, y))
             f->drag = 2;
         else if (y < TitleH())
@@ -1574,7 +1591,7 @@ static LRESULT CALLBACK FenceProc(HWND h, UINT m, WPARAM w, LPARAM l)
             TrackMouseEvent(&te);
             f->tracking = TRUE;
         }
-        SetCursor(LoadCursor(NULL, InGrip(f, x, y) ? IDC_SIZENWSE : IDC_ARROW));
+        SetCursor(LoadCursor(NULL, InGrip(f, x, y) && !f->pinned ? IDC_SIZENWSE : IDC_ARROW));
         return 0;
     }
 
@@ -1778,6 +1795,168 @@ void Viewfolder_SetZOrder(int index, int zOrder)
     ZPlace(f);
 }
 
+BOOL Viewfolder_GetPinned(int index)
+{
+    return (index >= 0 && index < g_nf) ? g_f[index]->pinned : FALSE;
+}
+
+void Viewfolder_SetPinned(int index, BOOL pinned)
+{
+    if (index < 0 || index >= g_nf)
+        return;
+    Fence *f = g_f[index];
+    pinned = pinned ? TRUE : FALSE;
+    if (f->pinned == pinned)
+        return;
+    if (pinned && f->drag) /* つかんでいる途中なら、そこで止める */
+        ReleaseCapture();
+    f->pinned = pinned;
+    Save();
+    Refresh(f);
+}
+
+/* ---- 設定画面から名前を変更する小さなダイアログ ---- */
+#define RD_EDIT 101
+typedef struct
+{
+    wchar_t text[64];
+    HWND edit;
+    HFONT font;
+    BOOL ok;
+} RenameState;
+
+static LRESULT CALLBACK RenameProc(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    RenameState *st = (RenameState *)GetWindowLongPtrW(h, GWLP_USERDATA);
+    switch (m)
+    {
+    case WM_CREATE:
+    {
+        st = (RenameState *)((CREATESTRUCTW *)l)->lpCreateParams;
+        SetWindowLongPtrW(h, GWLP_USERDATA, (LONG_PTR)st);
+        HINSTANCE hi = GetModuleHandleW(NULL);
+        st->font = CreateFontW(-S(14), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                               CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
+        HWND lb = CreateWindowExW(0, L"STATIC", L"ビューの名前", WS_CHILD | WS_VISIBLE, S(12), S(12), S(356), S(20), h,
+                                  NULL, hi, NULL);
+        st->edit = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", st->text, WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
+                                   S(12), S(36), S(356), S(26), h, (HMENU)(INT_PTR)RD_EDIT, hi, NULL);
+        HWND ok = CreateWindowExW(0, L"BUTTON", L"OK", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON, S(196), S(78),
+                                  S(80), S(28), h, (HMENU)(INT_PTR)IDOK, hi, NULL);
+        HWND ca = CreateWindowExW(0, L"BUTTON", L"キャンセル", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON, S(288),
+                                  S(78), S(80), S(28), h, (HMENU)(INT_PTR)IDCANCEL, hi, NULL);
+        SendMessageW(st->edit, EM_LIMITTEXT, 60, 0);
+        SendMessageW(lb, WM_SETFONT, (WPARAM)st->font, TRUE);
+        SendMessageW(st->edit, WM_SETFONT, (WPARAM)st->font, TRUE);
+        SendMessageW(ok, WM_SETFONT, (WPARAM)st->font, TRUE);
+        SendMessageW(ca, WM_SETFONT, (WPARAM)st->font, TRUE);
+        return 0;
+    }
+    case WM_COMMAND:
+        if (LOWORD(w) == IDOK)
+        {
+            GetWindowTextW(st->edit, st->text, 64);
+            if (st->text[0])
+            {
+                st->ok = TRUE;
+                DestroyWindow(h);
+            }
+            else
+                MessageBoxW(h, L"名前を入力してください。", L"PromDock", MB_OK | MB_ICONINFORMATION);
+        }
+        else if (LOWORD(w) == IDCANCEL)
+            DestroyWindow(h);
+        return 0;
+    case WM_CLOSE:
+        DestroyWindow(h);
+        return 0;
+    }
+    return DefWindowProcW(h, m, w, l);
+}
+
+/* 設定画面の一覧から、ビューの名前を変更する。変更したら TRUE */
+BOOL Viewfolder_RenameFromSettings(int index, HWND owner)
+{
+    if (index < 0 || index >= g_nf)
+        return FALSE;
+    Fence *f = g_f[index];
+    if (f->edit)
+        EndRename(f, FALSE); /* ビュー上で名前を入力中なら、そちらは閉じる */
+
+    static BOOL reg;
+    HINSTANCE hi = GetModuleHandleW(NULL);
+    if (!reg)
+    {
+        WNDCLASSEXW wc;
+        memset(&wc, 0, sizeof(wc));
+        wc.cbSize = sizeof(wc);
+        wc.lpfnWndProc = RenameProc;
+        wc.hInstance = hi;
+        wc.hCursor = LoadCursor(NULL, IDC_ARROW);
+        wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
+        wc.lpszClassName = L"PromViewRename";
+        RegisterClassExW(&wc);
+        reg = TRUE;
+    }
+    RenameState st;
+    memset(&st, 0, sizeof(st));
+    wcsncpy(st.text, f->title, 63);
+
+    if (owner && !IsWindow(owner))
+        owner = NULL;
+    DWORD style = WS_POPUP | WS_CAPTION | WS_SYSMENU, ex = WS_EX_TOPMOST | WS_EX_DLGMODALFRAME;
+    RECT rc = {0, 0, S(380), S(120)};
+    AdjustWindowRectEx(&rc, style, FALSE, ex);
+    int w = rc.right - rc.left, h = rc.bottom - rc.top;
+    MONITORINFO mi;
+    memset(&mi, 0, sizeof(mi));
+    mi.cbSize = sizeof(mi);
+    GetMonitorInfoW(MonitorFromWindow(owner, MONITOR_DEFAULTTOPRIMARY), &mi);
+    int x = mi.rcWork.left + ((mi.rcWork.right - mi.rcWork.left) - w) / 2;
+    int y = mi.rcWork.top + ((mi.rcWork.bottom - mi.rcWork.top) - h) / 3;
+
+    HWND dlg = CreateWindowExW(ex, L"PromViewRename", L"ビューの名前を変更", style, x, y, w, h, owner, NULL, hi, &st);
+    if (!dlg)
+        return FALSE;
+    if (owner)
+        EnableWindow(owner, FALSE);
+    ShowWindow(dlg, SW_SHOW);
+    SetForegroundWindow(dlg);
+    SetFocus(st.edit);
+    SendMessageW(st.edit, EM_SETSEL, 0, -1);
+    MSG msg;
+    while (IsWindow(dlg) && GetMessageW(&msg, NULL, 0, 0) > 0)
+        if (!IsDialogMessage(dlg, &msg))
+        {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    if (owner)
+    {
+        EnableWindow(owner, TRUE);
+        SetForegroundWindow(owner);
+    }
+    if (st.font)
+        DeleteObject(st.font);
+    if (!st.ok)
+        return FALSE;
+    /* ダイアログを開いている間にビューが消えていないか確かめる */
+    BOOL alive = FALSE;
+    for (int i = 0; i < g_nf; i++)
+        if (g_f[i] == f)
+            alive = TRUE;
+    if (!alive)
+        return FALSE;
+    wcsncpy(f->title, st.text, 63);
+    f->title[63] = 0;
+    if (f->hwnd)
+        SetWindowTextW(f->hwnd, f->title);
+    Refresh(f);
+    ZPlace(f);
+    Save();
+    return TRUE;
+}
+
 void Viewfolder_Name(int i, wchar_t *out, int cch)
 {
     if (i < 0 || i >= g_nf)
@@ -1911,6 +2090,7 @@ static void LoadAll(void)
         f->rolled = GetPrivateProfileIntW(sec, L"rolled", 0, g_ini) != 0;
         f->design = ClampI((int)GetPrivateProfileIntW(sec, L"design", g_design, g_ini), 0, N_DESIGNS - 1);
         f->ah = GetPrivateProfileIntW(sec, L"autohide", 0, g_ini) != 0;
+        f->pinned = GetPrivateProfileIntW(sec, L"pinned", 0, g_ini) != 0;
         f->zOrder = ClampI((int)GetPrivateProfileIntW(sec, L"z_order", 1, g_ini), 0, 1);
         GetPrivateProfileStringW(sec, L"portal", L"", f->portal, MAX_PATH, g_ini);
         if (f->x == POS_AUTO || f->y == POS_AUTO)

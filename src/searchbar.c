@@ -16,6 +16,7 @@
 #include "localization.h"
 #include "widget_style.h"
 #include "widget_zorder.h"
+#include "widget_snap.h"
 
 #ifdef _MSC_VER
 #pragma comment(lib, "user32.lib")
@@ -1046,7 +1047,13 @@ static LRESULT CALLBACK BarProc(HWND h, UINT m, WPARAM w, LPARAM l)
         break;
     }
 
+    case WM_MOVING: /* 他のウィジェット・画面の端にそろえる (Alt を押している間は無効) */
+        WidgetSnap_SetInset(h, g_M);
+        WidgetSnap_Moving(h, (RECT *)l);
+        return TRUE;
+
     case WM_EXITSIZEMOVE:
+        WidgetSnap_End();
     { /* ドラッグ移動が終わったら位置を保存 (保存するのは検索バー本体の左上) */
         RECT rc;
         GetWindowRect(h, &rc);
@@ -1354,6 +1361,7 @@ static void BarCreate(Bar *b, int idx)
                               WS_POPUP, b->x - g_M, b->y - g_M, g_WW, g_WH, NULL, NULL, g_hInst, b);
     if (!b->hwnd)
         return;
+    WidgetSnap_SetInset(b->hwnd, g_M); /* 発光の余白を除いた検索バー本体で、他のウィジェットとそろえる */
     b->dc = CreateCompatibleDC(NULL);
     BITMAPINFO bi;
     memset(&bi, 0, sizeof(bi));

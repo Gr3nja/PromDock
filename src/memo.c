@@ -16,6 +16,7 @@
 #include "localization.h"
 #include "widget_zorder.h"
 #include "widget_fps.h"
+#include "widget_snap.h"
 
 #ifdef _MSC_VER
 #pragma comment(lib, "user32.lib")
@@ -725,6 +726,8 @@ static void DrawGrip(void)
 
 static void MemoRender(void)
 {
+    if (g_hwnd) /* 発光の余白は見た目の外側: 他のウィジェットからそろえるときの基準にする */
+        WidgetSnap_SetInset(g_hwnd, GlowMargin());
     if (!g_hwnd || !g_bits || !g_fBody)
         return;
     size_t bytes = (size_t)g_W * g_H * sizeof(uint32_t);
@@ -1349,6 +1352,14 @@ static LRESULT CALLBACK MemoProc(HWND h, UINT m, WPARAM w, LPARAM l)
             GetCursorPos(&pt);
             int nw = ClampI(g_sizeW0 + pt.x - g_sizeP0.x, (int)(W_MIN * g_dpi), (int)(W_MAX * g_dpi));
             int nh = ClampI(g_sizeH0 + pt.y - g_sizeP0.y, (int)(H_MIN * g_dpi), (int)(H_MAX * g_dpi));
+            { /* 右端・下端を他のウィジェットにそろえる */
+                RECT wr;
+                GetWindowRect(h, &wr);
+                WidgetSnap_SetInset(h, GlowMargin());
+                WidgetSnap_Size(h, wr.left, wr.top, &nw, &nh);
+                nw = ClampI(nw, (int)(W_MIN * g_dpi), (int)(W_MAX * g_dpi));
+                nh = ClampI(nh, (int)(H_MIN * g_dpi), (int)(H_MAX * g_dpi));
+            }
             g_pendingW = nw;
             g_pendingH = nh;
             if (!g_resizePending)
@@ -1366,6 +1377,7 @@ static LRESULT CALLBACK MemoProc(HWND h, UINT m, WPARAM w, LPARAM l)
         if (g_sizing)
         {
             g_sizing = FALSE;
+            WidgetSnap_End();
             ApplyPendingSize();
             ReleaseCapture();
             SizeCommit();
@@ -1376,6 +1388,7 @@ static LRESULT CALLBACK MemoProc(HWND h, UINT m, WPARAM w, LPARAM l)
         if (g_sizing)
         { /* 途中でマウスを奪われた場合も、そこまでの大きさを保存する */
             g_sizing = FALSE;
+            WidgetSnap_End();
             ApplyPendingSize();
             SizeCommit();
         }
@@ -1404,7 +1417,13 @@ static LRESULT CALLBACK MemoProc(HWND h, UINT m, WPARAM w, LPARAM l)
         return 0;
     }
 
+    case WM_MOVING: /* 他のウィジェット・画面の端にそろえる (Alt を押している間は無効) */
+        WidgetSnap_SetInset(h, GlowMargin());
+        WidgetSnap_Moving(h, (RECT *)l);
+        return TRUE;
+
     case WM_EXITSIZEMOVE:
+        WidgetSnap_End();
     { /* ドラッグ移動が終わったら位置を保存 */
         RECT rc;
         GetWindowRect(h, &rc);

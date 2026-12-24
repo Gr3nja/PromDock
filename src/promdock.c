@@ -19,6 +19,7 @@
 #include <string.h>
 #include "localization.h"
 #include "widget_fps.h"
+#include "widget_snap.h"
 
 /* launcher.c (同じexeにリンクされるランチャー) */
 void Launcher_Init(HINSTANCE hInst);
@@ -1263,6 +1264,34 @@ static void ApplyZOrder(int x, int y, int w, int h, UINT flags)
     SetWindowPos(g_hwnd, prev ? prev : HWND_BOTTOM, x, y, w, h, flags | SWP_NOACTIVATE);
 }
 
+/* 全モニターの作業領域を合わせた範囲 (自由配置の基準)。 モニターが1枚なら従来の作業領域と同じ */
+static BOOL CALLBACK VWorkProc(HMONITOR m, HDC dc, LPRECT rc, LPARAM lp)
+{
+    RECT *u = (RECT *)lp;
+    MONITORINFO mi;
+    memset(&mi, 0, sizeof(mi));
+    mi.cbSize = sizeof(mi);
+    (void)dc;
+    (void)rc;
+    if (GetMonitorInfoW(m, &mi))
+    {
+        if (u->right <= u->left)
+            *u = mi.rcWork;
+        else
+            UnionRect(u, u, &mi.rcWork);
+    }
+    return TRUE;
+}
+
+static RECT VirtualWork(void)
+{
+    RECT u = {0, 0, 0, 0};
+    EnumDisplayMonitors(NULL, NULL, VWorkProc, (LPARAM)&u);
+    if (u.right <= u.left || u.bottom <= u.top)
+        SystemParametersInfo(SPI_GETWORKAREA, 0, &u, 0);
+    return u;
+}
+
 static void ResizeDock(void)
 {
     float d = g_dpi;
@@ -1346,13 +1375,14 @@ static void ResizeDock(void)
     int along = (int)(start + g_frac * len - g_LW * 0.5f);
     along = ClampI(along, (int)start, (int)(start + len) - g_LW);
     if (g_free)
-    { /* 自由配置: 制限なし (見失わないよう、一部だけは作業領域内に残す) */
-        float fw = (float)(wa.right - wa.left), fh = (float)(wa.bottom - wa.top);
+    {                            /* 自由配置: 制限なし (見失わないよう、一部だけは作業領域内に残す) */
+        RECT ua = VirtualWork(); /* 自由配置は、全モニターを合わせた範囲が基準 */
+        float fw = (float)(ua.right - ua.left), fh = (float)(ua.bottom - ua.top);
         int keep = (int)(48 * d);
-        g_posX = (int)(wa.left + g_fx * fw - g_W * 0.5f);
-        g_posY0 = (int)(wa.top + g_fy * fh - g_H * 0.5f);
-        g_posX = ClampI(g_posX, wa.left - g_W + keep, wa.right - keep);
-        g_posY0 = ClampI(g_posY0, wa.top - g_H + keep, wa.bottom - keep);
+        g_posX = (int)(ua.left + g_fx * fw - g_W * 0.5f);
+        g_posY0 = (int)(ua.top + g_fy * fh - g_H * 0.5f);
+        g_posX = ClampI(g_posX, ua.left - g_W + keep, ua.right - keep);
+        g_posY0 = ClampI(g_posY0, ua.top - g_H + keep, ua.bottom - keep);
     }
     else
         switch (g_edge)
@@ -2231,10 +2261,26 @@ static void DrawEmptyMark(void)
         }
 }
 
+/* 他のウィジェットからそろえるときは、透明な余白 (拡大・ラベル用) を除いた「帯」の見た目で比べる */
+static void DockSnapInsets(void)
+{
+    if (!g_hwnd)
+        return;
+    if (IsCircle())
+    {
+        WidgetSnap_SetInsets(g_hwnd, 0, 0, 0, 0);
+        return;
+    }
+    float L, T, R, B;
+    LRect(g_barL, g_barV0, g_barR, g_barV1, &L, &T, &R, &B);
+    WidgetSnap_SetInsets(g_hwnd, (int)L, (int)T, g_W - (int)R, g_H - (int)B);
+}
+
 static void Render(void)
 {
     memset(g_bits, 0, (size_t)g_W * g_H * 4);
     Layout();
+    DockSnapInsets();
 
     /* アルファ1のほぼ透明領域: 0だとマウスが貫通するためホバー検知用に塗る */
     float L, T, R, B;
@@ -2897,10 +2943,10 @@ static void MoveDockToCursor(void)
 {
     POINT pt;
     GetCursorPos(&pt);
-    RECT wa;
-    SystemParametersInfo(SPI_GETWORKAREA, 0, &wa, 0);
+    RECT wa = VirtualWork(); /* 自由配置の基準 (全モニターを合わせた範囲) */
     float fw = fmaxf((float)(wa.right - wa.left), 1.0f), fh = fmaxf((float)(wa.bottom - wa.top), 1.0f);
     int wx = g_moveWX + (pt.x - g_moveStart.x), wy = g_moveWY + (pt.y - g_moveStart.y);
+    WidgetSnap_Move(g_hwnd, &wx, &wy); /* 他のウィジェット・画面の端にそろえる (Alt を押している間は無効) */
     float fx = ((float)wx + g_W * 0.5f - wa.left) / fw;
     float fy = ((float)wy + g_H * 0.5f - wa.top) / fh;
     if (!g_free || fabsf(fx - g_fx) > 0.0002f || fabsf(fy - g_fy) > 0.0002f)
@@ -3103,6 +3149,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         {
             g_moving = FALSE;
             g_dragged = FALSE;
+            WidgetSnap_End();
             ReleaseCapture();
             SaveConfig();
             EnsureTimer();
@@ -3161,6 +3208,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         {
             g_moving = FALSE;
             g_dragged = FALSE;
+            WidgetSnap_End();
             SaveConfig();
         }
         if (g_dragOut >= 0)

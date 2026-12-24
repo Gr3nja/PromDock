@@ -1,4 +1,3 @@
-
 #define _CRT_SECURE_NO_WARNINGS
 #define UNICODE
 #define _UNICODE
@@ -18,6 +17,7 @@
 #include <string.h>
 #include "localization.h"
 #include "widget_zorder.h"
+#include "widget_snap.h"
 
 #ifdef _MSC_VER
 #pragma comment(lib, "user32.lib")
@@ -1477,15 +1477,20 @@ static LRESULT CALLBACK SmProc(HWND h, UINT m, WPARAM w, LPARAM l)
         SetCursor(LoadCursor(NULL, IDC_ARROW));
         return TRUE;
 
+    case WM_MOVING: /* 他のウィジェット・画面の端にそろえる (Alt を押している間は無効) */
+        WidgetSnap_Moving(h, (RECT *)l);
+        return TRUE;
+
     case WM_EXITSIZEMOVE:
-    { /* ドラッグ移動が終わったら位置を保存 */
-        RECT rc;
-        GetWindowRect(h, &rc);
-        g_x = rc.left;
-        g_y = rc.top;
-        SaveSysMon();
-        return 0;
-    }
+        WidgetSnap_End();
+        { /* ドラッグ移動が終わったら位置を保存 */
+            RECT rc;
+            GetWindowRect(h, &rc);
+            g_x = rc.left;
+            g_y = rc.top;
+            SaveSysMon();
+            return 0;
+        }
 
     case WM_TIMER:
         if (w == TIMER_TICK)

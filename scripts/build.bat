@@ -175,7 +175,7 @@ if exist "resources\promdock.ico" if exist "resources\promdock.rc" (
 )
 
 echo Building PromDock ...
-cl /nologo /O2 /W3 /utf-8 /Fobuild\ /Febuild\PromDock.exe "%SRC%" src\launcher.c src\setting.c src\localization.c src\updater.c src\searchbar.c src\photoframe.c src\clock.c src\weather.c src\wallpaper.c src\sysmon.c src\notice.c src\memo.c src\viewfolder.c src\currency.c src\stock.c src\news.c src\github.c src\github_parse.c src\calendar.c src\widget_style.c %RES% /link /SUBSYSTEM:WINDOWS
+cl /nologo /O2 /W3 /utf-8 /Fobuild\ /Febuild\PromDock.exe "%SRC%" src\launcher.c src\setting.c src\localization.c src\updater.c src\searchbar.c src\photoframe.c src\clock.c src\weather.c src\wallpaper.c src\sysmon.c src\notice.c src\memo.c src\viewfolder.c src\currency.c src\stock.c src\news.c src\github.c src\github_parse.c src\calendar.c src\widget_style.c src/widget_snap.c %RES% /link /SUBSYSTEM:WINDOWS
 if errorlevel 1 (
     echo.
     echo [ERROR] Build failed.

@@ -16,6 +16,7 @@
 #include "localization.h"
 #include "widget_zorder.h"
 #include "widget_fps.h"
+#include "widget_snap.h"
 
 #ifdef _MSC_VER
 #pragma comment(lib, "user32.lib")
@@ -1569,12 +1570,20 @@ static LRESULT CALLBACK FenceProc(HWND h, UINT m, WPARAM w, LPARAM l)
             GetCursorPos(&c);
             int dx = c.x - f->dragCur.x, dy = c.y - f->dragCur.y;
             if (f->drag == 1)
-                SetWindowPos(h, NULL, f->dragRect.left + dx, f->dragRect.top + dy, 0, 0,
-                             SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            {
+                /* 他のウィジェット・画面の端にそろえる (Alt を押している間は無効) */
+                int nx = f->dragRect.left + dx, ny = f->dragRect.top + dy;
+                WidgetSnap_Move(h, &nx, &ny);
+                SetWindowPos(h, NULL, nx, ny, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            }
             else
             {
-                f->w = max(MinW(), (int)(f->dragRect.right - f->dragRect.left) + dx);
-                f->h = max(MinH(), (int)(f->dragRect.bottom - f->dragRect.top) + dy);
+                int nw = (int)(f->dragRect.right - f->dragRect.left) + dx;
+                int nh = (int)(f->dragRect.bottom - f->dragRect.top) + dy;
+                /* 巻き上げ中は見えている高さが違うので、幅だけそろえる */
+                WidgetSnap_Size(h, f->dragRect.left, f->dragRect.top, &nw, f->rolled ? NULL : &nh);
+                f->w = max(MinW(), nw);
+                f->h = max(MinH(), nh);
                 ApplySize(f);
             }
             return 0;
@@ -1607,6 +1616,7 @@ static LRESULT CALLBACK FenceProc(HWND h, UINT m, WPARAM w, LPARAM l)
     case WM_LBUTTONUP:
         if (f->drag)
         {
+            WidgetSnap_End();
             ReleaseCapture();
             SaveRect(f);
             Save();
@@ -1614,6 +1624,8 @@ static LRESULT CALLBACK FenceProc(HWND h, UINT m, WPARAM w, LPARAM l)
         return 0;
 
     case WM_CAPTURECHANGED:
+        if (f->drag)
+            WidgetSnap_End();
         f->drag = 0;
         return 0;
 

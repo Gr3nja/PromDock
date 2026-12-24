@@ -19,6 +19,7 @@
 #include "localization.h"
 #include "widget_style.h"
 #include "widget_zorder.h"
+#include "widget_snap.h"
 #include <ctype.h>
 
 #ifdef _MSC_VER
@@ -1802,7 +1803,12 @@ static LRESULT CALLBACK NewsProc(HWND h, UINT m, WPARAM w, LPARAM l)
         g_downRow = -1;
         return 0;
     }
+    case WM_MOVING: /* 他のウィジェット・画面の端にそろえる (Alt を押している間は無効) */
+        WidgetSnap_Moving(h, (RECT *)l);
+        return TRUE;
+
     case WM_EXITSIZEMOVE:
+        WidgetSnap_End();
     {
         RECT rc;
         GetWindowRect(h, &rc);

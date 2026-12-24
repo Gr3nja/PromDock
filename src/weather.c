@@ -15,6 +15,7 @@
 #include "localization.h"
 #include "widget_style.h"
 #include "widget_zorder.h"
+#include "widget_snap.h"
 
 #ifdef _MSC_VER
 #pragma comment(lib, "user32.lib")
@@ -1820,7 +1821,12 @@ static LRESULT CALLBACK WeatherProc(HWND h, UINT m, WPARAM w, LPARAM l)
         SetCursor(LoadCursor(NULL, IDC_ARROW));
         return TRUE;
 
+    case WM_MOVING: /* 他のウィジェット・画面の端にそろえる (Alt を押している間は無効) */
+        WidgetSnap_Moving(h, (RECT *)l);
+        return TRUE;
+
     case WM_EXITSIZEMOVE:
+        WidgetSnap_End();
     { /* ドラッグ移動が終わったら位置を保存 */
         RECT rc;
         GetWindowRect(h, &rc);

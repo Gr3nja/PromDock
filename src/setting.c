@@ -922,6 +922,7 @@ static uint32_t *g_px;
 static int g_pw, g_ph;
 static RECT g_clip;
 static int g_oy;
+static int g_oyDev; /* g_oy (論理px) に足す、デバイスpx単位の端数。 スクロールを1デバイスpx刻みで滑らかに動かす */
 
 static int g_page = PAGE_GENERAL;
 static int g_navTop;
@@ -946,12 +947,15 @@ static BOOL g_noticeWarn;
 #define SQ_SCR_ANIM (NAV_SCR_ANIM + 1)
 #define ANIM_N (SQ_SCR_ANIM + 1)
 static float g_av[ANIM_N], g_at[ANIM_N];
+static BOOL g_animRun;           /* アニメーション用のタイマーが動いている (毎フレーム張り直すとコマ数が半分になるため、動かし続ける) */
+static LARGE_INTEGER g_animLast; /* 前回のコマの時刻 (経過時間でアニメーションを進める) */
+static float g_wheelAcc;         /* ホイールの端数 (タッチパッドなどの細かい回転を取りこぼさない) */
 static BOOL g_ainit[ANIM_N];
 
 static int S(int v) { return (int)(v * g_dpi + 0.5f); }
 static float F(int v) { return v * g_dpi; }
-static float FY(int y) { return (y + g_oy) * g_dpi; }
-static int DY(int y) { return (int)((y + g_oy) * g_dpi + 0.5f); }
+static float FY(int y) { return (y + g_oy) * g_dpi + (float)g_oyDev; }
+static int DY(int y) { return (int)((y + g_oy) * g_dpi + 0.5f) + g_oyDev; }
 static float Clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 static int ClampInt(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
@@ -1374,6 +1378,35 @@ static void PutPx(int x, int y, uint32_t c, float a)
     *p = Mix(*p, c, a);
 }
 
+/* 1行ぶんを、整数演算でまとめて塗る (角丸カードなど、広い面を毎フレーム描くための高速版) */
+static void SpanBlend(int y, int xs, int xe, uint32_t c, float alpha)
+{
+    if (y < g_clip.top || y >= g_clip.bottom || alpha <= 0.002f)
+        return;
+    if (xs < g_clip.left)
+        xs = g_clip.left;
+    if (xe > g_clip.right)
+        xe = g_clip.right;
+    if (xs >= xe)
+        return;
+    uint32_t *p = &g_px[y * g_pw + xs], *e = &g_px[y * g_pw + xe];
+    if (alpha >= 0.998f)
+    {
+        while (p < e)
+            *p++ = c;
+        return;
+    }
+    uint32_t ia = (uint32_t)(alpha * 256.0f + 0.5f), inv = 256 - ia;
+    uint32_t crb = (c & 0x00FF00FFu) * ia, cg = (c & 0x0000FF00u) * ia;
+    for (; p < e; p++)
+    {
+        uint32_t d = *p;
+        uint32_t rb = (((d & 0x00FF00FFu) * inv + crb) >> 8) & 0x00FF00FFu;
+        uint32_t g = (((d & 0x0000FF00u) * inv + cg) >> 8) & 0x0000FF00u;
+        *p = rb | g;
+    }
+}
+
 static void FillRRd(float L, float T, float R, float B, float rad, uint32_t c, float alpha)
 {
     int x0 = (int)floorf(L) - 1, x1 = (int)ceilf(R) + 1, y0 = (int)floorf(T) - 1, y1 = (int)ceilf(B) + 1;
@@ -1387,16 +1420,31 @@ static void FillRRd(float L, float T, float R, float B, float rad, uint32_t c, f
         y1 = g_clip.bottom;
     float rr = fminf(rad, fminf((R - L) * 0.5f, (B - T) * 0.5f));
     for (int y = y0; y < y1; y++)
-        for (int x = x0; x < x1; x++)
-        {
-            float px = x + 0.5f, py = y + 0.5f;
-
-            if ((px >= L + rr && px <= R - rr && py >= T + 1 && py <= B - 1) ||
-                (py >= T + rr && py <= B - rr && px >= L + 1 && px <= R - 1))
-                PutPx(x, y, c, alpha);
-            else
-                PutPx(x, y, c, RRectCov(px, py, L, T, R, B, rad) * alpha);
-        }
+    {
+        float py = y + 0.5f;
+        /* この行で完全に塗りつぶされる x の範囲 (中央の長方形部分)。 左右の端と角だけを1ピクセルずつ計算する */
+        float fa, fb;
+        if (py >= T + rr && py <= B - rr)
+            fa = L + 1, fb = R - 1;
+        else if (py >= T + 1 && py <= B - 1)
+            fa = L + rr, fb = R - rr;
+        else
+            fa = 1.0f, fb = 0.0f;                                        /* 空 */
+        int xa = (int)ceilf(fa - 0.5f), xb = (int)floorf(fb - 0.5f) + 1; /* 画素の中心 x+0.5 が [fa, fb] に入る範囲 */
+        if (xb <= xa)
+            xa = xb = x1;
+        if (xa < x0)
+            xa = x0;
+        if (xb > x1)
+            xb = x1;
+        if (xa > xb)
+            xa = xb;
+        for (int x = x0; x < xa; x++)
+            PutPx(x, y, c, RRectCov(x + 0.5f, py, L, T, R, B, rad) * alpha);
+        SpanBlend(y, xa, xb, c, alpha);
+        for (int x = xb; x < x1; x++)
+            PutPx(x, y, c, RRectCov(x + 0.5f, py, L, T, R, B, rad) * alpha);
+    }
 }
 
 static void StrokeRRd(float L, float T, float R, float B, float rad, float t, uint32_t c, float alpha)
@@ -1470,14 +1518,22 @@ static void Txt(const wchar_t *s, int x, int y, int w, int h, HFONT f, uint32_t 
     RECT vis;
     if (!IntersectRect(&vis, &r, &g_clip))
         return;
-    HRGN rg = CreateRectRgn(g_clip.left, g_clip.top, g_clip.right, g_clip.bottom);
-    SelectClipRgn(g_mem, rg);
+    BOOL inside = EqualRect(&vis, &r); /* 範囲内に収まっていれば、切り抜きの設定は要らない (毎フレームの負荷を減らす) */
+    HRGN rg = NULL;
+    if (!inside)
+    {
+        rg = CreateRectRgn(g_clip.left, g_clip.top, g_clip.right, g_clip.bottom);
+        SelectClipRgn(g_mem, rg);
+    }
     SelectObject(g_mem, f);
     SetBkMode(g_mem, TRANSPARENT);
     SetTextColor(g_mem, RGB((col >> 16) & 255, (col >> 8) & 255, col & 255));
     DrawTextW(g_mem, s, -1, &r, fmt);
-    SelectClipRgn(g_mem, NULL);
-    DeleteObject(rg);
+    if (rg)
+    {
+        SelectClipRgn(g_mem, NULL);
+        DeleteObject(rg);
+    }
 }
 
 static void StrikeText(HFONT f, int x, int y, const wchar_t *s)
@@ -3760,12 +3816,13 @@ static void DrawPageBody(int p)
 static void SqBuild(void)
 {
     RECT sc = g_clip;
-    int so = g_oy, sg = g_y, sct = g_cardTop, sch = g_cardH, sn = g_nhit;
+    int so = g_oy, soDev = g_oyDev, sg = g_y, sct = g_cardTop, sch = g_cardH, sn = g_nhit;
     BOOL sic = g_inContent;
     g_sqN = 0;
     g_sqCollect = TRUE;
     g_clip.left = g_clip.top = g_clip.right = g_clip.bottom = 0;
     g_oy = 0;
+    g_oyDev = 0;
     g_inContent = TRUE;
     for (int p = 0; p < PAGE_COUNT; p++)
     {
@@ -3781,6 +3838,7 @@ static void SqBuild(void)
     g_sqDirty = FALSE;
     g_clip = sc;
     g_oy = so;
+    g_oyDev = soDev;
     g_y = sg;
     g_cardTop = sct;
     g_cardH = sch;
@@ -3999,6 +4057,7 @@ static void DrawSearchResults(int listT, int listB, int viewH, uint32_t selBg)
 static void DrawSidebar(void)
 {
     g_oy = 0;
+    g_oyDev = 0;
     g_inContent = FALSE;
     RECT save = g_clip;
     g_clip.left = 0;
@@ -4077,6 +4136,7 @@ static void DrawSidebar(void)
 static void DrawHeader(void)
 {
     g_oy = 0;
+    g_oyDev = 0;
     g_inContent = FALSE;
     Txt(kNavName[g_page], CX, 26, CW, 40, g_fHead, g_pal->text, FL_L);
     Txt(kPageSub[g_page], CX + 2, 66, CW, 24, g_fSmall, g_pal->sub, FL_L);
@@ -4085,6 +4145,7 @@ static void DrawHeader(void)
 static void DrawFooter(void)
 {
     g_oy = 0;
+    g_oyDev = 0;
     g_inContent = FALSE;
     int y = WIN_H - FOOT_H;
     FillRRd(F(SIDE_W), FY(y), F(WIN_W), F(WIN_H), 0, g_pal->bg, 1.0f);
@@ -4120,6 +4181,7 @@ static void DrawScrollbar(int vh)
     if (mx <= 0)
         return;
     g_oy = 0;
+    g_oyDev = 0;
     float trackT = (float)HEAD_H, trackH = (float)vh;
     float th = fmaxf(36.0f, trackH * vh / (float)g_contentH);
     float ty = trackT + (trackH - th) * Clampf(g_scrollShown, 0, (float)mx) / (float)mx;
@@ -4150,7 +4212,11 @@ static void DrawAll(void)
     g_clip.top = S(HEAD_H);
     g_clip.right = g_pw;
     g_clip.bottom = S(WIN_H - FOOT_H);
-    g_oy = HEAD_H - (int)(g_scrollShown + 0.5f);
+    { /* 論理pxの整数部 + デバイスpxの端数 に分けて、デバイスpx単位で滑らかに動かす */
+        float fl = floorf(g_scrollShown);
+        g_oy = HEAD_H - (int)fl;
+        g_oyDev = -(int)((g_scrollShown - fl) * g_dpi + 0.5f);
+    }
     g_inContent = TRUE;
     g_y = 4;
     DrawPageBody(g_page);
@@ -5563,10 +5629,14 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             BitBlt(dc, 0, 0, g_pw, g_ph, g_mem, 0, 0, SRCCOPY);
             BOOL anim = FALSE;
             for (int i = 0; i < ANIM_N; i++)
-                if (g_ainit[i] && fabsf(g_at[i] - g_av[i]) > (i >= SCROLL_ANIM ? 0.4f : 0.003f))
+                if (g_ainit[i] && fabsf(g_at[i] - g_av[i]) > (i >= SCROLL_ANIM ? 0.05f : 0.003f))
                     anim = TRUE;
-            if (anim)
-                SetTimer(hwnd, TIMER_ANIM, 16, NULL);
+            if (anim && !g_animRun)
+            {
+                g_animRun = TRUE;
+                QueryPerformanceCounter(&g_animLast);
+                SetTimer(hwnd, TIMER_ANIM, 8, NULL); /* 16ms だと実際は約31msおき (タイマーの刻みが約15.6ms) になるので、短めにして刻みに任せる */
+            }
         }
         EndPaint(hwnd, &ps);
         return 0;
@@ -5576,20 +5646,31 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         if (wp == TIMER_ANIM)
         {
             BOOL any = FALSE;
+            LARGE_INTEGER now, fq;
+            QueryPerformanceCounter(&now);
+            QueryPerformanceFrequency(&fq);
+            float dt = (float)((double)(now.QuadPart - g_animLast.QuadPart) / (double)fq.QuadPart);
+            g_animLast = now;
+            dt = Clampf(dt, 0.001f, 0.05f); /* 経過時間で進める: 描画が遅れたコマがあっても、動きの速さが変わらない */
+            float kScroll = 1.0f - expf(-dt / 0.064f), kOther = 1.0f - expf(-dt / 0.030f);
             for (int i = 0; i < ANIM_N; i++)
             {
                 float d = g_at[i] - g_av[i];
-                if (fabsf(d) > (i >= SCROLL_ANIM ? 0.4f : 0.003f))
+                if (fabsf(d) > (i >= SCROLL_ANIM ? 0.05f : 0.003f))
                 {
-                    g_av[i] += d * (i >= SCROLL_ANIM ? 0.22f : 0.42f);
+                    g_av[i] += d * (i >= SCROLL_ANIM ? kScroll : kOther);
                     any = TRUE;
                 }
                 else
                     g_av[i] = g_at[i];
             }
             if (!any)
+            {
                 KillTimer(hwnd, TIMER_ANIM);
+                g_animRun = FALSE;
+            }
             InvalidateRect(hwnd, NULL, FALSE);
+            UpdateWindow(hwnd); /* WM_PAINT を待たずに、今すぐ描く */
         }
         else if (wp == TIMER_FLASH)
         {
@@ -5736,7 +5817,10 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             Redraw();
             return 0;
         }
-        g_scroll[g_page] -= d * 64 / 120;
+        g_wheelAcc += d * 64.0f / 120.0f; /* 端数をためて、細かい回転も取りこぼさない */
+        int whole = (int)g_wheelAcc;
+        g_wheelAcc -= (float)whole;
+        g_scroll[g_page] -= whole;
         int mx = g_contentH - (WIN_H - FOOT_H - HEAD_H);
         g_scroll[g_page] = ClampInt(g_scroll[g_page], 0, mx < 0 ? 0 : mx);
         Redraw();
@@ -5949,6 +6033,7 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
     case WM_DESTROY:
         KillTimer(hwnd, TIMER_ANIM);
+        g_animRun = FALSE;
         KillTimer(hwnd, TIMER_NOTICE);
         KillTimer(hwnd, TIMER_FLASH);
         if (g_mem && g_oldBmp)

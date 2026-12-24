@@ -40,6 +40,10 @@ void Dock_SetEnabled(BOOL on);
 void Dock_Quit(void);
 void Dock_SaveSettings(void);
 int Dock_GetEdge(void);
+int Dock_MonitorCount(void);
+BOOL Dock_MonitorLabel(int i, wchar_t *out, int cch);
+int Dock_GetMonitor(void);
+void Dock_SetMonitor(int idx);
 void Dock_SetEdge(int e);
 void Dock_ResetPosition(void);
 BOOL Dock_GetAutoHide(void);
@@ -497,6 +501,7 @@ enum
     W_SEG_COMMON_THEME,
     W_SEG_WIDGET_ZORDER,
     W_SEG_EDGE,
+    W_SEG_DKMON,
     W_SEG_LNSTYLE,
     W_SEG_LNEDGE,
     W_SEG_DKSTYLE,
@@ -2193,7 +2198,7 @@ static void PageDock(void)
     CardEnd();
 
     Section(L"表示");
-    CardBegin(RH * 4);
+    CardBegin(RH * 5);
     {
         static const wchar_t *const pos[] = {L"下", L"上", L"左", L"右"};
         static const wchar_t *const zo[] = {L"最前列", L"最奥"};
@@ -2208,6 +2213,22 @@ static void PageDock(void)
 
         RowText(3, RH, L"重なり順", L"最前列: 常に他のウィンドウの手前 / 最奥: デスクトップの上・他のウィンドウの背面", 200, on);
         Segmented(W_SEG_DKZ, RightX(180), RowTop(3, RH) + (RH - 34) / 2, 180, zo, 2, Dock_GetZOrder(), on);
+
+        { /* 表示するモニター: Windows の「ディスプレイ n」の番号。Ctrl + ドラッグで別のモニターへ動かしても切り替わります */
+            static wchar_t monLb[4][24];
+            static const wchar_t *monP[4];
+            int mc = Dock_MonitorCount();
+            if (mc > 4)
+                mc = 4;
+            for (int i = 0; i < mc; i++)
+            {
+                Dock_MonitorLabel(i, monLb[i], 24);
+                monP[i] = monLb[i];
+            }
+            int mw = mc <= 1 ? 120 : (mc == 2 ? 240 : 80 * mc + (mc > 2 ? 40 : 0));
+            RowText(4, RH, L"表示するモニター", mc > 1 ? L"ドックを表示するモニターを選びます (Windows の「ディスプレイ」の番号)" : L"モニターが1枚のときは切り替えられません", mw + 20, on && mc > 1);
+            Segmented(W_SEG_DKMON, RightX(mw), RowTop(4, RH) + (RH - 34) / 2, mw, monP, mc, Dock_GetMonitor(), on && mc > 1);
+        }
     }
     CardEnd();
 
@@ -4785,6 +4806,11 @@ static void Activate(HWND hwnd, const Hit *h)
         SetPageWidgetZOrder(h->arg);
         Redraw();
         break;
+    case W_SEG_DKMON:
+        Dock_SetMonitor(h->arg);
+        Dock_SaveSettings();
+        Redraw();
+        break;
     case W_SEG_EDGE:
         Dock_SetEdge(h->arg);
         Dock_SaveSettings();
@@ -5877,7 +5903,7 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             }
             else if ((h->id >= W_SEG_INSTANCE_ZORDER_BASE &&
                       h->id < W_SEG_INSTANCE_ZORDER_BASE + W_SEG_INSTANCE_ZORDER_COUNT * W_SEG_INSTANCE_ZORDER_GROUPS) ||
-                     h->id == W_SEG_THEME || h->id == W_SEG_ACCENT || h->id == W_SEG_LANGUAGE || h->id == W_SEG_COMMON_THEME || h->id == W_SEG_WIDGET_ZORDER || h->id == W_SEG_EDGE || h->id == W_SEG_LNSTYLE || h->id == W_SEG_LNEDGE ||
+                     h->id == W_SEG_THEME || h->id == W_SEG_ACCENT || h->id == W_SEG_LANGUAGE || h->id == W_SEG_COMMON_THEME || h->id == W_SEG_WIDGET_ZORDER || h->id == W_SEG_EDGE || h->id == W_SEG_DKMON || h->id == W_SEG_LNSTYLE || h->id == W_SEG_LNEDGE ||
                      h->id == W_SEG_CLSTYLE || h->id == W_SEG_CLVAR || h->id == W_SEG_DKSTYLE || h->id == W_SEG_DKTYPE || h->id == W_SEG_DKZ || h->id == W_SEG_DKSEL || h->id == W_SEG_WVAR || h->id == W_SEG_WUNIT || h->id == W_SEG_SMINT || h->id == W_SEG_NWCNT || h->id == W_SEG_CALWS)
             {
                 int n = (h->id >= W_SEG_INSTANCE_ZORDER_BASE &&
@@ -5885,6 +5911,7 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                             ? 2
                         : h->id == W_SEG_DKSEL         ? Dock_Count()
                         : h->id == W_SEG_DKZ           ? 2
+                        : h->id == W_SEG_DKMON         ? (Dock_MonitorCount() < 4 ? Dock_MonitorCount() : 4)
                         : h->id == W_SEG_DKTYPE        ? Dock_TypeCount()
                         : h->id == W_SEG_DKSTYLE       ? Dock_StyleCount()
                         : h->id == W_SEG_THEME         ? 3

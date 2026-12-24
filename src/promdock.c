@@ -183,7 +183,9 @@ typedef struct DockState
     int style, dockType;
     Style barStyle;
     float baseSize, maxScale;
-    void *dt; /* IDropTarget (MyDT) */
+    wchar_t monDev[32]; /* 表示するモニターの名前 (\\.\DISPLAYn)。空ならメインモニター */
+    BOOL clipped;       /* 隣のモニターにはみ出さないよう、ウィンドウを切り抜いている */
+    void *dt;           /* IDropTarget (MyDT) */
 } DockState;
 
 static DockState *gDock;
@@ -218,6 +220,8 @@ BOOL Dock_Add(void);              /* ドックを1つ追加 (右クリックメ�
 #define g_moving (gDock->moving)
 #define g_zBottom (gDock->zBottom)
 #define g_free (gDock->freeMode)
+#define g_monDev (gDock->monDev)
+#define g_clipped (gDock->clipped)
 #define g_fx (gDock->fx)
 #define g_fy (gDock->fy)
 #define g_moveStart (gDock->moveStart)
@@ -981,6 +985,13 @@ static void SaveConfig(void)
         fprintf(f, "@style=%d\r\n@docktype=%d\r\n", g_style, g_dockType);
         fprintf(f, "@zorder=%d\r\n", g_zBottom ? 1 : 0);
         fprintf(f, "@free=%d\r\n@fx=%d\r\n@fy=%d\r\n", g_free ? 1 : 0, (int)floorf(g_fx * 1000.0f + 0.5f), (int)floorf(g_fy * 1000.0f + 0.5f));
+        if (g_monDev[0])
+        { /* 表示先のモニター (\\.\DISPLAYn は ASCII) */
+            char mb[40];
+            WideCharToMultiByte(CP_UTF8, 0, g_monDev, -1, mb, sizeof(mb), NULL, NULL);
+            mb[sizeof(mb) - 1] = 0;
+            fprintf(f, "@monitor=%s\r\n", mb);
+        }
         for (int i = 0; i < g_count; i++)
         {
             if (!g_items[i].pinned)
@@ -1053,6 +1064,12 @@ static void LoadConfig(void)
                 g_fx = ClampI(atoi(p + 4), -500, 1500) / 1000.0f;
             else if (strncmp(p, "@fy=", 4) == 0)
                 g_fy = ClampI(atoi(p + 4), -500, 1500) / 1000.0f;
+            else if (strncmp(p, "@monitor=", 9) == 0)
+            {
+                g_monDev[0] = 0;
+                MultiByteToWideChar(CP_UTF8, 0, p + 9, -1, g_monDev, 32);
+                g_monDev[31] = 0;
+            }
             else if (strncmp(p, "@hidems=", 8) == 0)
                 g_hideMs = ClampI(atoi(p + 8), 0, 60000);
             else if (strncmp(p, "@iconsize=", 10) == 0)
@@ -1264,39 +1281,96 @@ static void ApplyZOrder(int x, int y, int w, int h, UINT flags)
     SetWindowPos(g_hwnd, prev ? prev : HWND_BOTTOM, x, y, w, h, flags | SWP_NOACTIVATE);
 }
 
-/* 全モニターの作業領域を合わせた範囲 (自由配置の基準)。 モニターが1枚なら従来の作業領域と同じ */
-static BOOL CALLBACK VWorkProc(HMONITOR m, HDC dc, LPRECT rc, LPARAM lp)
+/* ---- 表示するモニター ---- */
+#define MAX_MON 8
+typedef struct
 {
-    RECT *u = (RECT *)lp;
-    MONITORINFO mi;
-    memset(&mi, 0, sizeof(mi));
-    mi.cbSize = sizeof(mi);
+    wchar_t dev[32]; /* \\.\DISPLAYn */
+    RECT work, mon;  /* 作業領域 / モニター全体 */
+    BOOL primary;
+    int num; /* Windows の設定画面と同じ「ディスプレイ n」の番号 */
+} MonInfo;
+typedef struct
+{
+    MonInfo m[MAX_MON];
+    int n;
+} MonList;
+
+static BOOL CALLBACK MonEnumProc(HMONITOR hm, HDC dc, LPRECT rc, LPARAM lp)
+{
+    MonList *l = (MonList *)lp;
+    MONITORINFOEXW mi;
     (void)dc;
     (void)rc;
-    if (GetMonitorInfoW(m, &mi))
-    {
-        if (u->right <= u->left)
-            *u = mi.rcWork;
-        else
-            UnionRect(u, u, &mi.rcWork);
-    }
+    memset(&mi, 0, sizeof(mi));
+    mi.cbSize = sizeof(mi);
+    if (l->n >= MAX_MON || !GetMonitorInfoW(hm, (MONITORINFO *)&mi))
+        return TRUE;
+    MonInfo *m = &l->m[l->n++];
+    wcsncpy(m->dev, mi.szDevice, 31);
+    m->dev[31] = 0;
+    m->work = mi.rcWork;
+    m->mon = mi.rcMonitor;
+    m->primary = (mi.dwFlags & MONITORINFOF_PRIMARY) != 0;
+    size_t len = wcslen(m->dev);
+    while (len > 0 && m->dev[len - 1] >= L'0' && m->dev[len - 1] <= L'9')
+        len--;
+    m->num = _wtoi(m->dev + len);
     return TRUE;
 }
 
-static RECT VirtualWork(void)
+/* 接続中のモニターを「ディスプレイ n」の番号順に並べて返す (1枚は必ずある) */
+static void ListMonitors(MonList *l)
 {
-    RECT u = {0, 0, 0, 0};
-    EnumDisplayMonitors(NULL, NULL, VWorkProc, (LPARAM)&u);
-    if (u.right <= u.left || u.bottom <= u.top)
-        SystemParametersInfo(SPI_GETWORKAREA, 0, &u, 0);
-    return u;
+    l->n = 0;
+    EnumDisplayMonitors(NULL, NULL, MonEnumProc, (LPARAM)l);
+    if (l->n == 0)
+    {
+        memset(&l->m[0], 0, sizeof(MonInfo));
+        SystemParametersInfo(SPI_GETWORKAREA, 0, &l->m[0].work, 0);
+        l->m[0].mon = l->m[0].work;
+        l->m[0].primary = TRUE;
+        l->m[0].num = 1;
+        l->n = 1;
+    }
+    for (int i = 1; i < l->n; i++)
+        for (int j = i; j > 0 && l->m[j - 1].num > l->m[j].num; j--)
+        {
+            MonInfo t = l->m[j];
+            l->m[j] = l->m[j - 1];
+            l->m[j - 1] = t;
+        }
+}
+
+static int MonPrimaryIdx(const MonList *l)
+{
+    for (int i = 0; i < l->n; i++)
+        if (l->m[i].primary)
+            return i;
+    return 0;
+}
+
+/* このドックが表示されるモニター (見つからなければメインモニター) */
+static int DockMonIdx(const MonList *l)
+{
+    if (g_monDev[0])
+        for (int i = 0; i < l->n; i++)
+            if (_wcsicmp(l->m[i].dev, g_monDev) == 0)
+                return i;
+    return MonPrimaryIdx(l);
+}
+
+static RECT DockWork(void)
+{
+    MonList l;
+    ListMonitors(&l);
+    return l.m[DockMonIdx(&l)].work;
 }
 
 static void ResizeDock(void)
 {
     float d = g_dpi;
-    RECT wa;
-    SystemParametersInfo(SPI_GETWORKAREA, 0, &wa, 0);
+    RECT wa = DockWork(); /* 選んだモニターの作業領域 */
     BOOL vert = IsVert();
 
     const Theme *th = Th();
@@ -1375,8 +1449,8 @@ static void ResizeDock(void)
     int along = (int)(start + g_frac * len - g_LW * 0.5f);
     along = ClampI(along, (int)start, (int)(start + len) - g_LW);
     if (g_free)
-    {                            /* 自由配置: 制限なし (見失わないよう、一部だけは作業領域内に残す) */
-        RECT ua = VirtualWork(); /* 自由配置は、全モニターを合わせた範囲が基準 */
+    {                 /* 自由配置: 制限なし (見失わないよう、一部だけは作業領域内に残す) */
+        RECT ua = wa; /* 自由配置は、選んだモニターの作業領域が基準 */
         float fw = (float)(ua.right - ua.left), fh = (float)(ua.bottom - ua.top);
         int keep = (int)(48 * d);
         g_posX = (int)(ua.left + g_fx * fw - g_W * 0.5f);
@@ -2363,6 +2437,25 @@ static void Render(void)
     SIZE sz = {g_W, g_H};
     BLENDFUNCTION bf = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
     UpdateLayeredWindow(g_hwnd, NULL, &dst, &sz, g_memdc, &src, 0, &bf, ULW_ALPHA);
+
+    /* 端に隠れる間は、モニターの外に出た部分を切り抜く (隣のモニターに映らないように) */
+    if (off != 0)
+    {
+        MonList ml;
+        ListMonitors(&ml);
+        RECT mr = ml.m[DockMonIdx(&ml)].mon, wr = {dst.x, dst.y, dst.x + g_W, dst.y + g_H}, c;
+        if (IntersectRect(&c, &wr, &mr))
+        {
+            OffsetRect(&c, -dst.x, -dst.y);
+            SetWindowRgn(g_hwnd, CreateRectRgn(c.left, c.top, c.right, c.bottom), FALSE);
+            g_clipped = TRUE;
+        }
+    }
+    else if (g_clipped)
+    {
+        SetWindowRgn(g_hwnd, NULL, FALSE);
+        g_clipped = FALSE;
+    }
 }
 
 static void EnsureTimer(void)
@@ -2477,6 +2570,8 @@ static void ApplyLayoutChange(void)
     Render();
 }
 
+static void SetMonitorIdx(int idx);
+
 static void ShowContextMenu(HWND hwnd, int hit)
 {
     HMENU menu = CreatePopupMenu();
@@ -2527,6 +2622,20 @@ static void ShowContextMenu(HWND hwnd, int hit)
     AppendMenuW(set, MF_POPUP, (UINT_PTR)mo, L"向き");
     AppendMenuW(set, MF_POPUP, (UINT_PTR)mp, L"位置");
     AppendMenuW(set, MF_POPUP, (UINT_PTR)mz, L"重なり順");
+    MonList mlist;
+    ListMonitors(&mlist);
+    HMENU mm = CreatePopupMenu();
+    {
+        int cur = DockMonIdx(&mlist);
+        for (int i = 0; i < mlist.n; i++)
+        {
+            wchar_t b[40];
+            _snwprintf(b, 40, mlist.m[i].primary ? L"ディスプレイ %d (メイン)" : L"ディスプレイ %d", mlist.m[i].num);
+            b[39] = 0;
+            AppendMenuW(mm, MF_STRING | (cur == i ? MF_CHECKED : 0), 100 + i, b);
+        }
+    }
+    AppendMenuW(set, MF_POPUP | (mlist.n > 1 ? 0 : MF_GRAYED), (UINT_PTR)mm, L"表示するモニター");
     AppendMenuW(set, MF_SEPARATOR, 0, NULL);
     AppendMenuW(set, MF_STRING | (g_autohide ? MF_CHECKED : 0), 6, L"自動的に隠す");
     AppendMenuW(set, MF_POPUP, (UINT_PTR)mt, L"隠れるまでの時間");
@@ -2566,6 +2675,12 @@ static void ShowContextMenu(HWND hwnd, int hit)
     if (g_zBottom) /* メニュー表示で前面に出たので、最奥へ戻す */
         ApplyZOrder(0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
 
+    if (cmd >= 100 && cmd < 100 + MAX_MON)
+    { /* 表示するモニターを切り替える */
+        SetMonitorIdx(cmd - 100);
+        SaveConfig();
+        return;
+    }
     switch (cmd)
     {
     case 1:
@@ -2943,7 +3058,18 @@ static void MoveDockToCursor(void)
 {
     POINT pt;
     GetCursorPos(&pt);
-    RECT wa = VirtualWork(); /* 自由配置の基準 (全モニターを合わせた範囲) */
+    { /* カーソルのあるモニターへ、ドックの表示先を切り替える (モニターをまたいで動かせる) */
+        MonList ml;
+        ListMonitors(&ml);
+        for (int i = 0; i < ml.n; i++)
+            if (PtInRect(&ml.m[i].mon, pt))
+            {
+                if (_wcsicmp(g_monDev, ml.m[i].dev) != 0 && !(i == MonPrimaryIdx(&ml) && !g_monDev[0]))
+                    wcsncpy(g_monDev, ml.m[i].dev, 31);
+                break;
+            }
+    }
+    RECT wa = DockWork(); /* 自由配置の基準 (表示先モニターの作業領域) */
     float fw = fmaxf((float)(wa.right - wa.left), 1.0f), fh = fmaxf((float)(wa.bottom - wa.top), 1.0f);
     int wx = g_moveWX + (pt.x - g_moveStart.x), wy = g_moveWY + (pt.y - g_moveStart.y);
     WidgetSnap_Move(g_hwnd, &wx, &wy); /* 他のウィジェット・画面の端にそろえる (Alt を押している間は無効) */
@@ -3339,6 +3465,52 @@ void Dock_SetEdge(int e)
     g_edge = ClampI(e, 0, 3);
     g_free = FALSE;
     DockRelayout();
+}
+
+/* 表示するモニター (設定画面用): 番号は Windows の「ディスプレイ n」の順 */
+int Dock_MonitorCount(void)
+{
+    MonList l;
+    ListMonitors(&l);
+    return l.n;
+}
+BOOL Dock_MonitorLabel(int i, wchar_t *out, int cch)
+{
+    MonList l;
+    ListMonitors(&l);
+    if (i < 0 || i >= l.n || cch < 2)
+        return FALSE;
+    _snwprintf(out, cch, l.m[i].primary ? L"%d (メイン)" : L"%d", l.m[i].num);
+    out[cch - 1] = 0;
+    return TRUE;
+}
+int Dock_GetMonitor(void)
+{
+    UseEdit();
+    MonList l;
+    ListMonitors(&l);
+    return DockMonIdx(&l);
+}
+static void SetMonitorIdx(int idx)
+{
+    MonList l;
+    ListMonitors(&l);
+    idx = ClampI(idx, 0, l.n - 1);
+    if (idx == DockMonIdx(&l) && (g_monDev[0] || l.m[idx].primary))
+        return;
+    wcsncpy(g_monDev, l.m[idx].primary ? L"" : l.m[idx].dev, 31); /* メインは空 = 従来どおり */
+    g_monDev[31] = 0;
+    g_slide = 0.0f;
+    if (g_hwnd)
+    {
+        ResizeDock(); /* 端の位置・自由配置の割合は、新しいモニターを基準に置き直される */
+        Render();
+    }
+}
+void Dock_SetMonitor(int idx)
+{
+    UseEdit();
+    SetMonitorIdx(idx);
 }
 
 void Dock_ResetPosition(void)

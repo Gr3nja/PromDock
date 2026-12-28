@@ -482,7 +482,9 @@ static int g_winW = WIN_W_DEF, g_winH = WIN_H_DEF;
 #define NAV_PITCH 42
 #define NAV_H 38
 #define NAV_VIEW_H (WIN_H - NAV_TOP - 8)
-#define NAV_TOTAL (PAGE_COUNT * NAV_PITCH - (NAV_PITCH - NAV_H))
+#define NAV_TOP_ITEMS 3 /* 先頭の3項目 (全般・操作方法・アプリ情報) の下に区切り線を引く */
+#define NAV_SEP 14      /* 区切り線のぶんの追加の間隔 */
+#define NAV_TOTAL (PAGE_COUNT * NAV_PITCH - (NAV_PITCH - NAV_H) + NAV_SEP)
 
 enum
 {
@@ -769,9 +771,32 @@ enum
     PAGE_NEWS,
     PAGE_CALENDAR,
     PAGE_STOCK,
+    PAGE_HOWTO,
     PAGE_ABOUT,
     PAGE_COUNT
 };
+
+/* 左のメニューの並び順。 ページ番号 (外部から開くときの番号) は変えず、表示の順番だけ入れ替える */
+static const int kNavOrder[PAGE_COUNT] = {PAGE_GENERAL, PAGE_HOWTO, PAGE_ABOUT, PAGE_DOCK, PAGE_LAUNCHER,
+                                          PAGE_SEARCH, PAGE_PHOTO, PAGE_CLOCK, PAGE_WEATHER, PAGE_WALLPAPER,
+                                          PAGE_SYSMON, PAGE_MEMO, PAGE_VIEW, PAGE_CURRENCY, PAGE_GITHUB,
+                                          PAGE_NEWS, PAGE_CALENDAR, PAGE_STOCK};
+
+static int NavPos(int page)
+{
+    for (int i = 0; i < PAGE_COUNT; i++)
+        if (kNavOrder[i] == page)
+            return i;
+    return 0;
+}
+
+/* 表示位置 pos (0 から数えた順番) の上端。 先頭の3項目の下には区切り線のぶんの間隔が入る */
+static float NavYf(float pos)
+{
+    float sep = pos - (float)(NAV_TOP_ITEMS - 1);
+    return pos * NAV_PITCH + NAV_SEP * (sep < 0 ? 0.0f : (sep > 1 ? 1.0f : sep));
+}
+static int NavY(int pos) { return (int)(NavYf((float)pos) + 0.5f); }
 
 typedef struct
 {
@@ -3657,7 +3682,164 @@ static void PageCalendar(void)
     Hint(L"日付をダブルクリック (または右クリック →「メモ・色を編集」) すると、その日に色とメモを付けられます。メモのある日には小さな点が付き、マウスを重ねるとメモが表示されます。色・メモは exe と同じフォルダの calendar_notes.txt、そのほかの設定は calendar.ini に保存されます。祝日は内蔵の計算で表示するので、インターネット接続は不要です。");
 }
 
-static const wchar_t *const kNavName[PAGE_COUNT] = {L"全般", L"ドック", L"ランチャー", L"検索バー", L"画像・GIF追加", L"時計", L"天気", L"壁紙（試験的）", L"システムモニタ", L"メモ", L"ビュー", L"通貨", L"GitHub", L"ニュース", L"カレンダー", L"株価", L"アプリ情報"};
+/* 操作方法: 1行 = 操作の名前・説明 (2行まで折り返し) + 右側に操作 (キー / マウス) をラベルで表示 */
+#define HOW_RH 76
+
+static int HowTextW(HFONT f, const wchar_t *s)
+{
+    SIZE sz;
+    HGDIOBJ old = SelectObject(g_mem, f);
+    sz.cx = 0;
+    GetTextExtentPoint32W(g_mem, s, (int)wcslen(s), &sz);
+    SelectObject(g_mem, old);
+    return (int)(sz.cx / g_dpi + 0.5f);
+}
+
+typedef struct
+{
+    wchar_t t[48];
+    wchar_t sep; /* このラベルの後ろの区切り ('+' か '/'、無ければ 0) */
+    BOOL key;    /* キーボードのキー (Ctrl / Alt など) なら TRUE、マウス操作などなら FALSE */
+    int w;
+} HowTok;
+
+/* "Ctrl + ドラッグ" や "ドラッグ / 右クリック" を、ラベルごとに分ける */
+static int HowParse(const wchar_t *keys, HowTok *tk, int max)
+{
+    int n = 0;
+    const wchar_t *p = keys;
+    while (*p && n < max)
+    {
+        HowTok *t = &tk[n];
+        int len = 0;
+        t->sep = 0;
+        while (*p)
+        {
+            if (p[0] == L' ' && (p[1] == L'+' || p[1] == L'/') && p[2] == L' ')
+            {
+                t->sep = p[1];
+                p += 3;
+                break;
+            }
+            if (len < 47)
+                t->t[len++] = *p;
+            p++;
+        }
+        t->t[len] = 0;
+        t->key = !wcscmp(t->t, L"Ctrl") || !wcscmp(t->t, L"Alt") || !wcscmp(t->t, L"Shift") || !wcscmp(t->t, L"V") ||
+                 !wcscmp(t->t, L"Esc");
+        wcsncpy(t->t, Locale_Translate(t->t), 47);
+        t->t[47] = 0;
+        t->w = HowTextW(g_fSec, t->t) + 24;
+        n++;
+    }
+    return n;
+}
+
+static int HowChipsWidth(const HowTok *tk, int n)
+{
+    int w = 0;
+    for (int i = 0; i < n; i++)
+        w += tk[i].w + (tk[i].sep ? 18 : 0);
+    return w;
+}
+
+static void HowRow(int i, const wchar_t *title, const wchar_t *desc, const wchar_t *keys)
+{
+    int top = RowTop(i, HOW_RH);
+    if (g_sqCollect)
+    {
+        SqAdd(title, desc, g_sqSecNow, top, HOW_RH);
+        return;
+    }
+    if (g_flashPage == g_page && g_flashY == top)
+    {
+        float fa = SqFlashAlpha();
+        if (fa > 0)
+            RR(CX + 6, top + 3, CW - 12, HOW_RH - 6, 9, g_pal->accent, 0.22f * fa);
+    }
+    if (i > 0)
+        RR(CX + 18, top, CW - 36, 1, 0, g_pal->sep, 1.0f);
+
+    HowTok tk[6];
+    int n = HowParse(keys, tk, 6);
+    int cw = HowChipsWidth(tk, n);
+
+    /* 左: 名前と説明。 説明は2行まで折り返し、全体を行の中央に置く */
+    int w = CW - 36 - cw - 28;
+    int lines = HowTextW(g_fSmall, Locale_Translate(desc)) <= w ? 1 : 2;
+    int block = 24 + lines * 19;
+    int ty = top + (HOW_RH - block) / 2;
+    Txt(title, CX + 18, ty, w, 24, g_fBody, g_pal->text, FL_L);
+    Txt(desc, CX + 18, ty + 25, w, lines * 19, g_fSmall, g_pal->sub, lines == 1 ? FL_L : FL_W);
+
+    /* 右: 操作のラベル。 キーはキーキャップ風、マウス操作などは色つきのラベル */
+    int x = RightX(cw), cy = top + (HOW_RH - 28) / 2;
+    for (int k = 0; k < n; k++)
+    {
+        if (tk[k].key)
+        {
+            RR(x, cy, tk[k].w, 28, 8, g_pal->fieldHover, 1.0f);
+            RRs(x, cy, tk[k].w, 28, 8, 1.0f, g_pal->sub, 0.4f);
+            Txt(tk[k].t, x, cy, tk[k].w, 28, g_fSec, g_pal->text, FL_C);
+        }
+        else
+        {
+            RR(x, cy, tk[k].w, 28, 14, g_pal->accent, g_dark ? 0.22f : 0.14f);
+            Txt(tk[k].t, x, cy, tk[k].w, 28, g_fSec, g_pal->accent, FL_C);
+        }
+        x += tk[k].w;
+        if (tk[k].sep)
+        {
+            wchar_t sp[2] = {tk[k].sep, 0};
+            Txt(sp, x, cy, 18, 28, g_fSmall, g_pal->sub, FL_C);
+            x += 18;
+        }
+    }
+}
+
+static void PageHowto(void)
+{
+    Section(L"ウィジェット共通");
+    CardBegin(HOW_RH * 4);
+    HowRow(0, L"移動する", L"「ドラッグで移動できるようにする」がオンのウィジェットを、つかんで動かします", L"ドラッグ");
+    HowRow(1, L"ほかのウィジェットにそろえる", L"動かしている間、近くのウィジェットや画面の端に吸い付き、そろった位置にガイド線が出ます", L"自動");
+    HowRow(2, L"そろえる機能を一時的に切る", L"押している間だけ吸い付きを無効にして、自由な位置へ置けます", L"Alt + ドラッグ");
+    HowRow(3, L"メニューを開く", L"デザインや大きさの変更、非表示などは、ウィジェットの右クリックメニューから行えます", L"右クリック");
+    CardEnd();
+
+    Section(L"ドック・ランチャー");
+    CardBegin(HOW_RH * 7);
+    HowRow(0, L"アプリを起動する", L"ドックのアイコンをクリックします。中ボタンのクリックでも起動できます", L"クリック");
+    HowRow(1, L"アプリを追加する", L"ファイルやフォルダをドックへドラッグ&ドロップします", L"ドロップ");
+    HowRow(2, L"アプリを外す", L"ドックの外へドラッグするか、アイコンを右クリックして選びます", L"ドラッグ / 右クリック");
+    HowRow(3, L"ドックを動かす", L"Ctrl を押しながらドラッグします。別のモニターへ動かすと、表示先も切り替わります", L"Ctrl + ドラッグ");
+    HowRow(4, L"アイコンを回す", L"全円のドックでは、ホイールを回すとアイコンが1個ぶん回ります", L"ホイール");
+    HowRow(5, L"ランチャーを開閉する", L"設定したショートカットキーで、どのアプリを使っていても開閉できます", L"ショートカットキー");
+    HowRow(6, L"ランチャーのアプリを整理する", L"ランチャーを開いて、右クリックメニューから追加・削除・並べ替えを行います", L"右クリック");
+    CardEnd();
+
+    Section(L"各ウィジェット");
+    CardBegin(HOW_RH * 7);
+    HowRow(0, L"ビューを作る", L"マウスの位置に新しいビューを作ります。ほかのアプリがこのキーを使っているときは、「ビュー」ページから作れます", L"Ctrl + Alt + V");
+    HowRow(1, L"ビューを動かす・大きさを変える", L"タイトルバーをドラッグして移動、右下の角をドラッグして大きさを変えます", L"ドラッグ");
+    HowRow(2, L"ビューを巻き上げる", L"ダブルクリックで巻き上げます。右クリックで名前の変更・ピン留め・デザイン変更ができます", L"ダブルクリック");
+    HowRow(3, L"メモを書く", L"メモをダブルクリックして書き込みます。外をクリックするか Esc で終わります", L"ダブルクリック");
+    HowRow(4, L"カレンダーに色とメモを付ける", L"日付をダブルクリックします。ホイールを回すと、月が切り替わります", L"ダブルクリック");
+    HowRow(5, L"検索バーを動かす", L"「検索バー」ページで「移動を開始」を押し、ドラッグして置きます。移動中の右クリックで解除します", L"移動を開始");
+    HowRow(6, L"検索バーの文字を全選択する", L"入力欄をダブルクリックします", L"ダブルクリック");
+    CardEnd();
+
+    Section(L"設定画面");
+    CardBegin(HOW_RH * 2);
+    HowRow(0, L"項目を探す", L"左のメニューの検索欄に入力すると、すべてのページから設定項目を探せます", L"検索欄に入力");
+    HowRow(1, L"スクロールする", L"ホイールで、設定の内容や左のメニューをスクロールできます", L"ホイール");
+    CardEnd();
+
+    Hint(L"ウィジェットを動かせないときは、そのウィジェットのページで「ドラッグで移動できるようにする」がオンになっているか確認してください。");
+}
+
+static const wchar_t *const kNavName[PAGE_COUNT] = {L"全般", L"ドック", L"ランチャー", L"検索バー", L"画像・GIF追加", L"時計", L"天気", L"壁紙（試験的）", L"システムモニタ", L"メモ", L"ビュー", L"通貨", L"GitHub", L"ニュース", L"カレンダー", L"株価", L"操作方法", L"アプリ情報"};
 static const wchar_t *const kPageSub[PAGE_COUNT] = {
     L"使う機能の切り替えと、アプリ全体の設定です。",
     L"画面の端に置く、アプリのランチバーの設定です。",
@@ -3675,6 +3857,7 @@ static const wchar_t *const kPageSub[PAGE_COUNT] = {
     L"デスクトップに置く、最新ニュースの見出し一覧の設定です。",
     L"デスクトップに置く、月のカレンダー (日本の祝日つき) の設定です。",
     L"デスクトップに置く、株価 (価格・値動き・チャート) の設定です。",
+    L"ウィジェットやドック、設定画面の基本的な操作をまとめています。",
     L"PromDock のバージョン、開発者、ライセンスとコミュニティ情報です。"};
 
 static void NavIcon(int page, float cx, float cy, uint32_t c, uint32_t bg)
@@ -3738,6 +3921,12 @@ static void NavIcon(int page, float cx, float cy, uint32_t c, uint32_t bg)
         break;
     case PAGE_CALENDAR:
         CalendarGlyph(cx, cy, c, bg);
+        break;
+    case PAGE_HOWTO: /* マウス */
+        StrokeRRd((cx - 5) * g_dpi, FY(0) + (cy - 7.5f) * g_dpi, (cx + 5) * g_dpi, FY(0) + (cy + 7.5f) * g_dpi,
+                  5 * g_dpi, 1.5f * g_dpi, c, 1.0f);
+        Ln(cx - 4.2f, cy - 1.8f, cx + 4.2f, cy - 1.8f, 1.4f, c, 1.0f);
+        Ln(cx, cy - 6.5f, cx, cy - 1.8f, 1.4f, c, 1.0f);
         break;
     case PAGE_ABOUT:
         Dot(cx, cy, 8.5f, c, 1.0f);
@@ -3803,6 +3992,9 @@ static void DrawPageBody(int p)
         break;
     case PAGE_CALENDAR:
         PageCalendar();
+        break;
+    case PAGE_HOWTO:
+        PageHowto();
         break;
     case PAGE_ABOUT:
         PageAbout();
@@ -3913,7 +4105,7 @@ static void SqSearch(void)
 
 static void NavReveal(int n)
 {
-    int t = n * NAV_PITCH, b = t + NAV_H, viewH = NAV_VIEW_H;
+    int t = NavY(NavPos(n)), b = t + NAV_H, viewH = NAV_VIEW_H;
     int maxScr = NAV_TOTAL > viewH ? NAV_TOTAL - viewH : 0;
     if (t - 4 < g_navTop)
         g_navTop = t - 4;
@@ -4096,21 +4288,27 @@ static void DrawSidebar(void)
         return;
     }
 
-    float pos = AnimVal(NAV_ANIM + PAGE_COUNT, (float)g_page);
+    float pos = AnimVal(NAV_ANIM + PAGE_COUNT, (float)NavPos(g_page)); /* 表示の順番での位置 */
     {
-        float py = (float)NAV_TOP + pos * NAV_PITCH - (float)scI;
+        float py = (float)NAV_TOP + NavYf(pos) - (float)scI;
         FillRRd(F(14), py * g_dpi, F(SIDE_W - 14), (py + NAV_H) * g_dpi, F(10), selBg, 1.0f);
         FillRRd(F(14 + 4), (py + NAV_H / 2 - 9) * g_dpi, F(14 + 4 + 3), (py + NAV_H / 2 + 9) * g_dpi, F(2),
                 g_pal->accent, 1.0f);
     }
 
+    { /* 先頭の3項目 (全般・操作方法・アプリ情報) と、そのほかのページの間の区切り線 */
+        int ly = NAV_TOP + NavY(NAV_TOP_ITEMS - 1) + NAV_H + (NavY(NAV_TOP_ITEMS) - NavY(NAV_TOP_ITEMS - 1) - NAV_H) / 2 - scI;
+        RR(14 + 10, ly, SIDE_W - 28 - 20, 1, 0, g_pal->sep, 1.0f);
+    }
+
     for (int i = 0; i < PAGE_COUNT; i++)
     {
-        int y = NAV_TOP + i * NAV_PITCH - scI, x = 14, w = SIDE_W - 28, h = NAV_H;
+        int pg = kNavOrder[i]; /* i = 表示の順番、pg = ページ番号 */
+        int y = NAV_TOP + NavY(i) - scI, x = 14, w = SIDE_W - 28, h = NAV_H;
         if (y + h < listT || y > listB)
             continue;
-        BOOL sel = i == g_page;
-        float hv = AnimVal(NAV_ANIM + i, IsHover(W_NAV, i) ? 1.0f : 0.0f);
+        BOOL sel = pg == g_page;
+        float hv = AnimVal(NAV_ANIM + pg, IsHover(W_NAV, pg) ? 1.0f : 0.0f);
         float sa = Clampf(1.0f - fabsf(pos - (float)i), 0.0f, 1.0f);
         float ha = hv * (1.0f - sa);
         uint32_t base = Mix(g_pal->side, g_pal->fieldHover, 0.75f * ha);
@@ -4119,15 +4317,15 @@ static void DrawSidebar(void)
             RR(x, y, w, h, 10, g_pal->fieldHover, 0.75f * ha);
         int nx = (int)(2.0f * ha + 0.5f);
         float act = hv > sa ? hv : sa;
-        NavIcon(i, (float)(x + 30 + nx), (float)y + NAV_H * 0.5f, Mix(g_pal->sub, g_pal->accent, sa), bg);
-        Txt(kNavName[i], x + 54 + nx, y, w - 60 - nx, h, sel ? g_fSec : g_fBody,
+        NavIcon(pg, (float)(x + 30 + nx), (float)y + NAV_H * 0.5f, Mix(g_pal->sub, g_pal->accent, sa), bg);
+        Txt(kNavName[pg], x + 54 + nx, y, w - 60 - nx, h, sel ? g_fSec : g_fBody,
             Mix(g_pal->sub, g_pal->text, 0.62f + 0.38f * act), FL_L);
-        if (i == PAGE_GITHUB)
-            StrikeText(sel ? g_fSec : g_fBody, x + 54 + nx, y + h / 2 - 1, kNavName[i]);
+        if (pg == PAGE_GITHUB)
+            StrikeText(sel ? g_fSec : g_fBody, x + 54 + nx, y + h / 2 - 1, kNavName[pg]);
 
         int hy = y < NAV_TOP ? NAV_TOP : y, hb = y + h > listB ? listB : y + h;
         if (hb - hy >= 10)
-            AddHit(x, hy, w, hb - hy, W_NAV, i, i != PAGE_GITHUB, FALSE, 10);
+            AddHit(x, hy, w, hb - hy, W_NAV, pg, pg != PAGE_GITHUB, FALSE, 10);
     }
     NavScrollDeco(sc, maxScr, viewH, total, listT, listB);
     g_clip = save;
@@ -5466,9 +5664,9 @@ static void FocusMove(int dir)
 
     if (g_kbd && g_focusId == W_NAV)
     {
-        int n = g_focusArg + dir;
-        if (n >= 0 && n < PAGE_COUNT &&
-            (n * NAV_PITCH - 4 < g_navTop || n * NAV_PITCH + NAV_H + 4 > g_navTop + NAV_VIEW_H))
+        int np = NavPos(g_focusArg) + dir; /* 表示の順番で次へ */
+        int n = np >= 0 && np < PAGE_COUNT ? kNavOrder[np] : -1;
+        if (n >= 0 && (NavY(np) - 4 < g_navTop || NavY(np) + NAV_H + 4 > g_navTop + NAV_VIEW_H))
         {
             NavReveal(n);
             g_focusArg = n;

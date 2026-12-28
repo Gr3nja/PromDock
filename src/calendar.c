@@ -57,7 +57,7 @@ void Calendar_ClearNotes(void);
 #ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
 #endif
-#define SETTINGS_PAGE_CALENDAR 13 /* setting.c の PAGE_CALENDAR と同じ値 */
+#define SETTINGS_PAGE_CALENDAR 14 /* setting.c の PAGE_CALENDAR と同じ値 */
 
 static const wchar_t *const CK_FONTS[] = {L"Hiragino Maru Gothic ProN", L"ヒラギノ丸ゴシック ProN", L"Kosugi Maru",
                                           L"M PLUS Rounded 1c", L"Yu Gothic UI", L"Meiryo UI", L"Segoe UI"};
@@ -2100,14 +2100,14 @@ static LRESULT CALLBACK CalProc(HWND h, UINT m, WPARAM w, LPARAM l)
 
     case WM_EXITSIZEMOVE:
         WidgetSnap_End();
-    { /* ドラッグ移動が終わったら位置を保存 */
-        RECT rc;
-        GetWindowRect(h, &rc);
-        g_x = rc.left;
-        g_y = rc.top;
-        SaveCal();
-        return 0;
-    }
+        { /* ドラッグ移動が終わったら位置を保存 */
+            RECT rc;
+            GetWindowRect(h, &rc);
+            g_x = rc.left;
+            g_y = rc.top;
+            SaveCal();
+            return 0;
+        }
 
     case WM_TIMER:
         if (w == TIMER_TICK)

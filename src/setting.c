@@ -2057,13 +2057,13 @@ static void PageGeneral(void)
     {
         RowText(0, RH, L"ドック", L"画面の端にアプリを並べて、ワンクリックで起動・切り替え", 150, TRUE);
         int t = RowTop(0, RH);
-        Toggle(W_TG_DOCK, RightX(44), t + (RH - 24) / 2, g_dockOn, TRUE);
-        Button(W_GOTO, PAGE_DOCK, RightX(44) - 12 - 88, t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, TRUE);
+        Toggle(W_TG_DOCK, RightX(88) - 12 - 44, t + (RH - 24) / 2, g_dockOn, TRUE);
+        Button(W_GOTO, PAGE_DOCK, RightX(88), t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, TRUE);
 
         RowText(1, RH, L"ランチャー", L"ショートカットキーで開く、全画面のアプリ一覧", 150, TRUE);
         t = RowTop(1, RH);
-        Toggle(W_TG_LN, RightX(44), t + (RH - 24) / 2, g_lnOn, TRUE);
-        Button(W_GOTO, PAGE_LAUNCHER, RightX(44) - 12 - 88, t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, TRUE);
+        Toggle(W_TG_LN, RightX(88) - 12 - 44, t + (RH - 24) / 2, g_lnOn, TRUE);
+        Button(W_GOTO, PAGE_LAUNCHER, RightX(88), t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, TRUE);
 
         wchar_t d[64];
         _snwprintf(d, 64, L"デスクトップに置いている検索バー: %d 個", SearchBar_Count());
@@ -2080,58 +2080,58 @@ static void PageGeneral(void)
 
         RowText(4, RH, L"時計", L"デスクトップに置く、デジタル / アナログの時計", 150, TRUE);
         t = RowTop(4, RH);
-        Toggle(W_TG_CLOCK, RightX(44), t + (RH - 24) / 2, Clock_Enabled(), TRUE);
-        Button(W_GOTO, PAGE_CLOCK, RightX(44) - 12 - 88, t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, TRUE);
+        Toggle(W_TG_CLOCK, RightX(88) - 12 - 44, t + (RH - 24) / 2, Clock_Enabled(), TRUE);
+        Button(W_GOTO, PAGE_CLOCK, RightX(88), t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, TRUE);
 
         RowText(5, RH, L"天気", L"デスクトップに置く、天気と気温 (場所は選べます)", 150, TRUE);
         t = RowTop(5, RH);
-        Toggle(W_TG_WEATHER, RightX(44), t + (RH - 24) / 2, Weather_Enabled(), TRUE);
-        Button(W_GOTO, PAGE_WEATHER, RightX(44) - 12 - 88, t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, TRUE);
+        Toggle(W_TG_WEATHER, RightX(88) - 12 - 44, t + (RH - 24) / 2, Weather_Enabled(), TRUE);
+        Button(W_GOTO, PAGE_WEATHER, RightX(88), t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, TRUE);
 
         RowText(6, RH, L"壁紙（試験的）", L"オーロラ・星空などの内蔵アニメや、GIF を壁紙にする", 150, TRUE);
         t = RowTop(6, RH);
-        Toggle(W_TG_WALL, RightX(44), t + (RH - 24) / 2, Wallpaper_Enabled(), TRUE);
-        Button(W_GOTO, PAGE_WALLPAPER, RightX(44) - 12 - 88, t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, TRUE);
+        Toggle(W_TG_WALL, RightX(88) - 12 - 44, t + (RH - 24) / 2, Wallpaper_Enabled(), TRUE);
+        Button(W_GOTO, PAGE_WALLPAPER, RightX(88), t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, TRUE);
 
         RowText(7, RH, L"システムモニタ", L"デスクトップに置く、CPU・メモリ・ディスク・通信速度の表示", 150, TRUE);
         t = RowTop(7, RH);
-        Toggle(W_TG_SMON, RightX(44), t + (RH - 24) / 2, SysMon_Enabled(), TRUE);
-        Button(W_GOTO, PAGE_SYSMON, RightX(44) - 12 - 88, t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, TRUE);
+        Toggle(W_TG_SMON, RightX(88) - 12 - 44, t + (RH - 24) / 2, SysMon_Enabled(), TRUE);
+        Button(W_GOTO, PAGE_SYSMON, RightX(88), t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, TRUE);
 
         RowText(8, RH, L"メモ", L"デスクトップに置く、付箋のようなメモ帳 (ダブルクリックで書き込み)", 150, TRUE);
         t = RowTop(8, RH);
-        Toggle(W_TG_MEMO, RightX(44), t + (RH - 24) / 2, Memo_Enabled(), TRUE);
-        Button(W_GOTO, PAGE_MEMO, RightX(44) - 12 - 88, t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, TRUE);
+        Toggle(W_TG_MEMO, RightX(88) - 12 - 44, t + (RH - 24) / 2, Memo_Enabled(), TRUE);
+        Button(W_GOTO, PAGE_MEMO, RightX(88), t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, TRUE);
 
         RowText(9, RH, L"ビュー", L"デスクトップに置く、ファイルをまとめる枠 (Fences のようなフォルダー)", 150, TRUE);
         t = RowTop(9, RH);
-        Toggle(W_TG_VF, RightX(44), t + (RH - 24) / 2, Viewfolder_Enabled(), TRUE);
-        Button(W_GOTO, PAGE_VIEW, RightX(44) - 12 - 88, t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, TRUE);
+        Toggle(W_TG_VF, RightX(88) - 12 - 44, t + (RH - 24) / 2, Viewfolder_Enabled(), TRUE);
+        Button(W_GOTO, PAGE_VIEW, RightX(88), t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, TRUE);
 
         RowText(10, RH, L"通貨レート", L"デスクトップに置く、ビットコインなど仮想通貨の価格とチャート", 150, TRUE);
         t = RowTop(10, RH);
-        Toggle(W_TG_CC, RightX(44), t + (RH - 24) / 2, Currency_Enabled(), TRUE);
-        Button(W_GOTO, PAGE_CURRENCY, RightX(44) - 12 - 88, t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, TRUE);
+        Toggle(W_TG_CC, RightX(88) - 12 - 44, t + (RH - 24) / 2, Currency_Enabled(), TRUE);
+        Button(W_GOTO, PAGE_CURRENCY, RightX(88), t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, TRUE);
 
         RowText(11, RH, L"ニュース", L"デスクトップに置く、最新ニュースの見出し一覧 (Google ニュース・BBC など)", 150, TRUE);
         t = RowTop(11, RH);
-        Toggle(W_TG_NEWS, RightX(44), t + (RH - 24) / 2, News_Enabled(), TRUE);
-        Button(W_GOTO, PAGE_NEWS, RightX(44) - 12 - 88, t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, TRUE);
+        Toggle(W_TG_NEWS, RightX(88) - 12 - 44, t + (RH - 24) / 2, News_Enabled(), TRUE);
+        Button(W_GOTO, PAGE_NEWS, RightX(88), t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, TRUE);
 
         RowText(12, RH, L"カレンダー", L"デスクトップに置く、月のカレンダー (日本の祝日つき)", 150, TRUE);
         t = RowTop(12, RH);
-        Toggle(W_TG_CAL, RightX(44), t + (RH - 24) / 2, Calendar_Enabled(), TRUE);
-        Button(W_GOTO, PAGE_CALENDAR, RightX(44) - 12 - 88, t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, TRUE);
+        Toggle(W_TG_CAL, RightX(88) - 12 - 44, t + (RH - 24) / 2, Calendar_Enabled(), TRUE);
+        Button(W_GOTO, PAGE_CALENDAR, RightX(88), t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, TRUE);
 
         RowText(13, RH, L"株価", L"デスクトップに置く、日本株・米国株や指数の価格とチャート", 150, TRUE);
         t = RowTop(13, RH);
-        Toggle(W_TG_ST, RightX(44), t + (RH - 24) / 2, Stock_Enabled(), TRUE);
-        Button(W_GOTO, PAGE_STOCK, RightX(44) - 12 - 88, t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, TRUE);
+        Toggle(W_TG_ST, RightX(88) - 12 - 44, t + (RH - 24) / 2, Stock_Enabled(), TRUE);
+        Button(W_GOTO, PAGE_STOCK, RightX(88), t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, TRUE);
 
         RowText(14, RH, L"GitHub", L"デスクトップに置く、公開リポジトリの概要とスター数", 150, FALSE);
         t = RowTop(14, RH);
-        Toggle(W_TG_GITHUB, RightX(44), t + (RH - 24) / 2, FALSE, FALSE);
-        Button(W_GOTO, PAGE_GITHUB, RightX(44) - 12 - 88, t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, FALSE);
+        Toggle(W_TG_GITHUB, RightX(88) - 12 - 44, t + (RH - 24) / 2, FALSE, FALSE);
+        Button(W_GOTO, PAGE_GITHUB, RightX(88), t + (RH - 34) / 2, 88, 34, L"詳細設定", 0, FALSE);
         StrikeText(g_fBody, CX + 18, t + 11 + 11, L"GitHub");
     }
     CardEnd();
@@ -3801,11 +3801,10 @@ static void HowRow(int i, const wchar_t *title, const wchar_t *desc, const wchar
 static void PageHowto(void)
 {
     Section(L"ウィジェット共通");
-    CardBegin(HOW_RH * 4);
+    CardBegin(HOW_RH * 3);
     HowRow(0, L"移動する", L"「ドラッグで移動できるようにする」がオンのウィジェットを、つかんで動かします", L"ドラッグ");
-    HowRow(1, L"ほかのウィジェットにそろえる", L"動かしている間、近くのウィジェットや画面の端に吸い付き、そろった位置にガイド線が出ます", L"自動");
-    HowRow(2, L"そろえる機能を一時的に切る", L"押している間だけ吸い付きを無効にして、自由な位置へ置けます", L"Alt + ドラッグ");
-    HowRow(3, L"メニューを開く", L"デザインや大きさの変更、非表示などは、ウィジェットの右クリックメニューから行えます", L"右クリック");
+    HowRow(1, L"ほかのウィジェットにそろえる", L"Shift を押しながら動かすと、近くのウィジェットや画面の端に吸い付き、そろった位置にガイド線が出ます", L"Shift + ドラッグ");
+    HowRow(2, L"メニューを開く", L"デザインや大きさの変更、非表示などは、ウィジェットの右クリックメニューから行えます", L"右クリック");
     CardEnd();
 
     Section(L"ドック・ランチャー");
@@ -3923,10 +3922,10 @@ static void NavIcon(int page, float cx, float cy, uint32_t c, uint32_t bg)
         CalendarGlyph(cx, cy, c, bg);
         break;
     case PAGE_HOWTO: /* マウス */
-        StrokeRRd((cx - 5) * g_dpi, FY(0) + (cy - 7.5f) * g_dpi, (cx + 5) * g_dpi, FY(0) + (cy + 7.5f) * g_dpi,
-                  5 * g_dpi, 1.5f * g_dpi, c, 1.0f);
-        Ln(cx - 4.2f, cy - 1.8f, cx + 4.2f, cy - 1.8f, 1.4f, c, 1.0f);
-        Ln(cx, cy - 6.5f, cx, cy - 1.8f, 1.4f, c, 1.0f);
+        StrokeRRd((cx - 5.6f) * g_dpi, FY(0) + (cy - 8.2f) * g_dpi, (cx + 5.6f) * g_dpi, FY(0) + (cy + 8.2f) * g_dpi,
+                  5.6f * g_dpi, 1.6f * g_dpi, c, 1.0f);
+        Ln(cx - 4.8f, cy - 2.0f, cx + 4.8f, cy - 2.0f, 1.5f, c, 1.0f);
+        Ln(cx, cy - 7.2f, cx, cy - 2.0f, 1.5f, c, 1.0f);
         break;
     case PAGE_ABOUT:
         Dot(cx, cy, 8.5f, c, 1.0f);

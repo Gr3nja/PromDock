@@ -203,7 +203,8 @@ static int Dpi(void)
     return d > 0 ? d : 96;
 }
 
-static BOOL Active(void) { return g_enabled && !(GetKeyState(VK_MENU) & 0x8000); }
+/* Shift を押している間だけ、位置そろえ (吸着・ガイド線) を働かせる */
+static BOOL Active(void) { return g_enabled && (GetKeyState(VK_SHIFT) & 0x8000); }
 
 /* 全モニターの作業領域 (画面の端として、どのモニターの端にもそろえられるようにする) */
 #define MAX_WORKS 16

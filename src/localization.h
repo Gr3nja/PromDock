@@ -35,7 +35,7 @@ int Locale_Snwprintf(wchar_t *buffer, size_t count, const wchar_t *format, ...);
 #define ExtTextOutW(dc, x, y, options, rect, text, count, spacing) \
     Locale_ExtTextOutW((dc), (x), (y), (options), (rect), (text), (count), (spacing))
 #define CreateWindowExW(exStyle, className, windowName, style, x, y, width, height, parent, menu, instance, param) \
-    Locale_CreateWindowExW((exStyle), (className), (windowName), (style), (x), (y), (width), (height), (parent), \
+    Locale_CreateWindowExW((exStyle), (className), (windowName), (style), (x), (y), (width), (height), (parent),   \
                            (menu), (instance), (param))
 #define MessageBoxW(owner, text, caption, type) Locale_MessageBoxW((owner), (text), (caption), (type))
 #define SetWindowTextW(window, text) Locale_SetWindowTextW((window), (text))

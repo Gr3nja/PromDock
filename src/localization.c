@@ -179,6 +179,8 @@ static const LocaleEntry g_english[] = {
     {L"標準", L"Default"},
     {L"ネオン", L"Neon"},
     {L"オーロラ", L"Aurora"},
+    {L"自動は Windows の設定に合わせます", L"Auto follows your Windows setting."},
+    {L"オーロラでは専用の色を使います", L"Aurora uses its own accent color."},
     {L"ノワール", L"Noir"},
     {L"ブラス", L"Brass"},
     {L"デフォルト", L"Default"},

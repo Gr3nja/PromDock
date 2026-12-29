@@ -13,6 +13,7 @@
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "localization.h"
 #include "widget_fps.h"
@@ -816,6 +817,17 @@ static const Pal PAL_GREEN_LIGHT = {0xF3F4F7, 0xE9ECF1, 0xFFFFFF, 0xDFE3EA, 0x1B
 static const Pal PAL_GREEN_DARK = {0x1C1D21, 0x16171A, 0x27282D, 0x373940, 0xF2F3F5, 0x9CA1AD, 0x82AF3C,
                                    0x33353C, 0x3E414A, 0x4A4E59, 0x31333A, 0xFF7B7B, 0xFFFFFF};
 
+/* dock のオーロラ (紫 → ピンク) に合わせた配色 */
+static const Pal PAL_AURORA = {0x5A468F, 0x40387E, 0x6A549C, 0xB9ACE0, 0xFFFFFF, 0xEDE8FF, 0xB455E6,
+                               0x45317E, 0x574096, 0x6A55A6, 0x56449A, 0xFF9DAE, 0xFFFFFF};
+#define AURORA_DEEP 0x0A142D /* ウィジェットの後ろの壁紙に近い紺 */
+/* 透けるのは「何も描いていない地」だけ。文字・カード・ボタン・枠線・フッターは不透明のまま。
+   値は不透明度 (0-255) で、小さいほど透ける */
+#define AURORA_BACK_ALPHA 210 /* 本文側の地 */
+#define AURORA_SIDE_ALPHA 232 /* 左メニューの地 */
+#define AURORA_VIOLET 0x6E5AFF
+#define AURORA_PINK 0xFF6EB4
+
 typedef struct
 {
     RECT r;
@@ -837,6 +849,8 @@ static BOOL g_dockOn = TRUE, g_lnOn = TRUE, g_first, g_accepted, g_trayAdded;
 static int g_lnDesign = 0;
 static int g_lnStyle = 0, g_lnEdge = 0;
 static int g_theme = 0;
+#define THEME_AURORA 3
+#define THEME_AURORA_SAVED 5 /* ini の 3, 4 は旧形式で使用済み */
 static int g_accent = 1;
 static int g_commonTheme = -1;
 #define COMMON_THEME_DEFAULT 3
@@ -945,6 +959,8 @@ static HDC g_mem;
 static HBITMAP g_dib, g_oldBmp;
 static uint32_t *g_px;
 static int g_pw, g_ph;
+static uint32_t *g_bg; /* 地の色の控え。ここと同じ色のままの画素だけを透かす */
+static size_t g_bgLen;
 static RECT g_clip;
 static int g_oy;
 static int g_oyDev; /* g_oy (論理px) に足す、デバイスpx単位の端数。 スクロールを1デバイスpx刻みで滑らかに動かす */
@@ -1081,7 +1097,7 @@ static void LoadSettings(void)
     }
     else
     {
-        g_theme = ClampInt(savedTheme, 0, 2);
+        g_theme = savedTheme == THEME_AURORA_SAVED ? THEME_AURORA : ClampInt(savedTheme, 0, 2);
         g_accent = ClampInt((int)GetPrivateProfileIntW(L"PromDock", L"accent", 1, g_ini), 0, 1);
     }
     int savedCommonTheme = (int)GetPrivateProfileIntW(L"PromDock", L"common_theme", COMMON_THEME_NONE_VALUE, g_ini);
@@ -1104,7 +1120,7 @@ static void SaveSettings(void)
     _snwprintf(b, 8, L"%d", g_lnDesign);
     b[7] = 0;
     WritePrivateProfileStringW(L"PromDock", L"launcher_design", b, g_ini);
-    _snwprintf(b, 8, L"%d", g_theme);
+    _snwprintf(b, 8, L"%d", g_theme == THEME_AURORA ? THEME_AURORA_SAVED : g_theme);
     b[7] = 0;
     WritePrivateProfileStringW(L"PromDock", L"theme", b, g_ini);
     _snwprintf(b, 8, L"%d", g_accent);
@@ -1355,8 +1371,10 @@ static BOOL SystemIsDark(void)
 
 static void ApplyTheme(void)
 {
-    g_dark = g_theme == 2 ? TRUE : (g_theme == 1 ? FALSE : SystemIsDark());
-    if (g_accent == 0)
+    g_dark = g_theme >= 2 ? TRUE : (g_theme == 1 ? FALSE : SystemIsDark());
+    if (g_theme == THEME_AURORA)
+        g_pal = &PAL_AURORA;
+    else if (g_accent == 0)
         g_pal = g_dark ? &PAL_BLUE_DARK : &PAL_BLUE_LIGHT;
     else
         g_pal = g_dark ? &PAL_GREEN_DARK : &PAL_GREEN_LIGHT;
@@ -1364,6 +1382,25 @@ static void ApplyTheme(void)
     {
         BOOL v = g_dark;
         DwmSetWindowAttribute(g_set, DWMWA_USE_IMMERSIVE_DARK_MODE, &v, sizeof(v));
+        /* タイトルバーの色 (35 = DWMWA_CAPTION_COLOR、Windows 11 以降)。COLORREF は BGR 順 */
+        COLORREF cap = g_theme == THEME_AURORA ? RGB(0x50, 0x48, 0x8A) : (COLORREF)0xFFFFFFFF;
+        DwmSetWindowAttribute(g_set, 35, &cap, sizeof(cap));
+        /* オーロラは画素ごとの透明度を使う (空のぼかし領域を指定すると、アルファ値が有効になる)。
+           ウィンドウ全体を半透明にすると文字まで透けるので、LWA_ALPHA は使わない */
+        DWM_BLURBEHIND bb;
+        memset(&bb, 0, sizeof(bb));
+        bb.dwFlags = DWM_BB_ENABLE;
+        bb.fEnable = g_theme == THEME_AURORA;
+        HRGN none = NULL;
+        if (bb.fEnable)
+        {
+            none = CreateRectRgn(0, 0, -1, -1);
+            bb.dwFlags |= DWM_BB_BLURREGION;
+            bb.hRgnBlur = none;
+        }
+        DwmEnableBlurBehindWindow(g_set, &bb);
+        if (none)
+            DeleteObject(none);
         InvalidateRect(g_set, NULL, FALSE);
     }
 }
@@ -1520,6 +1557,41 @@ static void LineD(float ax, float ay, float bx, float by, float th, uint32_t c, 
         }
 }
 
+/* サイドバーの背景色。オーロラでは縦方向のグラデーション (py はデバイスpx) */
+static uint32_t SideColorAt(int py)
+{
+    if (g_theme != THEME_AURORA)
+        return g_pal->side;
+    float t = g_ph > 1 ? (float)py / (float)(g_ph - 1) : 0.0f;
+    uint32_t c = Mix(AURORA_DEEP, Mix(AURORA_VIOLET, AURORA_PINK, t), 0.48f);
+    return Mix(c, 0xFFFFFF, 0.14f * Clampf(1.0f - t / 0.45f, 0, 1)); /* 上側の光沢 */
+}
+
+/* 矩形 (デバイスpx) を背景で塗る。オーロラでは左上の紫から右下のピンクへ流れる */
+static void FillBackdrop(int x0, int y0, int x1, int y1, BOOL side)
+{
+    x0 = x0 < 0 ? 0 : x0;
+    y0 = y0 < 0 ? 0 : y0;
+    x1 = x1 > g_pw ? g_pw : x1;
+    y1 = y1 > g_ph ? g_ph : y1;
+    uint32_t lut[256];
+    BOOL grad = !side && g_theme == THEME_AURORA;
+    if (grad)
+        for (int i = 0; i < 256; i++)
+            lut[i] = Mix(AURORA_DEEP, Mix(AURORA_VIOLET, AURORA_PINK, i / 255.0f), 0.62f); /* dock と同じ 0.62 */
+    int span = g_pw + g_ph > 2 ? g_pw + g_ph - 2 : 1;
+    for (int y = y0; y < y1; y++)
+    {
+        uint32_t *row = &g_px[y * g_pw];
+        uint32_t flat = side ? SideColorAt(y) : g_pal->bg;
+        float gloss = grad ? 0.14f * Clampf(1.0f - y / (g_ph * 0.45f), 0, 1) : 0.0f;
+        for (int x = x0; x < x1; x++)
+            row[x] = grad ? Mix(lut[(x + y) * 255 / span], 0xFFFFFF, gloss) : flat;
+        if (g_bg && x1 > x0)
+            memcpy(&g_bg[y * g_pw + x0], &row[x0], (size_t)(x1 - x0) * sizeof(uint32_t));
+    }
+}
+
 static void RR(int x, int y, int w, int h, int rad, uint32_t c, float a)
 {
     FillRRd(F(x), FY(y), F(x + w), FY(y + h), F(rad), c, a);
@@ -1631,6 +1703,13 @@ static float AnimVal(int id, float target)
     return g_av[id];
 }
 
+/* オーロラは地と部品の色が近いので、白い枠線で輪郭を出す */
+static void AuroraFrame(int x, int y, int w, int h, int rad, float a)
+{
+    if (g_theme == THEME_AURORA)
+        RRs(x, y, w, h, rad, 1.0f, 0xFFFFFF, a);
+}
+
 static void Toggle(int id, int x, int y, BOOL on, BOOL en)
 {
     float t = AnimVal(id, on ? 1.0f : 0.0f);
@@ -1639,6 +1718,7 @@ static void Toggle(int id, int x, int y, BOOL on, BOOL en)
     RR(x, y, 44, 24, 12, col, a);
     if (t < 0.99f)
         RRs(x, y, 44, 24, 12, 1.0f, Mix(g_pal->sub, g_pal->accent, t), 0.5f * a * (1 - t));
+    AuroraFrame(x, y, 44, 24, 12, 0.45f * a);
     float kx = 12.0f + 20.0f * t;
     float kr = 7.0f + 1.0f * t;
     Dot(x + kx, y + 12.0f, kr, g_pal->knob, a);
@@ -1653,6 +1733,7 @@ static void ToggleA(int id, int arg, int x, int y, BOOL on, BOOL en)
     RR(x, y, 44, 24, 12, col, a);
     if (t < 0.99f)
         RRs(x, y, 44, 24, 12, 1.0f, Mix(g_pal->sub, g_pal->accent, t), 0.5f * a * (1 - t));
+    AuroraFrame(x, y, 44, 24, 12, 0.45f * a);
     float kx = 12.0f + 20.0f * t;
     float kr = 7.0f + 1.0f * t;
     Dot(x + kx, y + 12.0f, kr, g_pal->knob, a);
@@ -1663,13 +1744,17 @@ static void Segmented(int id, int x, int y, int w, const wchar_t *const *labels,
 {
     float a = en ? 1.0f : 0.45f;
     RR(x, y, w, 34, 9, g_pal->field, a);
+    AuroraFrame(x, y, w, 34, 9, 0.38f * a);
     int sw = (w - 6) / n;
     for (int i = 0; i < n; i++)
     {
         int sx = x + 3 + i * sw;
         BOOL s = i == sel;
         if (s)
-            RR(sx, y + 3, sw, 28, 7, id == W_SEG_COMMON_THEME ? 0x82AF3C : g_pal->accent, a);
+        {
+            RR(sx, y + 3, sw, 28, 7, id == W_SEG_COMMON_THEME && g_theme != THEME_AURORA ? 0x82AF3C : g_pal->accent, a);
+            AuroraFrame(sx, y + 3, sw, 28, 7, 0.65f * a);
+        }
         else if (IsHover(id, i) && en)
             RR(sx, y + 3, sw, 28, 7, g_pal->fieldHover, 1.0f);
         Txt(labels[i], sx, y + 3, sw, 28, g_fBtn, s ? 0xFFFFFF : (en ? g_pal->text : g_pal->sub), FL_C);
@@ -1703,6 +1788,8 @@ static void Button(int id, int arg, int x, int y, int w, int h, const wchar_t *l
         RRs(x, y, w, h, 9, 1.0f, 0xFFFFFF, 0.35f);
     else if (style != 1 && style != 3)
         RRs(x, y, w, h, 9, 1.0f, g_pal->border, 0.8f * a);
+    if (style == 1 || style == 3)
+        AuroraFrame(x, y, w, h, 9, 0.55f * a);
     Txt(label, x, y, w, h, g_fBtn, tx, FL_C);
     AddHit(x, y, w, h, id, arg, en, g_inContent, 9);
 }
@@ -1968,8 +2055,9 @@ static void CardBegin(int h)
 {
     g_cardTop = g_y;
     g_cardH = h;
-    RR(CX, g_y, CW, h, 12, g_pal->card, 1.0f);
-    RRs(CX, g_y, CW, h, 12, 1.0f, g_pal->border, 1.0f);
+    BOOL glass = g_theme == THEME_AURORA; /* 背景が透けるガラス調 */
+    RR(CX, g_y, CW, h, 12, glass ? 0xFFFFFF : g_pal->card, glass ? 0.08f : 1.0f);
+    RRs(CX, g_y, CW, h, 12, 1.0f, glass ? 0xFFFFFF : g_pal->border, glass ? 0.38f : 1.0f);
 }
 static void CardEnd(void) { g_y = g_cardTop + g_cardH + 22; }
 
@@ -2139,13 +2227,15 @@ static void PageGeneral(void)
     Section(L"外観");
     CardBegin(RH * 6);
     {
-        static const wchar_t *const th[] = {L"自動", L"ライト", L"ダーク"};
-        RowText(0, RH, L"テーマ", L"Windows の設定に合わせるか、ライト・ダークを固定します", 250, TRUE);
-        Segmented(W_SEG_THEME, RightX(246), RowTop(0, RH) + (RH - 34) / 2, 246, th, 3, g_theme, TRUE);
+        static const wchar_t *const th[] = {L"自動", L"ライト", L"ダーク", L"オーロラ"};
+        RowText(0, RH, L"テーマ", L"自動は Windows の設定に合わせます", 340, TRUE);
+        Segmented(W_SEG_THEME, RightX(336), RowTop(0, RH) + (RH - 34) / 2, 336, th, 4, g_theme, TRUE);
 
         static const wchar_t *const ac[] = {L"青", L"緑"};
-        RowText(1, RH, L"アクセント", L"ボタン、トグル、選択表示などに使われます", 250, TRUE);
-        Segmented(W_SEG_ACCENT, RightX(246), RowTop(1, RH) + (RH - 34) / 2, 246, ac, 2, g_accent, TRUE);
+        BOOL accentOn = g_theme != THEME_AURORA;
+        RowText(1, RH, L"アクセント", accentOn ? L"ボタン、トグル、選択表示などに使われます" : L"オーロラでは専用の色を使います",
+                250, accentOn);
+        Segmented(W_SEG_ACCENT, RightX(246), RowTop(1, RH) + (RH - 34) / 2, 246, ac, 2, g_accent, accentOn);
 
         static const wchar_t *const languages[] = {L"自動", L"日本語", L"English"};
         RowText(2, RH, L"言語", L"アプリの表示言語です。", 250, TRUE);
@@ -3786,6 +3876,7 @@ static void HowRow(int i, const wchar_t *title, const wchar_t *desc, const wchar
         else
         {
             RR(x, cy, tk[k].w, 28, 14, g_pal->accent, g_dark ? 0.22f : 0.14f);
+            AuroraFrame(x, cy, tk[k].w, 28, 14, 0.45f);
             Txt(tk[k].t, x, cy, tk[k].w, 28, g_fSec, g_pal->accent, FL_C);
         }
         x += tk[k].w;
@@ -4128,7 +4219,10 @@ static void SqRevealRes(void)
 static void NavFade(int y, int dir)
 {
     for (int k = 0; k < 14; k++)
-        RR(0, dir > 0 ? y + k : y - k, SIDE_W - 1, 1, 0, g_pal->side, 1.0f - k / 14.0f);
+    {
+        int ky = dir > 0 ? y + k : y - k;
+        RR(0, ky, SIDE_W - 1, 1, 0, SideColorAt(S(ky)), 1.0f - k / 14.0f);
+    }
 }
 
 static void NavScrollDeco(float sc, int maxScr, int viewH, int total, int listT, int listB)
@@ -4215,17 +4309,19 @@ static void DrawSearchResults(int listT, int listB, int viewH, uint32_t selBg)
             continue;
         const SqEntry *e = &g_sq[g_sqRes[i]];
         BOOL cur = i == g_sqCur, hv = IsHover(W_SQRES, i);
-        uint32_t bg = g_pal->side;
+        uint32_t side = SideColorAt(S(y + h / 2));
+        uint32_t bg = side;
         if (cur)
         {
             RR(x, y, w, h, 10, selBg, 1.0f);
+            AuroraFrame(x, y, w, h, 10, 0.50f);
             RR(x + 4, y + h / 2 - 9, 3, 18, 2, g_pal->accent, 1.0f);
             bg = selBg;
         }
         else if (hv)
         {
             RR(x, y, w, h, 10, g_pal->fieldHover, 0.75f);
-            bg = Mix(g_pal->side, g_pal->fieldHover, 0.75f);
+            bg = Mix(side, g_pal->fieldHover, 0.75f);
         }
         NavIcon(e->page, (float)(x + 26), (float)y + h * 0.5f, cur ? g_pal->accent : g_pal->sub, bg);
         Txt(e->title, x + 46, y + 5, w - 52, 22, cur ? g_fSec : g_fBody, g_pal->text, FL_L);
@@ -4255,7 +4351,7 @@ static void DrawSidebar(void)
     g_clip.top = 0;
     g_clip.right = S(SIDE_W);
     g_clip.bottom = g_ph;
-    FillRRd(0, 0, F(SIDE_W), (float)g_ph, 0, g_pal->side, 1.0f);
+    FillBackdrop(0, 0, S(SIDE_W), g_ph, TRUE);
     RR(SIDE_W - 1, 0, 1, WIN_H, 0, g_pal->border, 0.8f);
 
     Txt(L"PromDock", 24, 12, SIDE_W - 48, 30, g_fApp, g_pal->text, FL_L);
@@ -4293,6 +4389,8 @@ static void DrawSidebar(void)
         FillRRd(F(14), py * g_dpi, F(SIDE_W - 14), (py + NAV_H) * g_dpi, F(10), selBg, 1.0f);
         FillRRd(F(14 + 4), (py + NAV_H / 2 - 9) * g_dpi, F(14 + 4 + 3), (py + NAV_H / 2 + 9) * g_dpi, F(2),
                 g_pal->accent, 1.0f);
+        if (g_theme == THEME_AURORA)
+            StrokeRRd(F(14), py * g_dpi, F(SIDE_W - 14), (py + NAV_H) * g_dpi, F(10), g_dpi, 0xFFFFFF, 0.50f);
     }
 
     { /* 先頭の3項目 (全般・操作方法・アプリ情報) と、そのほかのページの間の区切り線 */
@@ -4310,10 +4408,13 @@ static void DrawSidebar(void)
         float hv = AnimVal(NAV_ANIM + pg, IsHover(W_NAV, pg) ? 1.0f : 0.0f);
         float sa = Clampf(1.0f - fabsf(pos - (float)i), 0.0f, 1.0f);
         float ha = hv * (1.0f - sa);
-        uint32_t base = Mix(g_pal->side, g_pal->fieldHover, 0.75f * ha);
+        uint32_t base = Mix(SideColorAt(S(y + h / 2)), g_pal->fieldHover, 0.75f * ha);
         uint32_t bg = Mix(base, selBg, sa);
         if (ha > 0.01f)
+        {
             RR(x, y, w, h, 10, g_pal->fieldHover, 0.75f * ha);
+            AuroraFrame(x, y, w, h, 10, 0.30f * ha);
+        }
         int nx = (int)(2.0f * ha + 0.5f);
         float act = hv > sa ? hv : sa;
         NavIcon(pg, (float)(x + 30 + nx), (float)y + NAV_H * 0.5f, Mix(g_pal->sub, g_pal->accent, sa), bg);
@@ -4345,7 +4446,7 @@ static void DrawFooter(void)
     g_oyDev = 0;
     g_inContent = FALSE;
     int y = WIN_H - FOOT_H;
-    FillRRd(F(SIDE_W), FY(y), F(WIN_W), F(WIN_H), 0, g_pal->bg, 1.0f);
+    FillBackdrop(S(SIDE_W), S(y), g_pw, g_ph, FALSE);
     RR(SIDE_W, y, WIN_W - SIDE_W, 1, 0, g_pal->border, 0.8f);
 
     const wchar_t *msg = g_first ? L"「開始」を押すと設定を保存して、PromDock を起動します。"
@@ -4389,13 +4490,19 @@ static void DrawAll(void)
 {
     g_nhit = 0;
 
+    size_t len = (size_t)g_pw * g_ph;
+    if (len != g_bgLen)
+    {
+        free(g_bg);
+        g_bg = (uint32_t *)malloc(len * sizeof(uint32_t));
+        g_bgLen = g_bg ? len : 0;
+    }
+
     g_clip.left = 0;
     g_clip.top = 0;
     g_clip.right = g_pw;
     g_clip.bottom = g_ph;
-    uint32_t bg = g_pal->bg;
-    for (int i = 0; i < g_pw * g_ph; i++)
-        g_px[i] = bg;
+    FillBackdrop(0, 0, g_pw, g_ph, FALSE);
 
     int vh = WIN_H - FOOT_H - HEAD_H;
     int maxScroll = g_contentH - vh;
@@ -4428,6 +4535,29 @@ static void DrawAll(void)
     DrawFooter();
     DrawScrollbar(vh);
     DrawSidebar();
+}
+
+/* 描き終わった画面にアルファ値を付ける (オーロラのみ)。
+   地の色のままの画素は半透明、何か描いた画素は不透明。DWM 用に色にはアルファを掛けておく */
+static void ApplyGlassAlpha(void)
+{
+    if (g_theme != THEME_AURORA || !g_bg)
+        return;
+    GdiFlush(); /* GDI の文字描画が終わってから画素を読む */
+    int sideR = S(SIDE_W), footT = S(WIN_H - FOOT_H);
+    for (int y = 0; y < g_ph; y++)
+        for (int x = 0; x < g_pw; x++)
+        {
+            size_t i = (size_t)y * g_pw + x;
+            uint32_t c = g_px[i] & 0xFFFFFF, b = g_bg[i];
+            uint32_t a = 255;
+            int r = (c >> 16) & 255, g = (c >> 8) & 255, bl = c & 255;
+            /* 高DPIのグラデーションの丸め差を許すため、±2 までは地とみなす */
+            if ((x < sideR || y < footT) && abs(r - (int)((b >> 16) & 255)) <= 2 &&
+                abs(g - (int)((b >> 8) & 255)) <= 2 && abs(bl - (int)(b & 255)) <= 2)
+                a = x < sideR ? AURORA_SIDE_ALPHA : AURORA_BACK_ALPHA;
+            g_px[i] = (a << 24) | ((r * a / 255) << 16) | ((g * a / 255) << 8) | (bl * a / 255);
+        }
 }
 
 static void Redraw(void)
@@ -5823,6 +5953,7 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         if (g_mem && g_px)
         {
             DrawAll();
+            ApplyGlassAlpha();
             BitBlt(dc, 0, 0, g_pw, g_ph, g_mem, 0, 0, SRCCOPY);
             BOOL anim = FALSE;
             for (int i = 0; i < ANIM_N; i++)
@@ -6195,7 +6326,7 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                         : h->id == W_SEG_DKMON         ? (Dock_MonitorCount() < 4 ? Dock_MonitorCount() : 4)
                         : h->id == W_SEG_DKTYPE        ? Dock_TypeCount()
                         : h->id == W_SEG_DKSTYLE       ? Dock_StyleCount()
-                        : h->id == W_SEG_THEME         ? 3
+                        : h->id == W_SEG_THEME         ? 4
                         : h->id == W_SEG_ACCENT        ? 2
                         : h->id == W_SEG_LANGUAGE      ? 3
                         : h->id == W_SEG_COMMON_THEME  ? 4
@@ -6242,6 +6373,9 @@ static LRESULT CALLBACK SettingsProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         g_dib = NULL;
         g_mem = NULL;
         g_px = NULL;
+        free(g_bg);
+        g_bg = NULL;
+        g_bgLen = 0;
         g_set = NULL;
         g_dragSlider = FALSE;
         g_notice[0] = 0;
@@ -6320,7 +6454,7 @@ static void OpenSettingsWindow(int page)
     SetForegroundWindow(g_set);
 }
 
-BOOL Settings_IsDark(void) { return g_theme == 2 ? TRUE : (g_theme == 1 ? FALSE : SystemIsDark()); }
+BOOL Settings_IsDark(void) { return g_theme >= 2 ? TRUE : (g_theme == 1 ? FALSE : SystemIsDark()); }
 
 void Settings_Open(void) { OpenSettingsWindow(-1); }
 void Settings_OpenPage(int page) { OpenSettingsWindow(page); }

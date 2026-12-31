@@ -27,7 +27,7 @@
 void Settings_RefreshWeather(void);
 void Settings_OpenPage(int page); /* 6: 天気のページ */
 
-/* このファイルが公開する関数 */
+/* このファイルが公開する関数い */
 void Weather_Init(HINSTANCE hInst);
 void Weather_Shutdown(void);
 BOOL Weather_Enabled(void);

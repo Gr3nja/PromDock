@@ -25,7 +25,7 @@
 
 /* setting.c */
 void Settings_RefreshWeather(void);
-void Settings_OpenPage(int page); /* 6: 天気のページ */
+void Settings_OpenPage(int page); /* 6: 天気 */
 
 /* このファイルが公開する関数い */
 void Weather_Init(HINSTANCE hInst);
